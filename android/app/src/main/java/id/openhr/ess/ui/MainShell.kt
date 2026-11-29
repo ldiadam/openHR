@@ -1,9 +1,11 @@
 package id.openhr.ess.ui
 
 import android.content.Context
+import android.content.Intent
 import android.net.ConnectivityManager
 import android.net.Network
 import android.net.NetworkCapabilities
+import android.net.Uri
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.Spring
@@ -32,8 +34,10 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import id.openhr.ess.BuildConfig
 import id.openhr.ess.data.local.SessionStore
 import id.openhr.ess.data.model.OfflineClockRecord
+import id.openhr.ess.data.model.PublicAppVersionResponse
 import id.openhr.ess.data.remote.ApiClient
 import id.openhr.ess.data.repository.EssRepository
 import id.openhr.ess.ui.components.OfflineQueueBanner
@@ -108,6 +112,7 @@ fun MainShell(
     var syncing by remember { mutableStateOf(false) }
     var geofenceSyncQueue by remember { mutableStateOf<List<OfflineClockRecord>>(emptyList()) }
     var geofenceReasonText by remember { mutableStateOf("") }
+    var availableUpdate by remember { mutableStateOf<PublicAppVersionResponse?>(null) }
 
     DisposableEffect(context) {
         val cm = context.getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
@@ -141,6 +146,11 @@ fun MainShell(
 
     LaunchedEffect(Unit) {
         repository.getPublicCompany()
+        repository.getPublicAppVersion().onSuccess { ver ->
+            if (ver.version_code > BuildConfig.VERSION_CODE && !ver.apk_url.isNullOrBlank()) {
+                availableUpdate = ver
+            }
+        }
         if (isOnline && offlineQueue.isNotEmpty()) {
             syncing = true
             val result = repository.syncOfflineQueue()
@@ -310,6 +320,57 @@ fun MainShell(
             dismissButton = {
                 TextButton(onClick = { geofenceSyncQueue = emptyList() }) {
                     Text(tr(lang, "Batal", "Cancel"))
+                }
+            }
+        )
+    }
+
+    availableUpdate?.let { upd ->
+        AlertDialog(
+            onDismissRequest = { availableUpdate = null },
+            title = {
+                Text(
+                    tr(lang, "Pembaruan Tersedia (v${upd.version_name})", "Update Available (v${upd.version_name})"),
+                    fontWeight = FontWeight.Bold
+                )
+            },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(
+                        text = tr(
+                            lang,
+                            "Versi terbaru aplikasi openHR ESS sudah tersedia.",
+                            "A newer version of openHR ESS is available to download."
+                        ),
+                        fontSize = 12.sp
+                    )
+                    if (!upd.release_notes.isNullOrBlank()) {
+                        Text(
+                            text = upd.release_notes,
+                            fontSize = 12.sp,
+                            color = palette.textSecondary
+                        )
+                    }
+                }
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        val url = upd.apk_url
+                        availableUpdate = null
+                        if (!url.isNullOrBlank()) {
+                            runCatching {
+                                context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
+                            }
+                        }
+                    }
+                ) {
+                    Text(tr(lang, "Unduh Pembaruan", "Download Update"))
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { availableUpdate = null }) {
+                    Text(tr(lang, "Nanti", "Later"))
                 }
             }
         )

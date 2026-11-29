@@ -18,6 +18,9 @@ interface OpenHrApi {
     @GET("api/public/company")
     suspend fun getPublicCompany(): PublicCompanyResponse
 
+    @GET("api/public/app-version")
+    suspend fun getPublicAppVersion(): PublicAppVersionResponse
+
     @GET("api/attendance/branch")
     suspend fun getAttendanceBranch(): BranchResponse
 

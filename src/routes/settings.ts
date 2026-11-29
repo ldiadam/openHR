@@ -6,6 +6,7 @@ import { getTestEmail } from '../services/email-templates';
 import { deleteFile, putFile } from '../services/storage';
 import { makeId } from '../utils/id';
 import { getSecurityPolicy, normalizeAntiFakeMode } from '../services/security';
+import { sendSingleWebhookDelivery } from '../services/outbound-webhooks';
 import { hasPurelymailConfig, parseModulesConfig } from '../../shared/modules';
 
 export const settingsRoutes = new Hono<{ Bindings: Bindings; Variables: AuthContext }>();
@@ -979,4 +980,71 @@ settingsRoutes.put('/app-version', requireRole(['owner_admin']), async (c) => {
     .bind(code, name, url, notes)
     .run();
   return c.json({ message: 'Versi rilis Android ESS diperbarui.' });
+});
+
+// 10. Outbound Webhooks & Delivery Logs
+settingsRoutes.get('/webhooks', requireRole(['owner_admin']), async (c) => {
+  const rows = await c.env.DB.prepare(
+    `SELECT * FROM outbound_webhooks ORDER BY created_at DESC`
+  ).all<any>();
+  return c.json({ webhooks: rows.results || [] });
+});
+
+settingsRoutes.post('/webhooks', requireRole(['owner_admin']), async (c) => {
+  const body = await c.req.json();
+  const name = String(body.name || '').trim();
+  const targetUrl = String(body.target_url || '').trim();
+  const secretKey = String(body.secret_key || '').trim() || makeId('whsec');
+  const events = Array.isArray(body.events) && body.events.length > 0 ? body.events : ['*'];
+
+  if (!name || !/^https?:\/\//i.test(targetUrl)) {
+    return c.json({ error: 'Nama webhook dan URL tujuan (http/https) wajib valid.' }, 400);
+  }
+
+  const id = makeId('wh');
+  await c.env.DB.prepare(
+    `INSERT INTO outbound_webhooks (id, tenant_id, name, target_url, secret_key, events_json, is_active)
+     VALUES (?, 'default', ?, ?, ?, ?, 1)`
+  )
+    .bind(id, name, targetUrl, secretKey, JSON.stringify(events))
+    .run();
+
+  return c.json({ message: 'Webhook keluar berhasil ditambahkan.', id, secret_key: secretKey }, 201);
+});
+
+settingsRoutes.put('/webhooks/:id', requireRole(['owner_admin']), async (c) => {
+  const body = await c.req.json();
+  await c.env.DB.prepare(
+    `UPDATE outbound_webhooks SET is_active = COALESCE(?, is_active) WHERE id = ?`
+  )
+    .bind(body.is_active !== undefined ? (body.is_active ? 1 : 0) : null, c.req.param('id'))
+    .run();
+  return c.json({ message: 'Status webhook diperbarui.' });
+});
+
+settingsRoutes.delete('/webhooks/:id', requireRole(['owner_admin']), async (c) => {
+  await c.env.DB.prepare(`DELETE FROM outbound_webhooks WHERE id = ?`).bind(c.req.param('id')).run();
+  return c.json({ message: 'Webhook dihapus.' });
+});
+
+settingsRoutes.get('/webhooks/:id/deliveries', requireRole(['owner_admin']), async (c) => {
+  const rows = await c.env.DB.prepare(
+    `SELECT * FROM webhook_deliveries WHERE webhook_id = ? ORDER BY created_at DESC LIMIT 20`
+  )
+    .bind(c.req.param('id'))
+    .all<any>();
+  return c.json({ deliveries: rows.results || [] });
+});
+
+settingsRoutes.post('/webhooks/:id/test', requireRole(['owner_admin']), async (c) => {
+  const wh = await c.env.DB.prepare(`SELECT * FROM outbound_webhooks WHERE id = ?`)
+    .bind(c.req.param('id'))
+    .first<any>();
+  if (!wh) return c.json({ error: 'Webhook tidak ditemukan.' }, 404);
+
+  const result = await sendSingleWebhookDelivery(c.env, wh, 'webhook.test', {
+    message: 'Test webhook delivery from openHR',
+    webhook_id: wh.id,
+  });
+  return c.json({ result });
 });

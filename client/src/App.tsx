@@ -40,6 +40,16 @@ const PublicIdVerify = React.lazy(() => import('./pages/PublicIdVerify').then((m
 const HRReports = React.lazy(() => import('./pages/HRReports').then((m) => ({ default: m.HRReports })));
 const HRSettings = React.lazy(() => import('./pages/HRSettings').then((m) => ({ default: m.HRSettings })));
 const LevelBuilder = React.lazy(() => import('./pages/LevelBuilder').then((m) => ({ default: m.LevelBuilder })));
+const DirectoryPage = React.lazy(() => import('./pages/DirectoryPage').then((m) => ({ default: m.DirectoryPage })));
+const DisciplinaryPage = React.lazy(() => import('./pages/DisciplinaryPage').then((m) => ({ default: m.DisciplinaryPage })));
+const TrainingPage = React.lazy(() => import('./pages/TrainingPage').then((m) => ({ default: m.TrainingPage })));
+const BenefitsPage = React.lazy(() => import('./pages/BenefitsPage').then((m) => ({ default: m.BenefitsPage })));
+const FeedPage = React.lazy(() => import('./pages/FeedPage').then((m) => ({ default: m.FeedPage })));
+const SurveysPage = React.lazy(() => import('./pages/SurveysPage').then((m) => ({ default: m.SurveysPage })));
+const HelpdeskPage = React.lazy(() => import('./pages/HelpdeskPage').then((m) => ({ default: m.HelpdeskPage })));
+const KioskPage = React.lazy(() => import('./pages/KioskPage').then((m) => ({ default: m.KioskPage })));
+const TimesheetsPage = React.lazy(() => import('./pages/TimesheetsPage').then((m) => ({ default: m.TimesheetsPage })));
+const TravelPage = React.lazy(() => import('./pages/TravelPage').then((m) => ({ default: m.TravelPage })));
 
 const ProtectedRoute: React.FC<{
   children: React.ReactNode;
@@ -328,6 +338,158 @@ export const App: React.FC = () => {
             element={
               <ProtectedRoute allowSelfService={false} allowedRoles={['owner_admin', 'manager']} requiredModule="recruitment">
                 <RecruitmentPage />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/directory"
+            element={
+              <ProtectedRoute allowSelfService={false} allowedRoles={['owner_admin', 'manager', 'finance']} requiredModule="directory">
+                <DirectoryPage />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/app/directory"
+            element={
+              <ProtectedRoute requiredModule="directory">
+                <DirectoryPage />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/disciplinary"
+            element={
+              <ProtectedRoute allowSelfService={false} allowedRoles={['owner_admin', 'manager']} requiredModule="disciplinary">
+                <DisciplinaryPage />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/app/disciplinary"
+            element={
+              <ProtectedRoute requiredModule="disciplinary">
+                <DisciplinaryPage />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/training"
+            element={
+              <ProtectedRoute allowSelfService={false} allowedRoles={['owner_admin', 'manager']} requiredModule="training">
+                <TrainingPage />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/app/training"
+            element={
+              <ProtectedRoute requiredModule="training">
+                <TrainingPage />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/benefits"
+            element={
+              <ProtectedRoute allowSelfService={false} allowedRoles={['owner_admin', 'manager', 'finance']} requiredModule="benefits">
+                <BenefitsPage />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/app/benefits"
+            element={
+              <ProtectedRoute requiredModule="benefits">
+                <BenefitsPage />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/feed"
+            element={
+              <ProtectedRoute allowSelfService={false} allowedRoles={['owner_admin', 'manager', 'finance']} requiredModule="feed">
+                <FeedPage />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/app/feed"
+            element={
+              <ProtectedRoute requiredModule="feed">
+                <FeedPage />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/surveys"
+            element={
+              <ProtectedRoute allowSelfService={false} allowedRoles={['owner_admin', 'manager', 'finance']} requiredModule="surveys">
+                <SurveysPage />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/app/surveys"
+            element={
+              <ProtectedRoute requiredModule="surveys">
+                <SurveysPage />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/helpdesk"
+            element={
+              <ProtectedRoute allowSelfService={false} allowedRoles={['owner_admin', 'manager', 'finance']} requiredModule="helpdesk">
+                <HelpdeskPage />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/app/helpdesk"
+            element={
+              <ProtectedRoute requiredModule="helpdesk">
+                <HelpdeskPage />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/kiosk"
+            element={
+              <ProtectedRoute allowSelfService={false} allowedRoles={['owner_admin', 'manager']} requiredModule="attendance">
+                <KioskPage />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/timesheets"
+            element={
+              <ProtectedRoute allowSelfService={false} allowedRoles={['owner_admin', 'manager', 'finance']} requiredModule="timesheets">
+                <TimesheetsPage />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/app/timesheets"
+            element={
+              <ProtectedRoute requiredModule="timesheets">
+                <TimesheetsPage />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/travel"
+            element={
+              <ProtectedRoute allowSelfService={false} allowedRoles={['owner_admin', 'manager', 'finance']} requiredModule="travel">
+                <TravelPage />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/app/travel"
+            element={
+              <ProtectedRoute requiredModule="travel">
+                <TravelPage />
               </ProtectedRoute>
             }
           />

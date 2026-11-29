@@ -148,6 +148,14 @@ data class ClientSecurityPayload(
 )
 
 @Serializable
+data class PublicAppVersionResponse(
+    val version_code: Int = 1,
+    val version_name: String = "1.0.0",
+    val apk_url: String? = null,
+    val release_notes: String? = null
+)
+
+@Serializable
 data class PublicCompany(
     val name: String? = null,
     val legal_name: String? = null,

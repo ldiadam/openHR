@@ -13,6 +13,7 @@ import { getWelcomeInviteEmail } from '../services/email-templates';
 import { decodeBase64Image, deleteFile, getFile, normalizeStoredImage, putFile } from '../services/storage';
 import { makeId } from '../utils/id';
 import { signBadgeToken } from '../utils/id-card-token';
+import { triggerWebhookInBackground } from '../services/outbound-webhooks';
 
 export interface EmployeeCardLink {
   type: string;
@@ -107,6 +108,121 @@ employeeRoutes.get('/', async (c) => {
   );
 
   return c.json({ employees: sanitized });
+});
+
+// 1b. Sanitized Employee Directory + Digital ID Cards (visible to all authenticated staff)
+employeeRoutes.get('/directory', async (c) => {
+  const rows = await c.env.DB.prepare(
+    `SELECT e.id, e.nik, e.full_name, e.job_title, e.employment_status, e.lifecycle_status,
+            e.join_date, e.company_email, e.phone, e.photo_key, e.card_uuid, e.card_bio, e.card_links_json,
+            d.name as department_name, b.name as branch_name,
+            l.code as level_code, l.name as level_name, l.color as level_color
+     FROM employees e
+     LEFT JOIN departments d ON e.department_id = d.id
+     LEFT JOIN branches b ON e.branch_id = b.id
+     LEFT JOIN employee_levels l ON e.level_id = l.id
+     WHERE e.lifecycle_status IN ('active', 'probation', 'on_leave')
+     ORDER BY e.full_name ASC`
+  ).all<any>();
+
+  const directory: any[] = [];
+  for (const emp of rows.results || []) {
+    let cardUuid = emp.card_uuid as string | null;
+    if (!cardUuid) {
+      cardUuid = crypto.randomUUID();
+      await c.env.DB.prepare(`UPDATE employees SET card_uuid = ? WHERE id = ? AND card_uuid IS NULL`)
+        .bind(cardUuid, emp.id)
+        .run()
+        .catch(() => {});
+    }
+    let cardLinks: any[] = [];
+    try {
+      const parsed = emp.card_links_json ? JSON.parse(emp.card_links_json) : [];
+      if (Array.isArray(parsed)) cardLinks = parsed;
+    } catch {
+      cardLinks = [];
+    }
+    directory.push({
+      id: emp.id,
+      nik: emp.nik,
+      full_name: emp.full_name,
+      job_title: emp.job_title,
+      department_name: emp.department_name,
+      branch_name: emp.branch_name,
+      employment_status: emp.employment_status,
+      lifecycle_status: emp.lifecycle_status,
+      join_date: emp.join_date,
+      company_email: emp.company_email,
+      phone: emp.phone,
+      level_code: emp.level_code,
+      level_name: emp.level_name,
+      level_color: emp.level_color,
+      photo_url: emp.photo_key ? `/api/employees/${emp.id}/photo?v=${encodeURIComponent(emp.photo_key)}` : null,
+      card_uuid: cardUuid,
+      card_bio: emp.card_bio || null,
+      card_links: cardLinks,
+    });
+  }
+
+  return c.json({ directory });
+});
+
+// 1c. Birthdays & Work Anniversaries in current month / upcoming 30 days
+employeeRoutes.get('/celebrations', async (c) => {
+  const rows = await c.env.DB.prepare(
+    `SELECT e.id, e.nik, e.full_name, e.job_title, e.join_date, e.date_of_birth, e.photo_key,
+            d.name as department_name, b.name as branch_name
+     FROM employees e
+     LEFT JOIN departments d ON e.department_id = d.id
+     LEFT JOIN branches b ON e.branch_id = b.id
+     WHERE e.lifecycle_status IN ('active', 'probation', 'on_leave')`
+  ).all<any>();
+
+  const now = new Date();
+  const thisMonth = now.getMonth() + 1;
+  const birthdays: any[] = [];
+  const anniversaries: any[] = [];
+
+  for (const emp of rows.results || []) {
+    const photoUrl = emp.photo_key ? `/api/employees/${emp.id}/photo?v=${encodeURIComponent(emp.photo_key)}` : null;
+    if (emp.date_of_birth && /^\d{4}-\d{2}-\d{2}/.test(String(emp.date_of_birth))) {
+      const m = Number(String(emp.date_of_birth).slice(5, 7));
+      const d = Number(String(emp.date_of_birth).slice(8, 10));
+      if (m === thisMonth) {
+        birthdays.push({
+          id: emp.id,
+          full_name: emp.full_name,
+          job_title: emp.job_title,
+          department_name: emp.department_name,
+          day: d,
+          date: String(emp.date_of_birth).slice(5, 10),
+          photo_url: photoUrl,
+        });
+      }
+    }
+    if (emp.join_date && /^\d{4}-\d{2}-\d{2}/.test(String(emp.join_date))) {
+      const y = Number(String(emp.join_date).slice(0, 4));
+      const m = Number(String(emp.join_date).slice(5, 7));
+      const d = Number(String(emp.join_date).slice(8, 10));
+      const years = now.getFullYear() - y;
+      if (m === thisMonth && years >= 1) {
+        anniversaries.push({
+          id: emp.id,
+          full_name: emp.full_name,
+          job_title: emp.job_title,
+          department_name: emp.department_name,
+          day: d,
+          years,
+          join_date: emp.join_date,
+          photo_url: photoUrl,
+        });
+      }
+    }
+  }
+
+  birthdays.sort((a, b) => a.day - b.day);
+  anniversaries.sort((a, b) => a.day - b.day);
+  return c.json({ month: thisMonth, birthdays, anniversaries });
 });
 
 // 2. Contract Expiry Alerts (30 days and 7 days)
@@ -599,6 +715,13 @@ employeeRoutes.post('/', requireRole(['owner_admin']), async (c) => {
   )
     .bind(makeId('aud'), user.userId, employeeId, JSON.stringify({ nik: body.nik, name: body.full_name }))
     .run();
+
+  triggerWebhookInBackground(c, c.env, 'employee.created', {
+    employeeId,
+    nik: body.nik,
+    full_name: body.full_name,
+    join_date: body.join_date,
+  });
 
   return c.json({
     message: 'Karyawan berhasil didaftarkan dan email aktivasi telah dikirim.',

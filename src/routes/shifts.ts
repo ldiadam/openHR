@@ -1,6 +1,7 @@
 import { Hono } from 'hono';
 import { Bindings } from '../types';
 import { AuthContext, authMiddleware, requireRole } from '../middleware/auth';
+import { makeId } from '../utils/id';
 
 export const shiftRoutes = new Hono<{ Bindings: Bindings; Variables: AuthContext }>();
 
@@ -208,4 +209,171 @@ shiftRoutes.post('/overtime/requests/:id/review', requireRole(['owner_admin', 'm
     .run();
 
   return c.json({ message: `Pengajuan lembur berhasil di-${status}.` });
+});
+
+// 4. Rotating Shift Roster Generator
+shiftRoutes.post('/generate-roster', requireRole(['owner_admin', 'manager']), async (c) => {
+  const body = await c.req.json();
+  const startDate = String(body.start_date || '').trim();
+  const daysCount = Math.min(62, Math.max(1, parseInt(String(body.days_count || '7'), 10) || 7));
+  const employeeIds: string[] = Array.isArray(body.employee_ids) ? body.employee_ids.filter(Boolean) : [];
+  const rotationPatternIds: (string | null)[] = Array.isArray(body.rotation_pattern_ids)
+    ? body.rotation_pattern_ids
+    : [];
+
+  if (!startDate || employeeIds.length === 0 || rotationPatternIds.length === 0) {
+    return c.json({ error: 'Tanggal mulai, karyawan, dan urutan rotasi shift wajib diisi.' }, 400);
+  }
+
+  const baseDate = new Date(`${startDate}T00:00:00Z`);
+  if (isNaN(baseDate.getTime())) {
+    return c.json({ error: 'Format start_date tidak valid (YYYY-MM-DD).' }, 400);
+  }
+
+  let totalAssigned = 0;
+  for (let empIdx = 0; empIdx < employeeIds.length; empIdx++) {
+    const empId = employeeIds[empIdx];
+    for (let day = 0; day < daysCount; day++) {
+      const dt = new Date(baseDate.getTime() + day * 86400000);
+      const dateStr = dt.toISOString().slice(0, 10);
+      const slot = rotationPatternIds[(day + empIdx) % rotationPatternIds.length];
+      const isOff = !slot || slot === 'OFF';
+      const id = `ros-${empId}-${dateStr}`;
+      await c.env.DB.prepare(
+        `INSERT OR REPLACE INTO employee_rosters (id, tenant_id, employee_id, date, shift_pattern_id, is_off)
+         VALUES (?, 'default', ?, ?, ?, ?)`
+      )
+        .bind(id, empId, dateStr, isOff ? null : slot, isOff ? 1 : 0)
+        .run();
+      totalAssigned++;
+    }
+  }
+
+  return c.json({ message: `Berhasil generate ${totalAssigned} penugasan rotasi shift.`, totalAssigned });
+});
+
+// 5. Shift Swap Requests (Tukar Shift)
+shiftRoutes.get('/swaps', async (c) => {
+  const user = c.get('user');
+  let sql = `
+    SELECT s.*,
+           req.full_name as requester_name, req.nik as requester_nik,
+           tgt.full_name as target_name, tgt.nik as target_nik
+    FROM shift_swap_requests s
+    JOIN employees req ON s.requester_id = req.id
+    JOIN employees tgt ON s.target_employee_id = tgt.id
+    WHERE 1=1
+  `;
+  const params: any[] = [];
+  if (user.role === 'employee' && user.employeeId) {
+    sql += ` AND (s.requester_id = ? OR s.target_employee_id = ?)`;
+    params.push(user.employeeId, user.employeeId);
+  }
+  sql += ` ORDER BY s.created_at DESC`;
+  const rows = await c.env.DB.prepare(sql).bind(...params).all<any>();
+  return c.json({ swaps: rows.results || [] });
+});
+
+shiftRoutes.post('/swaps', async (c) => {
+  const user = c.get('user');
+  const body = await c.req.json();
+  const requesterId = body.requester_id && user.role !== 'employee' ? body.requester_id : user.employeeId;
+  const targetEmployeeId = String(body.target_employee_id || '').trim();
+  const requesterDate = String(body.requester_date || '').trim();
+  const targetDate = String(body.target_date || requesterDate).trim();
+
+  if (!requesterId || !targetEmployeeId || !requesterDate) {
+    return c.json({ error: 'Pengaju, rekan pengganti, dan tanggal shift wajib diisi.' }, 400);
+  }
+  if (requesterId === targetEmployeeId) {
+    return c.json({ error: 'Tidak dapat bertukar shift dengan diri sendiri.' }, 400);
+  }
+
+  const id = makeId('swp');
+  await c.env.DB.prepare(
+    `INSERT INTO shift_swap_requests (
+      id, tenant_id, requester_id, target_employee_id, requester_date, target_date, reason, target_status, hr_status
+    ) VALUES (?, 'default', ?, ?, ?, ?, ?, 'pending', 'pending')`
+  )
+    .bind(id, requesterId, targetEmployeeId, requesterDate, targetDate, body.reason || null)
+    .run();
+
+  return c.json({ message: 'Permintaan tukar shift dikirim ke rekan kerja.', id }, 201);
+});
+
+shiftRoutes.post('/swaps/:id/respond', async (c) => {
+  const user = c.get('user');
+  const id = c.req.param('id');
+  const swap = await c.env.DB.prepare(`SELECT * FROM shift_swap_requests WHERE id = ?`).bind(id).first<any>();
+  if (!swap) return c.json({ error: 'Permintaan tukar shift tidak ditemukan.' }, 404);
+  if (user.role === 'employee' && swap.target_employee_id !== user.employeeId) {
+    return c.json({ error: 'Forbidden' }, 403);
+  }
+
+  const body = await c.req.json();
+  const action = body.action === 'accepted' ? 'accepted' : 'declined';
+  await c.env.DB.prepare(`UPDATE shift_swap_requests SET target_status = ? WHERE id = ?`)
+    .bind(action, id)
+    .run();
+  return c.json({ message: `Permintaan tukar shift di-${action}.` });
+});
+
+shiftRoutes.post('/swaps/:id/review', requireRole(['owner_admin', 'manager']), async (c) => {
+  const user = c.get('user');
+  const id = c.req.param('id');
+  const swap = await c.env.DB.prepare(`SELECT * FROM shift_swap_requests WHERE id = ?`).bind(id).first<any>();
+  if (!swap) return c.json({ error: 'Permintaan tukar shift tidak ditemukan.' }, 404);
+
+  const body = await c.req.json();
+  if (!['approved', 'rejected'].includes(body.status)) {
+    return c.json({ error: 'Status harus approved atau rejected.' }, 400);
+  }
+
+  if (body.status === 'approved') {
+    // Swap employee_rosters entries between requester & target if present
+    const [reqRoster, tgtRoster] = await Promise.all([
+      c.env.DB.prepare(`SELECT * FROM employee_rosters WHERE employee_id = ? AND date = ?`)
+        .bind(swap.requester_id, swap.requester_date)
+        .first<any>(),
+      c.env.DB.prepare(`SELECT * FROM employee_rosters WHERE employee_id = ? AND date = ?`)
+        .bind(swap.target_employee_id, swap.target_date)
+        .first<any>(),
+    ]);
+
+    if (reqRoster || tgtRoster) {
+      await c.env.DB.prepare(
+        `INSERT OR REPLACE INTO employee_rosters (id, tenant_id, employee_id, date, shift_pattern_id, is_off)
+         VALUES (?, 'default', ?, ?, ?, ?)`
+      )
+        .bind(
+          `ros-${swap.requester_id}-${swap.requester_date}`,
+          swap.requester_id,
+          swap.requester_date,
+          tgtRoster?.shift_pattern_id ?? null,
+          tgtRoster ? tgtRoster.is_off : 0
+        )
+        .run();
+
+      await c.env.DB.prepare(
+        `INSERT OR REPLACE INTO employee_rosters (id, tenant_id, employee_id, date, shift_pattern_id, is_off)
+         VALUES (?, 'default', ?, ?, ?, ?)`
+      )
+        .bind(
+          `ros-${swap.target_employee_id}-${swap.target_date}`,
+          swap.target_employee_id,
+          swap.target_date,
+          reqRoster?.shift_pattern_id ?? null,
+          reqRoster ? reqRoster.is_off : 0
+        )
+        .run();
+    }
+  }
+
+  await c.env.DB.prepare(
+    `UPDATE shift_swap_requests SET hr_status = ?, reviewed_by = ? WHERE id = ?`
+  )
+    .bind(body.status, user.userId, id)
+    .run();
+
+  return c.json({ message: `Tukar shift berhasil di-${body.status}.` });
 });

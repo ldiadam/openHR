@@ -132,6 +132,50 @@ kasbonRoutes.post('/reimbursements', async (c) => {
     return c.json({ error: 'Kategori, jumlah, dan deskripsi klaim reimbursement wajib diisi' }, 400);
   }
 
+  const validExpenseDate = expense_date || new Date().toISOString().split('T')[0];
+  const claimYear = String(validExpenseDate).slice(0, 4);
+
+  // Enforce active Benefit Plan annual cap if a matching category plan applies to this employee
+  try {
+    const empRow = await c.env.DB.prepare(`SELECT level_id FROM employees WHERE id = ?`).bind(employeeId).first<any>();
+    const plan = await c.env.DB.prepare(
+      `SELECT * FROM benefit_plans
+       WHERE COALESCE(is_active, 1) = 1
+         AND LOWER(category) = LOWER(?)
+         AND (level_id IS NULL OR level_id = ?)
+       ORDER BY CASE WHEN level_id IS NOT NULL THEN 0 ELSE 1 END
+       LIMIT 1`
+    )
+      .bind(String(category).trim(), empRow?.level_id || '')
+      .first<any>();
+
+    if (plan && Number(plan.annual_limit || 0) > 0) {
+      const usedRow = await c.env.DB.prepare(
+        `SELECT COALESCE(SUM(amount), 0) as used_amount
+         FROM reimbursements
+         WHERE employee_id = ?
+           AND LOWER(category) = LOWER(?)
+           AND status IN ('pending', 'approved', 'paid')
+           AND substr(COALESCE(expense_date, created_at), 1, 4) = ?`
+      )
+        .bind(employeeId, String(category).trim(), claimYear)
+        .first<any>();
+      const used = Number(usedRow?.used_amount || 0);
+      const limit = Number(plan.annual_limit || 0);
+      if (used + numAmount > limit) {
+        const remaining = Math.max(0, limit - used);
+        return c.json(
+          {
+            error: `Melebihi plafon tahunan ${plan.name} (${limit.toLocaleString('id-ID')}). Sisa plafon Anda tahun ${claimYear}: Rp ${remaining.toLocaleString('id-ID')}.`,
+          },
+          400
+        );
+      }
+    }
+  } catch {
+    // Skip if benefit_plans table is not migrated yet
+  }
+
   let photoKey = null;
   if (receipt_photo_base64) {
     photoKey = `receipts/${employeeId}/${Date.now()}.jpg`;
@@ -156,7 +200,6 @@ kasbonRoutes.post('/reimbursements', async (c) => {
   }
 
   const id = `reimb-${Date.now()}`;
-  const validExpenseDate = expense_date || new Date().toISOString().split('T')[0];
 
   await c.env.DB.prepare(
     `INSERT INTO reimbursements (

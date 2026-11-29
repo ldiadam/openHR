@@ -616,6 +616,24 @@ export const RecruitmentPage: React.FC = () => {
           >
             <ExternalLink size={14} /> {tr('Halaman Karir', 'Careers Page')}
           </a>
+          <a
+            href={`${API_BASE}/public/careers/feed.xml`}
+            target="_blank"
+            rel="noreferrer"
+            className="inline-flex items-center gap-1 rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-bold text-slate-700 hover:bg-slate-50"
+            title={tr('Feed XML standar Job Portal (Indeed/Glints/Aggregator)', 'Standard Job Portal XML Feed')}
+          >
+            <ExternalLink size={14} /> XML Feed
+          </a>
+          <a
+            href={`${API_BASE}/public/careers/feed.json`}
+            target="_blank"
+            rel="noreferrer"
+            className="inline-flex items-center gap-1 rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-bold text-slate-700 hover:bg-slate-50"
+            title={tr('Feed JSON Lowongan Kerja Publik', 'Public JSON Job Feed')}
+          >
+            <ExternalLink size={14} /> JSON Feed
+          </a>
           <button
             type="button"
             onClick={() => {

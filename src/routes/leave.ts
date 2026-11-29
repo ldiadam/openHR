@@ -23,6 +23,7 @@ import {
 } from '../services/leave-workflow';
 import { loadLeaveFormTemplate } from '../services/form-templates';
 import { getEmployeeLevelContext, hasLevelBypassOnly } from '../services/employee-levels';
+import { triggerWebhookInBackground } from '../services/outbound-webhooks';
 
 export const leaveRoutes = new Hono<{ Bindings: Bindings; Variables: AuthContext }>();
 
@@ -1167,6 +1168,16 @@ leaveRoutes.get('/applications/:id/print', async (c) => {
 /** Emails the applicant the final outcome. Silently skips a missing address. */
 async function notifyLeaveOutcome(c: any, request: any, status: string, note: string): Promise<void> {
   if (!['approved', 'rejected'].includes(status)) return;
+
+  if (status === 'approved') {
+    triggerWebhookInBackground(c, c.env, 'leave.approved', {
+      requestId: request.id,
+      employee_id: request.employee_id,
+      start_date: request.start_date,
+      end_date: request.end_date,
+      total_days: request.total_days,
+    });
+  }
 
   const employee: any = await c.env.DB.prepare(
     `SELECT full_name, personal_email, company_email FROM employees WHERE id = ?`

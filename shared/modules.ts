@@ -11,6 +11,15 @@ export type ToggleableModuleId =
   | 'offboarding'
   | 'performance'
   | 'recruitment'
+  | 'directory'
+  | 'disciplinary'
+  | 'training'
+  | 'benefits'
+  | 'feed'
+  | 'surveys'
+  | 'helpdesk'
+  | 'timesheets'
+  | 'travel'
   | 'signing'
   | 'reports'
   | 'purelymail';
@@ -37,6 +46,15 @@ export interface ModulesConfig {
   offboarding: boolean;
   performance: boolean;
   recruitment: boolean;
+  directory: boolean;
+  disciplinary: boolean;
+  training: boolean;
+  benefits: boolean;
+  feed: boolean;
+  surveys: boolean;
+  helpdesk: boolean;
+  timesheets: boolean;
+  travel: boolean;
   signing: boolean;
   reports: boolean;
   purelymail: boolean;
@@ -157,6 +175,78 @@ export const MODULE_DEFINITIONS: ModuleDefinition[] = [
     defaultEnabled: true,
   },
   {
+    id: 'directory',
+    nameId: 'Direktori & Perayaan',
+    nameEn: 'Directory & Celebrations',
+    descId: 'Direktori kontak karyawan, kartu ID digital, ulang tahun, dan anniversary kerja.',
+    descEn: 'Staff directory, digital ID cards, upcoming birthdays, and work anniversaries.',
+    defaultEnabled: true,
+  },
+  {
+    id: 'disciplinary',
+    nameId: 'Disipliner & SP1–SP3',
+    nameEn: 'Disciplinary & Warnings',
+    descId: 'Catatan surat peringatan (SP1/SP2/SP3), masa berlaku, dan lampiran bukti.',
+    descEn: 'Warning letter tracking (Verbal, SP1–SP3), validity periods, and evidence.',
+    defaultEnabled: true,
+  },
+  {
+    id: 'training',
+    nameId: 'Pelatihan & Sertifikasi',
+    nameEn: 'Training & Certifications',
+    descId: 'Program pelatihan karyawan, kehadiran, dan pengingat masa berlaku sertifikat K3/profesi.',
+    descEn: 'Training programs, participant progress, and compliance certificate expiry tracking.',
+    defaultEnabled: true,
+  },
+  {
+    id: 'benefits',
+    nameId: 'Plafon Benefit & Medis',
+    nameEn: 'Benefit & Medical Plans',
+    descId: 'Batas plafon klaim kesehatan, kacamata, dan benefit tahunan per karyawan/level.',
+    descEn: 'Annual medical, optical, and wellness claim allowances integrated with reimbursements.',
+    defaultEnabled: true,
+  },
+  {
+    id: 'feed',
+    nameId: 'Sosial Media & Kudos Internal',
+    nameEn: 'Social Feed & Kudos',
+    descId: 'Feed komunitas internal perusahaan, postingan foto, reaksi, komentar, dan apresiasi rekan.',
+    descEn: 'Internal company feed with posts, photos, reactions, comments, and peer kudos badges.',
+    defaultEnabled: true,
+  },
+  {
+    id: 'surveys',
+    nameId: 'Survei & Polling (eNPS)',
+    nameEn: 'Pulse Surveys & Polls',
+    descId: 'Polling cepat dan survei eNPS berkala (termasuk mode anonim) beserta analitik.',
+    descEn: 'Quick team polls and periodic pulse/eNPS surveys with anonymous response support.',
+    defaultEnabled: true,
+  },
+  {
+    id: 'helpdesk',
+    nameId: 'Tiket Bantuan (Helpdesk)',
+    nameEn: 'HR / IT Helpdesk',
+    descId: 'Sistem tiket permintaan bantuan karyawan ke tim HR, Finance, dan IT dengan SLA.',
+    descEn: 'Internal HR, Payroll, and IT support ticketing with SLA targets and reply threads.',
+    defaultEnabled: true,
+  },
+  {
+    id: 'timesheets',
+    nameId: 'Timesheet Proyek',
+    nameEn: 'Project Timesheets',
+    descId: 'Pencatatan jam kerja per proyek/klien dan pelaporan jam billable.',
+    descEn: 'Weekly project/client time tracking grids, manager approval, and billable exports.',
+    defaultEnabled: true,
+  },
+  {
+    id: 'travel',
+    nameId: 'Perjalanan Dinas (SPPD)',
+    nameEn: 'Business Travel (SPPD)',
+    descId: 'Pengajuan perjalanan dinas, uang saku harian (per diem), dan penyelesaian biaya.',
+    descEn: 'Travel requests, automated daily per diem calculations, and post-trip settlement.',
+    defaultEnabled: true,
+  },
+  {
     id: 'signing',
     nameId: 'Dokumen & Tanda Tangan',
     nameEn: 'Documents & E-Signing',
@@ -197,6 +287,15 @@ export const DEFAULT_MODULES_CONFIG: ModulesConfig = {
   offboarding: true,
   performance: true,
   recruitment: true,
+  directory: true,
+  disciplinary: true,
+  training: true,
+  benefits: true,
+  feed: true,
+  surveys: true,
+  helpdesk: true,
+  timesheets: true,
+  travel: true,
   signing: false,
   reports: true,
   purelymail: false,
@@ -268,6 +367,15 @@ export function parseModulesConfig(
       offboarding: parsed.offboarding !== false,
       performance: parsed.performance !== false,
       recruitment: parsed.recruitment !== false,
+      directory: parsed.directory !== false,
+      disciplinary: parsed.disciplinary !== false,
+      training: parsed.training !== false,
+      benefits: parsed.benefits !== false,
+      feed: parsed.feed !== false,
+      surveys: parsed.surveys !== false,
+      helpdesk: parsed.helpdesk !== false,
+      timesheets: parsed.timesheets !== false,
+      travel: parsed.travel !== false,
       signing: typeof parsed.signing === 'boolean' ? parsed.signing : defaultSigning,
       reports: parsed.reports !== false,
       purelymail: typeof parsed.purelymail === 'boolean' ? parsed.purelymail : defaultPurelymail,

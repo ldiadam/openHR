@@ -19,8 +19,11 @@ import {
   Upload,
   Image as ImageIcon,
   Layers,
+  Download,
+  Smartphone,
+  Webhook,
 } from 'lucide-react';
-import { apiFetch } from '../api';
+import { apiFetch, downloadFile } from '../api';
 import { useLanguage } from '../context/LanguageContext';
 import { useCompany } from '../context/CompanyContext';
 import { LocationPickerMap } from '../components/LocationPickerMap';
@@ -69,6 +72,19 @@ export const HRSettings: React.FC = () => {
   const [securityEvents, setSecurityEvents] = useState<any[]>([]);
   const [branches, setBranches] = useState<any[]>([]);
   const [company, setCompany] = useState<any>(null);
+  const [appVersion, setAppVersion] = useState({
+    version_code: 3,
+    version_name: '1.2.0',
+    apk_url: '',
+    release_notes: '',
+  });
+  const [webhooks, setWebhooks] = useState<any[]>([]);
+  const [whDeliveries, setWhDeliveries] = useState<Record<string, any[]>>({});
+  const [newWh, setNewWh] = useState({ name: '', target_url: '', events: '*' });
+  const [taxEntities, setTaxEntities] = useState<any[]>([]);
+  const [newTax, setNewTax] = useState({ name: '', npwp: '', address: '' });
+  const [bankAccounts, setBankAccounts] = useState<any[]>([]);
+  const [newBank, setNewBank] = useState({ bank_name: '', account_number: '', account_holder: '' });
   const [auditLogs, setAuditLogs] = useState<any[]>([]);
   const [departments, setDepartments] = useState<any[]>([]);
   const [deptForm, setDeptForm] = useState({ id: '', name: '', code: '' });
@@ -104,7 +120,7 @@ export const HRSettings: React.FC = () => {
   const loadData = async () => {
     setLoading(true);
     try {
-      const [pRes, bRes, cRes, aRes, attRes, dRes, mRes, secRes, secEvRes] = await Promise.all([
+      const [pRes, bRes, cRes, aRes, attRes, dRes, mRes, secRes, secEvRes, avRes, whRes, txRes, bkRes] = await Promise.all([
         apiFetch('/settings/payroll'),
         apiFetch('/settings/branches'),
         apiFetch('/settings/company'),
@@ -114,6 +130,10 @@ export const HRSettings: React.FC = () => {
         apiFetch('/settings/modules').catch(() => ({ modules: DEFAULT_MODULES_CONFIG })),
         apiFetch('/settings/security').catch(() => ({ policy: null })),
         apiFetch('/settings/security/events').catch(() => ({ events: [] })),
+        apiFetch('/settings/app-version').catch(() => null),
+        apiFetch('/settings/webhooks').catch(() => ({ webhooks: [] })),
+        apiFetch('/settings/tax-entities').catch(() => ({ taxEntities: [] })),
+        apiFetch('/settings/bank-accounts').catch(() => ({ bankAccounts: [] })),
       ]);
       setPayrollSettings(pRes.settings || {});
       setBranches(bRes.branches || []);
@@ -122,6 +142,17 @@ export const HRSettings: React.FC = () => {
       setAttendancePolicy(attRes);
       if (secRes?.policy) setSecurityPolicy(secRes.policy);
       setSecurityEvents(secEvRes?.events || []);
+      if (avRes) {
+        setAppVersion({
+          version_code: Number(avRes.version_code || 1),
+          version_name: avRes.version_name || '1.0.0',
+          apk_url: avRes.apk_url || '',
+          release_notes: avRes.release_notes || '',
+        });
+      }
+      setWebhooks(whRes?.webhooks || []);
+      setTaxEntities(txRes?.taxEntities || []);
+      setBankAccounts(bkRes?.bankAccounts || []);
       setDepartments(dRes.departments || []);
       setModulesConfig(parseModulesConfig(mRes.modules));
       setDocusealConfigured(Boolean(mRes.integrations?.docusealConfigured));
@@ -150,6 +181,70 @@ export const HRSettings: React.FC = () => {
     } catch (err: any) {
       setMsg({ type: 'error', text: err.message });
     }
+  };
+
+  const handleSaveAppVersion = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setMsg(null);
+    try {
+      const res = await apiFetch('/settings/app-version', {
+        method: 'PUT',
+        body: JSON.stringify(appVersion),
+      });
+      setMsg({ type: 'success', text: res.message });
+    } catch (err: any) {
+      setMsg({ type: 'error', text: err.message });
+    }
+  };
+
+  const handleAddWebhook = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setMsg(null);
+    try {
+      const events = newWh.events.split(',').map((s) => s.trim()).filter(Boolean);
+      const res = await apiFetch('/settings/webhooks', {
+        method: 'POST',
+        body: JSON.stringify({ name: newWh.name, target_url: newWh.target_url, events }),
+      });
+      setNewWh({ name: '', target_url: '', events: '*' });
+      setMsg({ type: 'success', text: `${res.message} Secret: ${res.secret_key}` });
+      await loadData();
+    } catch (err: any) {
+      setMsg({ type: 'error', text: err.message });
+    }
+  };
+
+  const handleTestWebhook = async (id: string) => {
+    try {
+      const res = await apiFetch(`/settings/webhooks/${id}/test`, { method: 'POST' });
+      const d = await apiFetch(`/settings/webhooks/${id}/deliveries`);
+      setWhDeliveries((prev) => ({ ...prev, [id]: d.deliveries || [] }));
+      setMsg({
+        type: res.result?.success ? 'success' : 'error',
+        text: `Test delivery HTTP ${res.result?.status ?? 'ERR'}: ${res.result?.body || (res.result?.success ? 'OK' : 'Failed')}`,
+      });
+    } catch (err: any) {
+      setMsg({ type: 'error', text: err.message });
+    }
+  };
+
+  const handleDeleteWebhook = async (id: string) => {
+    await apiFetch(`/settings/webhooks/${id}`, { method: 'DELETE' });
+    await loadData();
+  };
+
+  const handleAddTaxEntity = async (e: React.FormEvent) => {
+    e.preventDefault();
+    await apiFetch('/settings/tax-entities', { method: 'POST', body: JSON.stringify(newTax) });
+    setNewTax({ name: '', npwp: '', address: '' });
+    await loadData();
+  };
+
+  const handleAddBankAccount = async (e: React.FormEvent) => {
+    e.preventDefault();
+    await apiFetch('/settings/bank-accounts', { method: 'POST', body: JSON.stringify(newBank) });
+    setNewBank({ bank_name: '', account_number: '', account_holder: '' });
+    await loadData();
   };
 
   const handleSaveModules = async () => {
@@ -910,6 +1005,56 @@ export const HRSettings: React.FC = () => {
                 <label htmlFor="cbDeduct" className="text-slate-800 font-semibold">
                   {tr('Cuti Bersama Pemerintah Memotong Saldo Cuti Tahunan', 'Government Collective Leave Deducts Annual Leave Balance')}
                 </label>
+              </div>
+            </div>
+          </div>
+
+          {/* THR Progressif & Tunjangan Cuti */}
+          <div className="bg-white rounded-3xl p-6 border border-slate-200/80 shadow-2xs space-y-4">
+            <h3 className="font-bold text-sm text-slate-900 border-b border-slate-100 pb-3">
+              {tr('THR Progressif & Tunjangan Cuti Tahunan', 'Progressive THR & Annual Leave Allowance')}
+            </h3>
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-xs">
+              <div>
+                <label className="block text-slate-700 font-semibold mb-1">
+                  {tr('Tier THR Progressif (JSON: min_years, multiplier)', 'Progressive THR Tiers (JSON array)')}
+                </label>
+                <textarea
+                  rows={3}
+                  value={payrollSettings.thr_progressive_tiers_json || ''}
+                  onChange={(e) =>
+                    setPayrollSettings({ ...payrollSettings, thr_progressive_tiers_json: e.target.value })
+                  }
+                  placeholder='[{"min_years": 3, "multiplier": 1.25}, {"min_years": 5, "multiplier": 1.5}]'
+                  className="w-full p-2.5 border border-slate-300 rounded-xl font-mono text-[11px]"
+                />
+              </div>
+              <div className="space-y-3">
+                <label className="flex items-center gap-2 text-slate-800 font-semibold cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={Boolean(payrollSettings.leave_allowance_enabled)}
+                    onChange={(e) =>
+                      setPayrollSettings({ ...payrollSettings, leave_allowance_enabled: e.target.checked ? 1 : 0 })
+                    }
+                    className="rounded text-blue-600"
+                  />
+                  {tr('Aktifkan Tunjangan Cuti Tahunan (Uang Cuti)', 'Enable Annual Leave Allowance')}
+                </label>
+                <div>
+                  <label className="block text-slate-700 font-semibold mb-1">
+                    {tr('Pengali Uang Cuti (x Gaji Pokok)', 'Leave Allowance Multiplier (x Base Salary)')}
+                  </label>
+                  <input
+                    type="number"
+                    step="0.05"
+                    value={payrollSettings.leave_allowance_multiplier ?? 0.5}
+                    onChange={(e) =>
+                      setPayrollSettings({ ...payrollSettings, leave_allowance_multiplier: parseFloat(e.target.value) })
+                    }
+                    className="w-full p-2.5 border border-slate-300 rounded-xl font-bold"
+                  />
+                </div>
               </div>
             </div>
           </div>
@@ -2160,6 +2305,198 @@ export const HRSettings: React.FC = () => {
             </div>
           </div>
         </form>
+      )}
+
+      {/* Company Tab Enterprise Extensions: Android Update, Webhooks, Multi-NPWP/Bank, Backup */}
+      {!loading && activeTab === 'company' && company && (
+        <div className="space-y-6 mt-6">
+          {/* Android ESS Auto-Update Release Manager */}
+          <form onSubmit={handleSaveAppVersion} className="bg-white rounded-3xl p-6 border border-slate-200/80 shadow-2xs space-y-4">
+            <div className="flex items-center justify-between border-b border-slate-100 pb-3">
+              <div>
+                <h3 className="font-bold text-sm text-slate-900 flex items-center gap-2">
+                  <Smartphone size={16} className="text-emerald-600" />
+                  {tr('Rilis Aplikasi Android ESS (Auto-Update)', 'Android ESS App Release (In-App Update)')}
+                </h3>
+                <p className="text-xs text-slate-500">
+                  {tr('Aplikasi Android akan memeriksa versi ini saat dibuka dan menampilkan dialog unduh APK baru.', 'Android clients compare against this versionCode on launch to prompt updates.')}
+                </p>
+              </div>
+            </div>
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-3 text-xs">
+              <div>
+                <label className="block font-semibold text-slate-700 mb-1">Latest Version Code (int)</label>
+                <input
+                  type="number"
+                  min={1}
+                  value={appVersion.version_code}
+                  onChange={(e) => setAppVersion({ ...appVersion, version_code: Number(e.target.value) })}
+                  className="w-full p-2.5 border border-slate-300 rounded-xl font-mono"
+                />
+              </div>
+              <div>
+                <label className="block font-semibold text-slate-700 mb-1">Version Name</label>
+                <input
+                  type="text"
+                  value={appVersion.version_name}
+                  onChange={(e) => setAppVersion({ ...appVersion, version_name: e.target.value })}
+                  className="w-full p-2.5 border border-slate-300 rounded-xl font-mono"
+                />
+              </div>
+              <div>
+                <label className="block font-semibold text-slate-700 mb-1">APK Download URL</label>
+                <input
+                  type="url"
+                  placeholder="https://.../openHR-ESS.apk"
+                  value={appVersion.apk_url}
+                  onChange={(e) => setAppVersion({ ...appVersion, apk_url: e.target.value })}
+                  className="w-full p-2.5 border border-slate-300 rounded-xl"
+                />
+              </div>
+            </div>
+            <div className="text-xs">
+              <label className="block font-semibold text-slate-700 mb-1">{tr('Catatan Rilis', 'Release Notes')}</label>
+              <input
+                type="text"
+                value={appVersion.release_notes}
+                onChange={(e) => setAppVersion({ ...appVersion, release_notes: e.target.value })}
+                className="w-full p-2.5 border border-slate-300 rounded-xl"
+              />
+            </div>
+            <div className="flex justify-end">
+              <button type="submit" className="rounded-xl bg-emerald-600 px-4 py-2 text-xs font-bold text-white hover:bg-emerald-700 cursor-pointer">
+                {tr('Simpan Versi Android', 'Save Android Release')}
+              </button>
+            </div>
+          </form>
+
+          {/* Outbound Webhooks */}
+          <div className="bg-white rounded-3xl p-6 border border-slate-200/80 shadow-2xs space-y-4">
+            <h3 className="font-bold text-sm text-slate-900 flex items-center gap-2 border-b border-slate-100 pb-3">
+              <Webhook size={16} className="text-indigo-600" />
+              {tr('Webhook Keluar & Integrasi Event (HMAC-SHA256)', 'Outbound Event Webhooks (HMAC-SHA256)')}
+            </h3>
+            <form onSubmit={handleAddWebhook} className="grid grid-cols-1 md:grid-cols-4 gap-2 text-xs">
+              <input
+                type="text"
+                required
+                placeholder={tr('Nama Integrasi (Slack/ERP)', 'Name')}
+                value={newWh.name}
+                onChange={(e) => setNewWh({ ...newWh, name: e.target.value })}
+                className="p-2.5 border border-slate-300 rounded-xl"
+              />
+              <input
+                type="url"
+                required
+                placeholder="https://example.com/webhook"
+                value={newWh.target_url}
+                onChange={(e) => setNewWh({ ...newWh, target_url: e.target.value })}
+                className="p-2.5 border border-slate-300 rounded-xl md:col-span-2"
+              />
+              <div className="flex gap-1.5">
+                <input
+                  type="text"
+                  placeholder="*,employee.created,leave.approved"
+                  value={newWh.events}
+                  onChange={(e) => setNewWh({ ...newWh, events: e.target.value })}
+                  className="flex-1 p-2.5 border border-slate-300 rounded-xl font-mono text-[11px]"
+                />
+                <button type="submit" className="rounded-xl bg-indigo-600 px-3.5 py-2 font-bold text-white cursor-pointer">
+                  +
+                </button>
+              </div>
+            </form>
+            <div className="space-y-2">
+              {webhooks.map((wh) => (
+                <div key={wh.id} className="rounded-2xl border border-slate-200 p-3 text-xs space-y-2">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div>
+                      <span className="font-bold text-slate-900">{wh.name}</span>{' '}
+                      <span className="font-mono text-[11px] text-slate-500">{wh.target_url}</span>
+                    </div>
+                    <div className="flex items-center gap-1.5">
+                      <button
+                        type="button"
+                        onClick={() => handleTestWebhook(wh.id)}
+                        className="rounded-lg bg-slate-900 px-2.5 py-1 text-[11px] font-bold text-white cursor-pointer"
+                      >
+                        Test
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => handleDeleteWebhook(wh.id)}
+                        className="p-1 text-rose-600 hover:bg-rose-50 rounded-lg cursor-pointer"
+                      >
+                        <Trash2 size={14} />
+                      </button>
+                    </div>
+                  </div>
+                  {(whDeliveries[wh.id] || []).slice(0, 3).map((d: any) => (
+                    <div key={d.id} className="text-[11px] font-mono bg-slate-50 rounded-lg px-2.5 py-1 flex justify-between">
+                      <span>{d.event_name}</span>
+                      <span className={d.success ? 'text-emerald-700 font-bold' : 'text-rose-700 font-bold'}>
+                        HTTP {d.response_status ?? 'ERR'}
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              ))}
+            </div>
+          </div>
+
+          {/* Multi-NPWP & Multi-Bank + JSON Backup */}
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div className="bg-white rounded-3xl p-5 border border-slate-200/80 shadow-2xs space-y-3 text-xs">
+              <h4 className="font-bold text-sm text-slate-900">{tr('Multi-Entitas NPWP Pajak', 'Multi-NPWP Tax Entities')}</h4>
+              <form onSubmit={handleAddTaxEntity} className="grid grid-cols-2 gap-2">
+                <input type="text" required placeholder={tr('Nama Badan/Cabang', 'Entity Name')} value={newTax.name} onChange={(e) => setNewTax({ ...newTax, name: e.target.value })} className="p-2 border border-slate-300 rounded-xl" />
+                <div className="flex gap-1">
+                  <input type="text" required placeholder="NPWP" value={newTax.npwp} onChange={(e) => setNewTax({ ...newTax, npwp: e.target.value })} className="flex-1 p-2 border border-slate-300 rounded-xl font-mono" />
+                  <button type="submit" className="rounded-xl bg-slate-900 px-3 text-white font-bold cursor-pointer">+</button>
+                </div>
+              </form>
+              {taxEntities.map((te) => (
+                <div key={te.id} className="flex items-center justify-between bg-slate-50 rounded-xl px-3 py-2">
+                  <div>
+                    <p className="font-bold text-slate-800">{te.name}</p>
+                    <p className="font-mono text-[11px] text-slate-500">{te.npwp}</p>
+                  </div>
+                  <button type="button" onClick={async () => { await apiFetch(`/settings/tax-entities/${te.id}`, { method: 'DELETE' }); await loadData(); }} className="text-rose-500 cursor-pointer"><Trash2 size={14} /></button>
+                </div>
+              ))}
+            </div>
+
+            <div className="bg-white rounded-3xl p-5 border border-slate-200/80 shadow-2xs space-y-3 text-xs">
+              <div className="flex items-center justify-between">
+                <h4 className="font-bold text-sm text-slate-900">{tr('Multi-Rekening Payroll & Backup DB', 'Multi-Bank Accounts & Backup')}</h4>
+                <button
+                  type="button"
+                  onClick={() => downloadFile('/settings/backup', `openhr-backup-${new Date().toISOString().slice(0, 10)}.json`)}
+                  className="inline-flex items-center gap-1 rounded-xl bg-slate-900 px-3 py-1.5 text-[11px] font-bold text-white cursor-pointer"
+                >
+                  <Download size={12} /> JSON Backup
+                </button>
+              </div>
+              <form onSubmit={handleAddBankAccount} className="grid grid-cols-3 gap-1.5">
+                <input type="text" required placeholder="Bank" value={newBank.bank_name} onChange={(e) => setNewBank({ ...newBank, bank_name: e.target.value })} className="p-2 border border-slate-300 rounded-xl" />
+                <input type="text" required placeholder="No. Rek" value={newBank.account_number} onChange={(e) => setNewBank({ ...newBank, account_number: e.target.value })} className="p-2 border border-slate-300 rounded-xl font-mono" />
+                <div className="flex gap-1">
+                  <input type="text" required placeholder="Atas Nama" value={newBank.account_holder} onChange={(e) => setNewBank({ ...newBank, account_holder: e.target.value })} className="w-full p-2 border border-slate-300 rounded-xl" />
+                  <button type="submit" className="rounded-xl bg-slate-900 px-2.5 text-white font-bold cursor-pointer">+</button>
+                </div>
+              </form>
+              {bankAccounts.map((ba) => (
+                <div key={ba.id} className="flex items-center justify-between bg-slate-50 rounded-xl px-3 py-2">
+                  <div>
+                    <p className="font-bold text-slate-800">{ba.bank_name} · {ba.account_number}</p>
+                    <p className="text-[11px] text-slate-500">{ba.account_holder}</p>
+                  </div>
+                  <button type="button" onClick={async () => { await apiFetch(`/settings/bank-accounts/${ba.id}`, { method: 'DELETE' }); await loadData(); }} className="text-rose-500 cursor-pointer"><Trash2 size={14} /></button>
+                </div>
+              ))}
+            </div>
+          </div>
+        </div>
       )}
 
       {/* TAB: MODULAR FEATURE TOGGLES */}

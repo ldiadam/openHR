@@ -72,6 +72,10 @@ class EssRepository(
         }
     }
 
+    suspend fun getPublicAppVersion(): Result<PublicAppVersionResponse> = safeCall {
+        api.getPublicAppVersion()
+    }
+
     suspend fun getAttendanceBranch(): Result<BranchInfo?> = safeCall {
         api.getAttendanceBranch().branch?.also { sessionStore.saveCachedBranch(it) }
     }

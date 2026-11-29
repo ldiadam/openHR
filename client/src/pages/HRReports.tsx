@@ -21,6 +21,7 @@ export const HRReports: React.FC = () => {
   const { t, tr } = useLanguage();
   const [selectedMonth, setSelectedMonth] = useState(getLocalMonthString());
   const [selectedYear, setSelectedYear] = useState(String(new Date().getFullYear()));
+  const [accountingFormat, setAccountingFormat] = useState<'jurnal' | 'accurate' | 'xero'>('jurnal');
   const [downloadingIdx, setDownloadingIdx] = useState<number | null>(null);
   const [statusMsg, setStatusMsg] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
 
@@ -86,6 +87,54 @@ export const HRReports: React.FC = () => {
       filename: `Laporan_BPJS_${selectedMonth}.xlsx`,
     },
     {
+      title: tr('e-Bupot A1 CSV (Coretax DJP)', 'e-Bupot A1 CSV (Coretax DJP)'),
+      description: tr(
+        'Ekspor data Bukti Potong 1721-A1 tahunan dalam format CSV siap unggah ke sistem DJP Coretax.',
+        'Annual 1721-A1 tax certificate data formatted as CSV for DJP Coretax e-Bupot import.'
+      ),
+      icon: ShieldCheck,
+      tag: 'Coretax CSV',
+      color: 'text-indigo-700 bg-indigo-50 border-indigo-200',
+      actionUrl: `/reports/ebupot-a1?year=${selectedYear}&format=csv`,
+      filename: `eBupot_A1_${selectedYear}.csv`,
+    },
+    {
+      title: tr('e-Bupot A1 XML (Coretax DJP)', 'e-Bupot A1 XML (Coretax DJP)'),
+      description: tr(
+        'Ekspor skema XML resmi Bukti Potong 21 A1 setahun per karyawan.',
+        'Official XML schema export of annual Article 21 A1 tax withholding certificates.'
+      ),
+      icon: ShieldCheck,
+      tag: 'Coretax XML',
+      color: 'text-purple-700 bg-purple-50 border-purple-200',
+      actionUrl: `/reports/ebupot-a1?year=${selectedYear}&format=xml`,
+      filename: `eBupot_A1_${selectedYear}.xml`,
+    },
+    {
+      title: tr('Ekspor BPJS SIPP / Edabu CSV', 'BPJS SIPP / Edabu CSV'),
+      description: tr(
+        'Format CSV bulanan pelaporan iuran BPJS Ketenagakerjaan (SIPP) dan BPJS Kesehatan (Edabu).',
+        'Monthly CSV export for BPJS Ketenagakerjaan SIPP and BPJS Kesehatan Edabu upload.'
+      ),
+      icon: HeartPulse,
+      tag: 'SIPP/Edabu',
+      color: 'text-teal-700 bg-teal-50 border-teal-200',
+      actionUrl: `/reports/bpjs-sipp?month=${selectedMonth}`,
+      filename: `BPJS_SIPP_${selectedMonth}.csv`,
+    },
+    {
+      title: tr('Jurnal Akuntansi GL (Jurnal / Accurate / Xero)', 'Accounting GL Journal (Jurnal / Accurate / Xero)'),
+      description: tr(
+        'Jurnal entri ganda seimbang (Debit Beban Gaji & BPJS vs Kredit Hutang Gaji/Pajak) siap impor.',
+        'Balanced double-entry General Ledger payroll journal CSV ready for accounting import.'
+      ),
+      icon: DollarSign,
+      tag: `GL · ${accountingFormat.toUpperCase()}`,
+      color: 'text-emerald-700 bg-emerald-50 border-emerald-200',
+      actionUrl: `/reports/accounting-journal?month=${selectedMonth}&format=${accountingFormat}`,
+      filename: `Journal_${accountingFormat}_${selectedMonth}.csv`,
+    },
+    {
       title: t.reports.repLeave,
       description: t.reports.repLeaveDesc,
       icon: FileSpreadsheet,
@@ -141,6 +190,16 @@ export const HRReports: React.FC = () => {
           <div className="w-28">
             <MobileYearPicker value={selectedYear} onChange={setSelectedYear} />
           </div>
+          <select
+            value={accountingFormat}
+            onChange={(e) => setAccountingFormat(e.target.value as any)}
+            className="text-xs font-semibold bg-white px-3 py-1.5 rounded-xl border border-slate-200 shadow-2xs text-slate-800"
+            title={tr('Format Jurnal Akuntansi', 'Accounting Journal Format')}
+          >
+            <option value="jurnal">GL: Jurnal.id CSV</option>
+            <option value="accurate">GL: Accurate CSV</option>
+            <option value="xero">GL: Xero CSV</option>
+          </select>
         </div>
       </div>
 

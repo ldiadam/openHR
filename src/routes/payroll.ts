@@ -4,6 +4,7 @@ import { AuthContext, authMiddleware, requireRole } from '../middleware/auth';
 import { calculateEmployeePayroll, calculateTerPPh21 } from '../services/payroll-calc';
 import { sendEmail, runInBackground } from '../services/smtp';
 import { getPayslipReadyEmail } from '../services/email-templates';
+import { triggerWebhookInBackground } from '../services/outbound-webhooks';
 import { makeId } from '../utils/id';
 
 export const payrollRoutes = new Hono<{ Bindings: Bindings; Variables: AuthContext }>();
@@ -1116,6 +1117,13 @@ payrollRoutes.post('/runs/:id/lock', requireRole(['owner_admin']), async (c) => 
   )
     .bind(makeId('aud'), user.userId, runId, JSON.stringify({ locked_at: new Date().toISOString() }))
     .run();
+
+  triggerWebhookInBackground(c, c.env, 'payroll.finalized', {
+    runId,
+    title: run.title,
+    period_start: run.period_start,
+    period_end: run.period_end,
+  });
 
   return c.json({ message: 'Payroll run berhasil dikunci secara permanen. Finance sekarang dapat memproses pembayaran.' });
 });

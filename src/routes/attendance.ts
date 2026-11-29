@@ -861,6 +861,183 @@ attendanceRoutes.post('/import-fingerprint', requireRole(['owner_admin']), async
   return c.json({ message: `Berhasil mengimpor ${importedCount} log presensi fingerprint.` });
 });
 
+// 7B. Tablet Kiosk Mode (Shared QR / NIK + PIN + Photo)
+attendanceRoutes.post('/kiosk/lookup', requireRole(['owner_admin', 'manager']), async (c) => {
+  const body = await c.req.json();
+  let identifier = String(body.identifier || '').trim();
+  if (!identifier) return c.json({ error: 'Masukkan NIK atau pindai QR ID Card.' }, 400);
+
+  // Support scanning full card URL like https://.../card/<uuid>?token=...
+  const cardMatch = identifier.match(/\/card\/([^/?#]+)/i);
+  if (cardMatch?.[1]) identifier = cardMatch[1];
+
+  const emp = await c.env.DB.prepare(
+    `SELECT e.id, e.nik, e.full_name, e.job_title, e.card_uuid, e.kiosk_pin,
+            b.name as branch_name, b.timezone as branch_timezone, sp.start_time, sp.end_time
+     FROM employees e
+     LEFT JOIN branches b ON e.branch_id = b.id
+     LEFT JOIN shift_patterns sp ON e.shift_pattern_id = sp.id
+     WHERE (e.card_uuid = ? OR e.nik = ? OR e.id = ?)
+       AND COALESCE(e.lifecycle_status, 'active') IN ('active', 'probation')`
+  )
+    .bind(identifier, identifier, identifier)
+    .first<any>();
+
+  if (!emp) return c.json({ error: 'Karyawan aktif tidak ditemukan.' }, 404);
+
+  const todayDate = getZonedDateString(new Date(), emp.branch_timezone);
+  const record = await c.env.DB.prepare(
+    `SELECT clock_in_time, clock_out_time, status FROM attendance WHERE employee_id = ? AND date = ?`
+  )
+    .bind(emp.id, todayDate)
+    .first<any>();
+
+  const matchedViaQr = Boolean(emp.card_uuid && emp.card_uuid === identifier);
+
+  return c.json({
+    employee: {
+      id: emp.id,
+      nik: emp.nik,
+      full_name: emp.full_name,
+      job_title: emp.job_title,
+      branch_name: emp.branch_name,
+      has_pin: Boolean(emp.kiosk_pin),
+      matched_via_qr: matchedViaQr,
+      shift_start: emp.start_time || '08:30',
+      shift_end: emp.end_time || '17:30',
+    },
+    todayStatus: record?.clock_out_time
+      ? 'completed'
+      : record?.clock_in_time
+        ? 'clocked_in'
+        : 'none',
+    clockInTime: record?.clock_in_time || null,
+    clockOutTime: record?.clock_out_time || null,
+  });
+});
+
+attendanceRoutes.post('/kiosk/clock', requireRole(['owner_admin', 'manager']), async (c) => {
+  const body = await c.req.json();
+  const type = body.type === 'out' ? 'out' : 'in';
+  let identifier = String(body.identifier || body.employee_id || '').trim();
+  const cardMatch = identifier.match(/\/card\/([^/?#]+)/i);
+  if (cardMatch?.[1]) identifier = cardMatch[1];
+
+  const emp = await c.env.DB.prepare(
+    `SELECT e.*, b.latitude as branch_lat, b.longitude as branch_lng, b.timezone as branch_timezone,
+            sp.start_time, sp.end_time, sp.break_minutes
+     FROM employees e
+     LEFT JOIN branches b ON e.branch_id = b.id
+     LEFT JOIN shift_patterns sp ON e.shift_pattern_id = sp.id
+     WHERE (e.id = ? OR e.card_uuid = ? OR e.nik = ?)
+       AND COALESCE(e.lifecycle_status, 'active') IN ('active', 'probation')`
+  )
+    .bind(body.employee_id || identifier, identifier, identifier)
+    .first<any>();
+
+  if (!emp) return c.json({ error: 'Karyawan tidak ditemukan.' }, 404);
+
+  const matchedViaQr = Boolean(emp.card_uuid && emp.card_uuid === identifier);
+  if (emp.kiosk_pin && !matchedViaQr) {
+    const providedPin = String(body.pin || '').trim();
+    if (providedPin !== String(emp.kiosk_pin)) {
+      return c.json({ error: 'PIN Kiosk tidak sesuai.' }, 403);
+    }
+  }
+
+  const { todayDate, clockTime } = resolveAttendanceDateTime(body, emp.branch_timezone);
+
+  let photoKey: string | null = null;
+  if (typeof body.photo_base64 === 'string' && body.photo_base64.trim()) {
+    const decoded = decodeBase64Image(body.photo_base64);
+    if (decoded && decoded.bytes.byteLength > 0) {
+      photoKey = `attendance/kiosk-${emp.id}-${todayDate}-${type}-${Date.now()}.jpg`;
+      await putFile(c.env, { key: photoKey, data: decoded.bytes, contentType: decoded.contentType });
+    }
+  }
+
+  const record = await c.env.DB.prepare(
+    `SELECT * FROM attendance WHERE employee_id = ? AND date = ?`
+  )
+    .bind(emp.id, todayDate)
+    .first<any>();
+
+  if (type === 'in') {
+    if (record?.clock_in_time) {
+      return c.json({ error: `Sudah presensi masuk hari ini pada ${record.clock_in_time}.` }, 400);
+    }
+    const shiftStart = emp.start_time || '08:30';
+    const lateMinutes = lateMinutesFor(clockTime, shiftStart);
+    const derivedStatus: AttendanceStatus = lateMinutes > 0 ? 'late' : 'present';
+
+    if (record) {
+      await c.env.DB.prepare(
+        `UPDATE attendance
+         SET clock_in_time = ?, clock_in_photo_key = COALESCE(?, clock_in_photo_key),
+             clock_in_geofence_reason = COALESCE(clock_in_geofence_reason, 'KIOSK'),
+             status = ?, late_minutes = ?, source = 'fingerprint', updated_at = CURRENT_TIMESTAMP
+         WHERE id = ?`
+      )
+        .bind(clockTime, photoKey, derivedStatus, lateMinutes, record.id)
+        .run();
+    } else {
+      await c.env.DB.prepare(
+        `INSERT INTO attendance (
+          id, tenant_id, employee_id, date, clock_in_time, clock_in_lat, clock_in_lng,
+          clock_in_photo_key, clock_in_distance_meters, clock_in_status, clock_in_geofence_reason, status, late_minutes, source
+        ) VALUES (?, 'default', ?, ?, ?, ?, ?, ?, 0, 'in_geofence', 'KIOSK', ?, ?, 'fingerprint')`
+      )
+        .bind(
+          `att-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+          emp.id,
+          todayDate,
+          clockTime,
+          emp.branch_lat || null,
+          emp.branch_lng || null,
+          photoKey,
+          derivedStatus,
+          lateMinutes
+        )
+        .run();
+    }
+
+    return c.json({
+      message: `${emp.full_name} berhasil Presensi Masuk (${clockTime})`,
+      clockInTime: clockTime,
+      lateMinutes,
+      status: derivedStatus,
+    });
+  } else {
+    if (!record || !record.clock_in_time) {
+      return c.json({ error: 'Belum ada presensi masuk hari ini.' }, 400);
+    }
+    if (record.clock_out_time) {
+      return c.json({ error: `Sudah presensi pulang pada ${record.clock_out_time}.` }, 400);
+    }
+    const shiftEnd = emp.end_time || '17:30';
+    const outMins = timeToMinutes(clockTime);
+    const earlyMinutes = Math.max(0, timeToMinutes(shiftEnd) - outMins);
+    const actualWorkMinutes = Math.max(0, outMins - timeToMinutes(record.clock_in_time) - (emp.break_minutes || 60));
+    const finalStatus = earlyMinutes > 0 && record.status === 'present' ? 'early_leave' : record.status;
+
+    await c.env.DB.prepare(
+      `UPDATE attendance
+       SET clock_out_time = ?, clock_out_photo_key = COALESCE(?, clock_out_photo_key),
+           status = ?, early_minutes = ?, actual_work_minutes = ?, updated_at = CURRENT_TIMESTAMP
+       WHERE id = ?`
+    )
+      .bind(clockTime, photoKey, finalStatus, earlyMinutes, actualWorkMinutes, record.id)
+      .run();
+
+    return c.json({
+      message: `${emp.full_name} berhasil Presensi Pulang (${clockTime})`,
+      clockOutTime: clockTime,
+      earlyMinutes,
+      actualWorkMinutes,
+    });
+  }
+});
+
 // 8. Delete Attendance Record (HR/Manager)
 attendanceRoutes.delete('/:id', requireRole(['owner_admin', 'manager']), async (c) => {
   const id = c.req.param('id');

@@ -158,6 +158,107 @@ careersRoutes.get('/', async (c) => {
   });
 });
 
+// Public JSON Job Portal Feed (Job Board / Aggregator Sync)
+careersRoutes.get('/feed.json', async (c) => {
+  const [company, jobsRes] = await Promise.all([
+    c.env.DB.prepare(`SELECT name, legal_name, custom_domain, email FROM companies LIMIT 1`).first<any>(),
+    c.env.DB.prepare(
+      `SELECT j.id, j.title, j.employment_type, j.headcount, j.work_mode, j.experience_level,
+              CASE WHEN j.show_salary = 1 THEN j.salary_min ELSE NULL END AS salary_min,
+              CASE WHEN j.show_salary = 1 THEN j.salary_max ELSE NULL END AS salary_max,
+              j.description, j.requirements, j.closing_date, j.created_at,
+              d.name AS department_name, b.name AS branch_name
+       FROM job_openings j
+       LEFT JOIN departments d ON d.id = j.department_id
+       LEFT JOIN branches b ON b.id = j.branch_id
+       WHERE j.status = 'open'
+         AND (j.closing_date IS NULL OR j.closing_date = '' OR j.closing_date >= date('now'))
+       ORDER BY j.created_at DESC`
+    ).all<any>(),
+  ]);
+
+  const baseUrl = company?.custom_domain
+    ? company.custom_domain.startsWith('http')
+      ? company.custom_domain
+      : `https://${company.custom_domain}`
+    : c.env.APP_URL || '';
+
+  return c.json({
+    version: 'https://openhr.id/schemas/job-feed/v1',
+    publisher: company?.legal_name || company?.name || 'openHR',
+    updated_at: new Date().toISOString(),
+    jobs: (jobsRes.results || []).map((j: any) => ({
+      id: j.id,
+      title: j.title,
+      employment_type: j.employment_type,
+      work_mode: j.work_mode,
+      experience_level: j.experience_level,
+      department: j.department_name || null,
+      location: j.branch_name || 'Indonesia',
+      salary_min: j.salary_min,
+      salary_max: j.salary_max,
+      description: j.description,
+      requirements: j.requirements,
+      closing_date: j.closing_date,
+      published_at: j.created_at,
+      apply_url: `${baseUrl}/careers?job=${encodeURIComponent(j.id)}`,
+    })),
+  });
+});
+
+// Public XML Job Portal Feed (Indeed / Glints / Aggregator XML Standard)
+careersRoutes.get('/feed.xml', async (c) => {
+  const [company, jobsRes] = await Promise.all([
+    c.env.DB.prepare(`SELECT name, legal_name, custom_domain FROM companies LIMIT 1`).first<any>(),
+    c.env.DB.prepare(
+      `SELECT j.id, j.title, j.employment_type, j.work_mode, j.description, j.requirements, j.created_at,
+              d.name AS department_name, b.name AS branch_name
+       FROM job_openings j
+       LEFT JOIN departments d ON d.id = j.department_id
+       LEFT JOIN branches b ON b.id = j.branch_id
+       WHERE j.status = 'open'
+         AND (j.closing_date IS NULL OR j.closing_date = '' OR j.closing_date >= date('now'))
+       ORDER BY j.created_at DESC`
+    ).all<any>(),
+  ]);
+
+  const publisher = escapeHtml(company?.legal_name || company?.name || 'openHR');
+  const baseUrl = company?.custom_domain
+    ? company.custom_domain.startsWith('http')
+      ? company.custom_domain
+      : `https://${company.custom_domain}`
+    : c.env.APP_URL || '';
+
+  const jobNodes = (jobsRes.results || [])
+    .map(
+      (j: any) => `  <job>
+    <referencenumber>${escapeHtml(j.id)}</referencenumber>
+    <title>${escapeHtml(j.title)}</title>
+    <company>${publisher}</company>
+    <date>${escapeHtml(j.created_at || '')}</date>
+    <city>${escapeHtml(j.branch_name || 'Indonesia')}</city>
+    <country>ID</country>
+    <jobtype>${escapeHtml(j.employment_type || 'PKWTT')}</jobtype>
+    <category>${escapeHtml(j.department_name || 'General')}</category>
+    <remotetype>${escapeHtml(j.work_mode || 'onsite')}</remotetype>
+    <url>${escapeHtml(`${baseUrl}/careers?job=${encodeURIComponent(j.id)}`)}</url>
+    <description>${escapeHtml([j.description, j.requirements].filter(Boolean).join('\n\n'))}</description>
+  </job>`
+    )
+    .join('\n');
+
+  const xml = `<?xml version="1.0" encoding="utf-8"?>
+<source>
+  <publisher>${publisher}</publisher>
+  <publisherurl>${escapeHtml(baseUrl)}</publisherurl>
+  <lastBuildDate>${new Date().toUTCString()}</lastBuildDate>
+${jobNodes}
+</source>`;
+
+  c.header('Content-Type', 'application/xml; charset=utf-8');
+  return c.body(xml);
+});
+
 // Public job application (CAPTCHA + honeypot + file validation + duplicate check + tracking code)
 careersRoutes.post('/apply', async (c) => {
   const contentType = c.req.header('content-type') || '';

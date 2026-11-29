@@ -6,15 +6,20 @@ import { useLanguage } from '../context/LanguageContext';
 
 export const HRShifts: React.FC = () => {
   const { t, tr, formatDate } = useLanguage();
-  const [activeTab, setActiveTab] = useState<'roster' | 'patterns' | 'overtime'>('overtime');
+  const [activeTab, setActiveTab] = useState<'roster' | 'patterns' | 'overtime' | 'swaps'>('overtime');
   const [patterns, setPatterns] = useState<any[]>([]);
   const [employees, setEmployees] = useState<any[]>([]);
   const [overtimes, setOvertimes] = useState<any[]>([]);
+  const [swaps, setSwaps] = useState<any[]>([]);
   const [roster, setRoster] = useState<any[]>([]);
   const [rosterStart, setRosterStart] = useState(getLocalDateString());
   const [rosterEnd, setRosterEnd] = useState(getLocalDateString());
   const [rosterForm, setRosterForm] = useState({ employee_id: '', date: getLocalDateString(), shift_pattern_id: '', is_off: false });
   const [savingRoster, setSavingRoster] = useState(false);
+  const [rotDays, setRotDays] = useState('7');
+  const [rotEmpIds, setRotEmpIds] = useState<string[]>([]);
+  const [rotPatternSeq, setRotPatternSeq] = useState<string[]>([]);
+  const [generatingRoster, setGeneratingRoster] = useState(false);
   const [loading, setLoading] = useState(true);
   const [msg, setMsg] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
 
@@ -32,14 +37,16 @@ export const HRShifts: React.FC = () => {
   const loadData = async () => {
     setLoading(true);
     try {
-      const [pRes, otRes, eRes] = await Promise.all([
+      const [pRes, otRes, eRes, swRes] = await Promise.all([
         apiFetch('/shifts/patterns'),
         apiFetch('/shifts/overtime/requests'),
         apiFetch('/employees').catch(() => ({ employees: [] })),
+        apiFetch('/shifts/swaps').catch(() => ({ swaps: [] })),
       ]);
       setPatterns(pRes.patterns || []);
       setOvertimes(otRes.requests || []);
       setEmployees(eRes.employees || []);
+      setSwaps(swRes.swaps || []);
     } catch (err: any) {
       console.warn('Shifts err:', err.message);
     } finally {
@@ -92,6 +99,45 @@ export const HRShifts: React.FC = () => {
       setMsg({ type: 'error', text: err.message });
     } finally {
       setSavingRoster(false);
+    }
+  };
+
+  const handleGenerateRotation = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (rotEmpIds.length === 0 || rotPatternSeq.length === 0) {
+      setMsg({ type: 'error', text: tr('Pilih minimal 1 karyawan dan urutan pola shift.', 'Select at least 1 employee and shift rotation slots.') });
+      return;
+    }
+    setGeneratingRoster(true);
+    try {
+      const res = await apiFetch('/shifts/generate-roster', {
+        method: 'POST',
+        body: JSON.stringify({
+          start_date: rosterStart,
+          days_count: parseInt(rotDays || '7', 10),
+          employee_ids: rotEmpIds,
+          rotation_pattern_ids: rotPatternSeq,
+        }),
+      });
+      setMsg({ type: 'success', text: res.message });
+      await loadRoster(rosterStart, rosterEnd);
+    } catch (err: any) {
+      setMsg({ type: 'error', text: err.message });
+    } finally {
+      setGeneratingRoster(false);
+    }
+  };
+
+  const handleReviewSwap = async (id: string, status: 'approved' | 'rejected') => {
+    try {
+      const res = await apiFetch(`/shifts/swaps/${id}/review`, {
+        method: 'POST',
+        body: JSON.stringify({ status }),
+      });
+      setMsg({ type: 'success', text: res.message });
+      await loadData();
+    } catch (err: any) {
+      setMsg({ type: 'error', text: err.message });
     }
   };
 
@@ -235,6 +281,19 @@ export const HRShifts: React.FC = () => {
         >
           {t.shifts.shiftPatterns}
         </button>
+        <button
+          onClick={() => setActiveTab('swaps')}
+          className={`pb-3 transition border-b-2 -mb-px flex items-center gap-1.5 cursor-pointer ${
+            activeTab === 'swaps' ? 'border-emerald-600 text-emerald-600' : 'border-transparent hover:text-slate-800'
+          }`}
+        >
+          <span>{tr('Tukar Shift', 'Shift Swaps')}</span>
+          {swaps.filter((s) => s.hr_status === 'pending').length > 0 && (
+            <span className="bg-emerald-500 text-white text-[10px] px-1.5 py-0.2 rounded-full">
+              {swaps.filter((s) => s.hr_status === 'pending').length}
+            </span>
+          )}
+        </button>
       </div>
 
       {/* ROSTER TAB */}
@@ -328,6 +387,94 @@ export const HRShifts: React.FC = () => {
                 >
                   {savingRoster ? tr('Menyimpan...', 'Saving...') : tr('Simpan', 'Save')}
                 </button>
+              </div>
+            </form>
+
+            {/* Rotating Shift Generator */}
+            <form onSubmit={handleGenerateRotation} className="border-t border-slate-100 pt-3 space-y-2.5 text-xs">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <span className="font-bold text-slate-800">{tr('Generator Rotasi Shift Otomatis', 'Auto Rotating Roster Generator')}</span>
+                <div className="flex items-center gap-2">
+                  <label className="text-[11px] text-slate-500">{tr('Durasi (hari):', 'Days:')}</label>
+                  <input
+                    type="number"
+                    min="1"
+                    max="62"
+                    value={rotDays}
+                    onChange={(e) => setRotDays(e.target.value)}
+                    className="w-16 rounded-lg border border-slate-300 px-2 py-1 text-xs"
+                  />
+                  <button
+                    type="submit"
+                    disabled={generatingRoster}
+                    className="rounded-xl bg-emerald-600 px-3.5 py-1.5 font-bold text-white hover:bg-emerald-700 disabled:opacity-50 cursor-pointer"
+                  >
+                    {generatingRoster ? tr('Menyusun...', 'Generating...') : tr('Generate Rotasi', 'Generate Rotation')}
+                  </button>
+                </div>
+              </div>
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                <div>
+                  <p className="text-[10px] font-semibold text-slate-500 mb-1">{tr('Pilih Karyawan (multi-pilih)', 'Select Employees')}</p>
+                  <div className="flex flex-wrap gap-1.5 max-h-24 overflow-y-auto p-2 rounded-xl border border-slate-200 bg-slate-50">
+                    {employees.map((emp) => {
+                      const active = rotEmpIds.includes(emp.id);
+                      return (
+                        <button
+                          key={emp.id}
+                          type="button"
+                          onClick={() =>
+                            setRotEmpIds((prev) =>
+                              active ? prev.filter((x) => x !== emp.id) : [...prev, emp.id]
+                            )
+                          }
+                          className={`px-2 py-1 rounded-lg text-[11px] font-semibold cursor-pointer ${
+                            active ? 'bg-indigo-600 text-white' : 'bg-white border border-slate-200 text-slate-700'
+                          }`}
+                        >
+                          {emp.full_name}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+                <div>
+                  <p className="text-[10px] font-semibold text-slate-500 mb-1">
+                    {tr('Urutan Pola Rotasi (klik untuk tambah, klik badge untuk hapus)', 'Rotation Sequence (click to append)')}
+                  </p>
+                  <div className="flex flex-wrap gap-1 mb-1.5">
+                    {patterns.map((p) => (
+                      <button
+                        key={p.id}
+                        type="button"
+                        onClick={() => setRotPatternSeq((prev) => [...prev, p.id])}
+                        className="px-2 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-[11px] font-semibold text-slate-700 cursor-pointer"
+                      >
+                        + {p.name}
+                      </button>
+                    ))}
+                    <button
+                      type="button"
+                      onClick={() => setRotPatternSeq((prev) => [...prev, 'OFF'])}
+                      className="px-2 py-1 rounded-lg bg-rose-50 hover:bg-rose-100 text-[11px] font-semibold text-rose-700 cursor-pointer"
+                    >
+                      + OFF
+                    </button>
+                  </div>
+                  <div className="flex flex-wrap gap-1">
+                    {rotPatternSeq.map((slot, idx) => (
+                      <button
+                        key={`${slot}-${idx}`}
+                        type="button"
+                        onClick={() => setRotPatternSeq((prev) => prev.filter((_, i) => i !== idx))}
+                        className="px-2 py-0.5 rounded bg-indigo-50 text-indigo-700 text-[10px] font-bold cursor-pointer"
+                        title="Klik untuk hapus"
+                      >
+                        #{idx + 1}: {slot === 'OFF' ? 'OFF' : patterns.find((p) => p.id === slot)?.code || slot} ✕
+                      </button>
+                    ))}
+                  </div>
+                </div>
               </div>
             </form>
           </div>
@@ -513,6 +660,67 @@ export const HRShifts: React.FC = () => {
         </div>
       )}
 
+      {/* SHIFT SWAPS TAB */}
+      {activeTab === 'swaps' && (
+        <div className="bg-white rounded-3xl border border-slate-200/80 shadow-2xs overflow-hidden">
+          <div className="overflow-x-auto">
+            <table className="w-full text-left text-xs text-slate-600">
+              <thead className="bg-slate-50 text-[11px] uppercase tracking-wider text-slate-500 border-b border-slate-200">
+                <tr>
+                  <th className="py-3 px-4 font-bold">{tr('Pengaju', 'Requester')}</th>
+                  <th className="py-3 px-4 font-bold">{tr('Rekan Pengganti', 'Target Colleague')}</th>
+                  <th className="py-3 px-4 font-bold">{tr('Tanggal Tukar', 'Dates')}</th>
+                  <th className="py-3 px-4 font-bold">{tr('Persetujuan Rekan', 'Peer Consent')}</th>
+                  <th className="py-3 px-4 font-bold">{tr('Status HR', 'HR Status')}</th>
+                  <th className="py-3 px-4 font-bold text-right">{tr('Aksi', 'Actions')}</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-100">
+                {swaps.length === 0 ? (
+                  <tr>
+                    <td colSpan={6} className="py-10 text-center text-slate-400">
+                      {tr('Belum ada pengajuan tukar shift.', 'No shift swap requests yet.')}
+                    </td>
+                  </tr>
+                ) : (
+                  swaps.map((sw) => (
+                    <tr key={sw.id}>
+                      <td className="py-3 px-4 font-bold text-slate-900">{sw.requester_name}</td>
+                      <td className="py-3 px-4 font-semibold text-slate-800">{sw.target_name}</td>
+                      <td className="py-3 px-4 font-mono">
+                        {formatDate(sw.requester_date)} ↔ {formatDate(sw.target_date)}
+                      </td>
+                      <td className="py-3 px-4 uppercase font-bold">{sw.target_status}</td>
+                      <td className="py-3 px-4 uppercase font-bold">{sw.hr_status}</td>
+                      <td className="py-3 px-4 text-right">
+                        {sw.hr_status === 'pending' && (
+                          <div className="inline-flex gap-1.5">
+                            <button
+                              type="button"
+                              onClick={() => handleReviewSwap(sw.id, 'approved')}
+                              className="bg-emerald-600 text-white font-bold px-2.5 py-1 rounded-lg hover:bg-emerald-700 cursor-pointer"
+                            >
+                              {tr('Setujui', 'Approve')}
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => handleReviewSwap(sw.id, 'rejected')}
+                              className="bg-rose-600 text-white font-bold px-2.5 py-1 rounded-lg hover:bg-rose-700 cursor-pointer"
+                            >
+                              {tr('Tolak', 'Reject')}
+                            </button>
+                          </div>
+                        )}
+                      </td>
+                    </tr>
+                  ))
+                )}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      )}
+
       {/* PATTERN MODAL */}
       {showPatternModal && (
         <div
@@ -595,6 +803,94 @@ export const HRShifts: React.FC = () => {
                 >
                   {tr('Simpan Pola', 'Save Pattern')}
                 </button>
+              </div>
+            </form>
+
+            {/* Rotating Shift Generator */}
+            <form onSubmit={handleGenerateRotation} className="border-t border-slate-100 pt-3 space-y-2.5 text-xs">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <span className="font-bold text-slate-800">{tr('Generator Rotasi Shift Otomatis', 'Auto Rotating Roster Generator')}</span>
+                <div className="flex items-center gap-2">
+                  <label className="text-[11px] text-slate-500">{tr('Durasi (hari):', 'Days:')}</label>
+                  <input
+                    type="number"
+                    min="1"
+                    max="62"
+                    value={rotDays}
+                    onChange={(e) => setRotDays(e.target.value)}
+                    className="w-16 rounded-lg border border-slate-300 px-2 py-1 text-xs"
+                  />
+                  <button
+                    type="submit"
+                    disabled={generatingRoster}
+                    className="rounded-xl bg-emerald-600 px-3.5 py-1.5 font-bold text-white hover:bg-emerald-700 disabled:opacity-50 cursor-pointer"
+                  >
+                    {generatingRoster ? tr('Menyusun...', 'Generating...') : tr('Generate Rotasi', 'Generate Rotation')}
+                  </button>
+                </div>
+              </div>
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                <div>
+                  <p className="text-[10px] font-semibold text-slate-500 mb-1">{tr('Pilih Karyawan (multi-pilih)', 'Select Employees')}</p>
+                  <div className="flex flex-wrap gap-1.5 max-h-24 overflow-y-auto p-2 rounded-xl border border-slate-200 bg-slate-50">
+                    {employees.map((emp) => {
+                      const active = rotEmpIds.includes(emp.id);
+                      return (
+                        <button
+                          key={emp.id}
+                          type="button"
+                          onClick={() =>
+                            setRotEmpIds((prev) =>
+                              active ? prev.filter((x) => x !== emp.id) : [...prev, emp.id]
+                            )
+                          }
+                          className={`px-2 py-1 rounded-lg text-[11px] font-semibold cursor-pointer ${
+                            active ? 'bg-indigo-600 text-white' : 'bg-white border border-slate-200 text-slate-700'
+                          }`}
+                        >
+                          {emp.full_name}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+                <div>
+                  <p className="text-[10px] font-semibold text-slate-500 mb-1">
+                    {tr('Urutan Pola Rotasi (klik untuk tambah, klik badge untuk hapus)', 'Rotation Sequence (click to append)')}
+                  </p>
+                  <div className="flex flex-wrap gap-1 mb-1.5">
+                    {patterns.map((p) => (
+                      <button
+                        key={p.id}
+                        type="button"
+                        onClick={() => setRotPatternSeq((prev) => [...prev, p.id])}
+                        className="px-2 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-[11px] font-semibold text-slate-700 cursor-pointer"
+                      >
+                        + {p.name}
+                      </button>
+                    ))}
+                    <button
+                      type="button"
+                      onClick={() => setRotPatternSeq((prev) => [...prev, 'OFF'])}
+                      className="px-2 py-1 rounded-lg bg-rose-50 hover:bg-rose-100 text-[11px] font-semibold text-rose-700 cursor-pointer"
+                    >
+                      + OFF
+                    </button>
+                  </div>
+                  <div className="flex flex-wrap gap-1">
+                    {rotPatternSeq.map((slot, idx) => (
+                      <button
+                        key={`${slot}-${idx}`}
+                        type="button"
+                        onClick={() => setRotPatternSeq((prev) => prev.filter((_, i) => i !== idx))}
+                        className="px-2 py-0.5 rounded bg-indigo-50 text-indigo-700 text-[10px] font-bold cursor-pointer"
+                        title="Klik untuk hapus"
+                      >
+                        #{idx + 1}: {slot === 'OFF' ? 'OFF' : patterns.find((p) => p.id === slot)?.code || slot} ✕
+                      </button>
+                    ))}
+                  </div>
+                </div>
               </div>
             </form>
           </div>
@@ -681,6 +977,94 @@ export const HRShifts: React.FC = () => {
                 >
                   {tr('Simpan Perubahan', 'Save Changes')}
                 </button>
+              </div>
+            </form>
+
+            {/* Rotating Shift Generator */}
+            <form onSubmit={handleGenerateRotation} className="border-t border-slate-100 pt-3 space-y-2.5 text-xs">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <span className="font-bold text-slate-800">{tr('Generator Rotasi Shift Otomatis', 'Auto Rotating Roster Generator')}</span>
+                <div className="flex items-center gap-2">
+                  <label className="text-[11px] text-slate-500">{tr('Durasi (hari):', 'Days:')}</label>
+                  <input
+                    type="number"
+                    min="1"
+                    max="62"
+                    value={rotDays}
+                    onChange={(e) => setRotDays(e.target.value)}
+                    className="w-16 rounded-lg border border-slate-300 px-2 py-1 text-xs"
+                  />
+                  <button
+                    type="submit"
+                    disabled={generatingRoster}
+                    className="rounded-xl bg-emerald-600 px-3.5 py-1.5 font-bold text-white hover:bg-emerald-700 disabled:opacity-50 cursor-pointer"
+                  >
+                    {generatingRoster ? tr('Menyusun...', 'Generating...') : tr('Generate Rotasi', 'Generate Rotation')}
+                  </button>
+                </div>
+              </div>
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                <div>
+                  <p className="text-[10px] font-semibold text-slate-500 mb-1">{tr('Pilih Karyawan (multi-pilih)', 'Select Employees')}</p>
+                  <div className="flex flex-wrap gap-1.5 max-h-24 overflow-y-auto p-2 rounded-xl border border-slate-200 bg-slate-50">
+                    {employees.map((emp) => {
+                      const active = rotEmpIds.includes(emp.id);
+                      return (
+                        <button
+                          key={emp.id}
+                          type="button"
+                          onClick={() =>
+                            setRotEmpIds((prev) =>
+                              active ? prev.filter((x) => x !== emp.id) : [...prev, emp.id]
+                            )
+                          }
+                          className={`px-2 py-1 rounded-lg text-[11px] font-semibold cursor-pointer ${
+                            active ? 'bg-indigo-600 text-white' : 'bg-white border border-slate-200 text-slate-700'
+                          }`}
+                        >
+                          {emp.full_name}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+                <div>
+                  <p className="text-[10px] font-semibold text-slate-500 mb-1">
+                    {tr('Urutan Pola Rotasi (klik untuk tambah, klik badge untuk hapus)', 'Rotation Sequence (click to append)')}
+                  </p>
+                  <div className="flex flex-wrap gap-1 mb-1.5">
+                    {patterns.map((p) => (
+                      <button
+                        key={p.id}
+                        type="button"
+                        onClick={() => setRotPatternSeq((prev) => [...prev, p.id])}
+                        className="px-2 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-[11px] font-semibold text-slate-700 cursor-pointer"
+                      >
+                        + {p.name}
+                      </button>
+                    ))}
+                    <button
+                      type="button"
+                      onClick={() => setRotPatternSeq((prev) => [...prev, 'OFF'])}
+                      className="px-2 py-1 rounded-lg bg-rose-50 hover:bg-rose-100 text-[11px] font-semibold text-rose-700 cursor-pointer"
+                    >
+                      + OFF
+                    </button>
+                  </div>
+                  <div className="flex flex-wrap gap-1">
+                    {rotPatternSeq.map((slot, idx) => (
+                      <button
+                        key={`${slot}-${idx}`}
+                        type="button"
+                        onClick={() => setRotPatternSeq((prev) => prev.filter((_, i) => i !== idx))}
+                        className="px-2 py-0.5 rounded bg-indigo-50 text-indigo-700 text-[10px] font-bold cursor-pointer"
+                        title="Klik untuk hapus"
+                      >
+                        #{idx + 1}: {slot === 'OFF' ? 'OFF' : patterns.find((p) => p.id === slot)?.code || slot} ✕
+                      </button>
+                    ))}
+                  </div>
+                </div>
               </div>
             </form>
           </div>

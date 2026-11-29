@@ -3,6 +3,7 @@ import * as XLSX from 'xlsx';
 import { Bindings } from '../types';
 import { AuthContext, authMiddleware, requireRole } from '../middleware/auth';
 import { getZonedMonthString } from '../utils/date';
+import { buildAccountingJournalCsv, buildBpjsSippCsv, buildEbupotA1Csv, buildEbupotA1Xml } from '../services/compliance-exports';
 
 export const reportRoutes = new Hono<{ Bindings: Bindings; Variables: AuthContext }>();
 
@@ -442,4 +443,101 @@ reportRoutes.get('/backup-data', requireRole(['owner_admin']), async (c) => {
   c.header('Content-Type', 'application/json');
   c.header('Content-Disposition', `attachment; filename="openhr_backup_${new Date().toISOString().split('T')[0]}.json"`);
   return c.json(backup);
+});
+
+// 8. Official e-Bupot A1 XML / CSV Export (Coretax DJP)
+reportRoutes.get('/ebupot-a1', requireRole(['owner_admin', 'finance']), async (c) => {
+  const year = c.req.query('year') || String(new Date().getFullYear());
+  const format = c.req.query('format') === 'xml' ? 'xml' : 'csv';
+
+  const [rows, comp] = await Promise.all([
+    c.env.DB.prepare(
+      `SELECT pi.employee_nik as nik, pi.employee_name as full_name, pi.ptkp_status, e.npwp_number,
+              COUNT(*) as months,
+              COALESCE(SUM(pi.gross_earnings), 0) as gross,
+              COALESCE(SUM(pi.bpjs_jht_employee + pi.bpjs_jp_employee), 0) as pension,
+              COALESCE(SUM(pi.pph21_amount), 0) as tax
+       FROM payroll_items pi
+       JOIN payroll_runs pr ON pi.payroll_run_id = pr.id
+       LEFT JOIN employees e ON pi.employee_id = e.id
+       WHERE pr.period_end LIKE ?
+         AND pr.status IN ('calculated', 'locked', 'paid')
+         AND COALESCE(pr.run_type, 'monthly') = 'monthly'
+       GROUP BY pi.employee_id
+       ORDER BY pi.employee_nik`
+    )
+      .bind(`${year}%`)
+      .all<any>(),
+    c.env.DB.prepare(`SELECT name, npwp FROM companies LIMIT 1`).first<any>(),
+  ]);
+
+  const list = rows.results || [];
+  if (format === 'xml') {
+    const xml = buildEbupotA1Xml(list, year, comp?.npwp || '', comp?.name || 'Company');
+    c.header('Content-Type', 'application/xml; charset=utf-8');
+    c.header('Content-Disposition', `attachment; filename="eBupot_A1_${year}.xml"`);
+    return c.body(xml);
+  }
+
+  const csv = buildEbupotA1Csv(list, year, comp?.npwp || '');
+  c.header('Content-Type', 'text/csv; charset=utf-8');
+  c.header('Content-Disposition', `attachment; filename="eBupot_A1_${year}.csv"`);
+  return c.body(csv);
+});
+
+// 9. BPJS SIPP / Edabu CSV Export
+reportRoutes.get('/bpjs-sipp', requireRole(['owner_admin', 'finance']), async (c) => {
+  const month = c.req.query('month') || getZonedMonthString();
+  const rows = await c.env.DB.prepare(
+    `SELECT e.nik, e.full_name, e.bpjs_tk_number, e.bpjs_kesehatan_number,
+            pi.gross_earnings, pi.bpjs_kes_employee, pi.bpjs_kes_employer,
+            pi.bpjs_jht_employee, pi.bpjs_jht_employer,
+            pi.bpjs_jp_employee, pi.bpjs_jp_employer,
+            pi.bpjs_jkk_employer, pi.bpjs_jkm_employer
+     FROM payroll_items pi
+     JOIN payroll_runs pr ON pi.payroll_run_id = pr.id
+     JOIN employees e ON pi.employee_id = e.id
+     WHERE pr.period_end LIKE ?
+       AND pr.status IN ('calculated', 'locked', 'paid')
+       AND COALESCE(pr.run_type, 'monthly') = 'monthly'
+     ORDER BY e.nik ASC`
+  )
+    .bind(`${month}%`)
+    .all<any>();
+
+  const csv = buildBpjsSippCsv(rows.results || [], month);
+  c.header('Content-Type', 'text/csv; charset=utf-8');
+  c.header('Content-Disposition', `attachment; filename="BPJS_SIPP_${month}.csv"`);
+  return c.body(csv);
+});
+
+// 10. Accounting General Ledger Journal Export (Jurnal.id, Accurate, Xero)
+reportRoutes.get('/accounting-journal', requireRole(['owner_admin', 'finance']), async (c) => {
+  const runId = c.req.query('run_id');
+  const month = c.req.query('month') || getZonedMonthString();
+  const formatRaw = c.req.query('format');
+  const format = formatRaw === 'accurate' || formatRaw === 'xero' ? formatRaw : 'jurnal';
+
+  let sql = `
+    SELECT pi.*, pr.period_end, pr.title
+    FROM payroll_items pi
+    JOIN payroll_runs pr ON pi.payroll_run_id = pr.id
+    WHERE pr.status IN ('calculated', 'locked', 'paid')
+  `;
+  const params: any[] = [];
+  if (runId) {
+    sql += ` AND pi.payroll_run_id = ?`;
+    params.push(runId);
+  } else {
+    sql += ` AND pr.period_end LIKE ?`;
+    params.push(`${month}%`);
+  }
+
+  const rows = await c.env.DB.prepare(sql).bind(...params).all<any>();
+  const periodLabel = runId ? String(rows.results?.[0]?.period_end?.slice(0, 7) || month) : month;
+  const csv = buildAccountingJournalCsv(rows.results || [], format, periodLabel);
+
+  c.header('Content-Type', 'text/csv; charset=utf-8');
+  c.header('Content-Disposition', `attachment; filename="Journal_${format}_${periodLabel}.csv"`);
+  return c.body(csv);
 });

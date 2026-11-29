@@ -26,6 +26,16 @@ import {
   UserMinus,
   Award,
   Briefcase,
+  Contact,
+  ShieldAlert,
+  GraduationCap,
+  HeartHandshake,
+  Sparkles,
+  BarChart3,
+  LifeBuoy,
+  Monitor,
+  Clock3,
+  Plane,
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { useLanguage } from '../context/LanguageContext';
@@ -125,6 +135,16 @@ export const Layout: React.FC<{ children: React.ReactNode }> = ({ children }) =>
     { name: tr('Aset & Inventaris', 'Assets'), path: '/assets', icon: Laptop, show: (isOwnerAdmin || isFinance || isManager) && isModuleEnabled('assets') },
     { name: tr('Kinerja (KPI)', 'Performance'), path: '/performance', icon: Award, show: (isOwnerAdmin || isManager) && isModuleEnabled('performance') },
     { name: tr('Rekrutmen', 'Recruitment'), path: '/recruitment', icon: Briefcase, show: (isOwnerAdmin || isManager) && isModuleEnabled('recruitment') },
+    { name: tr('Direktori & Ultah', 'Directory'), path: '/directory', icon: Contact, show: (isOwnerAdmin || isManager || isFinance) && isModuleEnabled('directory') },
+    { name: tr('Kedisiplinan (SP)', 'Disciplinary'), path: '/disciplinary', icon: ShieldAlert, show: (isOwnerAdmin || isManager) && isModuleEnabled('disciplinary') },
+    { name: tr('Pelatihan & Sertifikat', 'Training & Certs'), path: '/training', icon: GraduationCap, show: (isOwnerAdmin || isManager) && isModuleEnabled('training') },
+    { name: tr('Benefit & Plafon', 'Benefits & Plans'), path: '/benefits', icon: HeartHandshake, show: (isOwnerAdmin || isManager || isFinance) && isModuleEnabled('benefits') },
+    { name: tr('Sosial Feed & Kudos', 'Feed & Kudos'), path: '/feed', icon: Sparkles, show: (isOwnerAdmin || isManager || isFinance) && isModuleEnabled('feed') },
+    { name: tr('Survei & eNPS', 'Surveys & eNPS'), path: '/surveys', icon: BarChart3, show: (isOwnerAdmin || isManager || isFinance) && isModuleEnabled('surveys') },
+    { name: tr('Helpdesk & Tiket', 'Helpdesk'), path: '/helpdesk', icon: LifeBuoy, show: (isOwnerAdmin || isManager || isFinance) && isModuleEnabled('helpdesk') },
+    { name: tr('Mode Kiosk Presensi', 'Kiosk Mode'), path: '/kiosk', icon: Monitor, show: (isOwnerAdmin || isManager) && isModuleEnabled('attendance') },
+    { name: tr('Timesheet Proyek', 'Timesheets'), path: '/timesheets', icon: Clock3, show: (isOwnerAdmin || isManager || isFinance) && isModuleEnabled('timesheets') },
+    { name: tr('Perjalanan Dinas (SPPD)', 'Business Travel'), path: '/travel', icon: Plane, show: (isOwnerAdmin || isManager || isFinance) && isModuleEnabled('travel') },
     { name: tr('Offboarding', 'Offboarding'), path: '/offboarding', icon: UserMinus, show: (isOwnerAdmin || isFinance || isManager) && isModuleEnabled('offboarding') },
     { name: tr('Dokumen & Tanda Tangan', 'Documents & Signing'), path: '/documents', icon: PenLine, show: (isOwnerAdmin || isFinance || isManager) && isModuleEnabled('signing') },
     { name: t.nav.reports, path: '/reports', icon: FileText, show: (isOwnerAdmin || isFinance || isManager) && isModuleEnabled('reports') },
@@ -140,7 +160,16 @@ export const Layout: React.FC<{ children: React.ReactNode }> = ({ children }) =>
     { name: t.nav.requests, path: '/app/requests', icon: FileCheck, bottomBar: true },
     { name: t.nav.payslips, path: '/app/payslips', icon: DollarSign, bottomBar: true },
     { name: t.nav.profile, path: '/app/profile', icon: UserCircle, bottomBar: true },
-  ];
+    { name: tr('Sosial Feed & Kudos', 'Feed & Kudos'), path: '/app/feed', icon: Sparkles, bottomBar: false, show: isModuleEnabled('feed') },
+    { name: tr('Direktori Rekan', 'Directory'), path: '/app/directory', icon: Contact, bottomBar: false, show: isModuleEnabled('directory') },
+    { name: tr('Survei & Polling', 'Surveys'), path: '/app/surveys', icon: BarChart3, bottomBar: false, show: isModuleEnabled('surveys') },
+    { name: tr('Helpdesk & Tiket', 'Helpdesk'), path: '/app/helpdesk', icon: LifeBuoy, bottomBar: false, show: isModuleEnabled('helpdesk') },
+    { name: tr('Timesheet Proyek', 'Timesheets'), path: '/app/timesheets', icon: Clock3, bottomBar: false, show: isModuleEnabled('timesheets') },
+    { name: tr('Perjalanan Dinas', 'Business Travel'), path: '/app/travel', icon: Plane, bottomBar: false, show: isModuleEnabled('travel') },
+    { name: tr('Pelatihan Saya', 'My Training'), path: '/app/training', icon: GraduationCap, bottomBar: false, show: isModuleEnabled('training') },
+    { name: tr('Benefit & Plafon', 'My Benefits'), path: '/app/benefits', icon: HeartHandshake, bottomBar: false, show: isModuleEnabled('benefits') },
+    { name: tr('Riwayat SP', 'Disciplinary'), path: '/app/disciplinary', icon: ShieldAlert, bottomBar: false, show: isModuleEnabled('disciplinary') },
+  ].filter((item) => item.show !== false);
   const essBottomNav = essNav.filter((item) => item.bottomBar);
 
   // Any role that is also a staff member (manager, finance, admin) gets ESS too
