@@ -969,7 +969,7 @@ export const HRLeave: React.FC = () => {
                       }}
                       className="text-[11px] font-semibold text-blue-600 hover:underline cursor-pointer"
                     >
-                      {tr('Preset: Libur Nasional Indonesia (Google)', 'Preset: Indonesia Holidays (Google)')}
+                      {tr('2026 Indonesian Public Holidays & Joint Leave', '2026 Indonesian Public Holidays & Joint Leave')}
                     </button>
                     <label className="inline-flex items-center gap-1 text-[11px] font-semibold text-emerald-700 hover:underline cursor-pointer">
                       <Upload size={12} />
