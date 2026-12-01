@@ -8,6 +8,7 @@ import {
   Clock,
   Plane,
   Sparkles,
+  CheckSquare,
 } from 'lucide-react';
 import { apiFetchCached } from '../utils/offlineCache';
 import { getLocalDateString } from '../api';
@@ -38,6 +39,7 @@ export const EmployeeCalendar: React.FC = () => {
   const [records, setRecords] = useState<any[]>([]);
   const [holidays, setHolidays] = useState<any[]>([]);
   const [leaves, setLeaves] = useState<any[]>([]);
+  const [tasks, setTasks] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
 
   const activeYear = activeMonth.slice(0, 4);
@@ -58,12 +60,17 @@ export const EmployeeCalendar: React.FC = () => {
       ? apiFetchCached('/leave/requests?scope=mine').catch(() => ({ requests: [] }))
       : Promise.resolve({ requests: [] });
 
-    Promise.all([attendanceReq, holidaysReq, leaveReq])
-      .then(([attRes, holRes, lvRes]) => {
+    const tasksReq = isModuleEnabled('tasks')
+      ? apiFetchCached('/tasks?tab=all').catch(() => ({ tasks: [] }))
+      : Promise.resolve({ tasks: [] });
+
+    Promise.all([attendanceReq, holidaysReq, leaveReq, tasksReq])
+      .then(([attRes, holRes, lvRes, taskRes]) => {
         if (cancelled) return;
         setRecords(attRes?.records || []);
         setHolidays(holRes?.holidays || []);
         setLeaves((lvRes?.requests || []).filter((r: any) => r.status === 'approved' || r.status === 'pending'));
+        setTasks(taskRes?.tasks || []);
       })
       .finally(() => {
         if (!cancelled) setLoading(false);
@@ -89,6 +96,26 @@ export const EmployeeCalendar: React.FC = () => {
     }
     return map;
   }, [holidays]);
+
+  const tasksByDate = useMemo(() => {
+    const map = new Map<string, any[]>();
+    for (const t of tasks) {
+      const due = String(t.due_at || '').slice(0, 10);
+      if (!due) continue;
+      const list = map.get(due) || [];
+      list.push(t);
+      map.set(due, list);
+    }
+    return map;
+  }, [tasks]);
+
+  const monthTasks = useMemo(
+    () =>
+      tasks
+        .filter((t) => String(t.due_at || '').startsWith(activeMonth))
+        .sort((a, b) => String(a.due_at || '').localeCompare(String(b.due_at || ''))),
+    [tasks, activeMonth]
+  );
 
   const leaveForDate = (iso: string) =>
     leaves.find(
@@ -141,12 +168,14 @@ export const EmployeeCalendar: React.FC = () => {
       present,
       late,
       holidays: monthHolidays.length,
+      openTasks: monthTasks.filter((t) => t.status !== 'approved' && t.status !== 'rejected').length,
     };
-  }, [records, monthHolidays]);
+  }, [records, monthHolidays, monthTasks]);
 
   const selectedRecord = recordMap.get(selectedDay);
   const selectedHoliday = holidayMap.get(selectedDay);
   const selectedLeave = leaveForDate(selectedDay);
+  const selectedTasks = tasksByDate.get(selectedDay) || [];
   const selectedDow = new Date(`${selectedDay}T00:00:00`).getDay();
   const isSelectedWeekend = selectedDow === 0 || selectedDow === 6;
 
@@ -250,6 +279,8 @@ export const EmployeeCalendar: React.FC = () => {
                 const rec = recordMap.get(cell.iso);
                 const hol = holidayMap.get(cell.iso);
                 const lv = leaveForDate(cell.iso);
+                const dayTasks = tasksByDate.get(cell.iso) || [];
+                const hasOpenTask = dayTasks.some((t) => t.status !== 'approved' && t.status !== 'rejected');
                 const isSelected = cell.iso === selectedDay;
                 const isToday = cell.iso === todayISO;
 
@@ -276,16 +307,26 @@ export const EmployeeCalendar: React.FC = () => {
                     style={isSelected ? { backgroundColor: palette.primary } : undefined}
                   >
                     <span className="leading-none">{cell.dayNum}</span>
-                    <span
-                      className="h-1.5 w-1.5 rounded-full"
-                      style={{
-                        backgroundColor: dotColor
-                          ? isSelected
-                            ? '#FFFFFF'
-                            : dotColor
-                          : 'transparent',
-                      }}
-                    />
+                    <span className="flex items-center gap-0.5 h-1.5">
+                      {dotColor && (
+                        <span
+                          className="h-1.5 w-1.5 rounded-full"
+                          style={{ backgroundColor: isSelected ? '#FFFFFF' : dotColor }}
+                        />
+                      )}
+                      {dayTasks.length > 0 && (
+                        <span
+                          className="h-1.5 w-1.5 rounded-full"
+                          style={{
+                            backgroundColor: isSelected
+                              ? '#FFFFFF'
+                              : hasOpenTask
+                                ? '#7C3AED'
+                                : '#94A3B8',
+                          }}
+                        />
+                      )}
+                    </span>
                   </button>
                 );
               })}
@@ -309,23 +350,35 @@ export const EmployeeCalendar: React.FC = () => {
                 <span className="h-2 w-2 rounded-full bg-rose-600" />
                 {tr('Libur', 'Holiday')}
               </span>
+              {isModuleEnabled('tasks') && (
+                <span className="inline-flex items-center gap-1">
+                  <span className="h-2 w-2 rounded-full bg-violet-600" />
+                  {tr('Tugas (TMS)', 'Task Due')}
+                </span>
+              )}
             </div>
           </div>
 
           {/* Monthly Summary Strip */}
-          <div className="grid grid-cols-3 gap-2">
-            <div className="rounded-2xl border border-emerald-200/80 bg-emerald-50/50 p-3 text-center">
-              <p className="text-[10px] font-bold uppercase text-emerald-700">{tr('Hadir', 'Present')}</p>
-              <p className="mt-0.5 text-lg font-bold text-emerald-900">{monthStats.present}</p>
+          <div className={`grid gap-2 ${isModuleEnabled('tasks') ? 'grid-cols-4' : 'grid-cols-3'}`}>
+            <div className="rounded-2xl border border-emerald-200/80 bg-emerald-50/50 p-2.5 text-center">
+              <p className="text-[9px] font-bold uppercase text-emerald-700">{tr('Hadir', 'Present')}</p>
+              <p className="mt-0.5 text-base font-bold text-emerald-900">{monthStats.present}</p>
             </div>
-            <div className="rounded-2xl border border-amber-200/80 bg-amber-50/50 p-3 text-center">
-              <p className="text-[10px] font-bold uppercase text-amber-700">{tr('Terlambat', 'Late')}</p>
-              <p className="mt-0.5 text-lg font-bold text-amber-900">{monthStats.late}</p>
+            <div className="rounded-2xl border border-amber-200/80 bg-amber-50/50 p-2.5 text-center">
+              <p className="text-[9px] font-bold uppercase text-amber-700">{tr('Terlambat', 'Late')}</p>
+              <p className="mt-0.5 text-base font-bold text-amber-900">{monthStats.late}</p>
             </div>
-            <div className="rounded-2xl border border-rose-200/80 bg-rose-50/50 p-3 text-center">
-              <p className="text-[10px] font-bold uppercase text-rose-700">{tr('Hari Libur', 'Holidays')}</p>
-              <p className="mt-0.5 text-lg font-bold text-rose-900">{monthStats.holidays}</p>
+            <div className="rounded-2xl border border-rose-200/80 bg-rose-50/50 p-2.5 text-center">
+              <p className="text-[9px] font-bold uppercase text-rose-700">{tr('Libur', 'Holidays')}</p>
+              <p className="mt-0.5 text-base font-bold text-rose-900">{monthStats.holidays}</p>
             </div>
+            {isModuleEnabled('tasks') && (
+              <div className="rounded-2xl border border-violet-200/80 bg-violet-50/50 p-2.5 text-center">
+                <p className="text-[9px] font-bold uppercase text-violet-700">{tr('Deadline', 'Tasks')}</p>
+                <p className="mt-0.5 text-base font-bold text-violet-900">{monthStats.openTasks}</p>
+              </div>
+            )}
           </div>
 
           {/* Selected Day Detail Card */}
@@ -391,6 +444,49 @@ export const EmployeeCalendar: React.FC = () => {
               </div>
             )}
 
+            {selectedTasks.length > 0 && (
+              <div className="space-y-1.5">
+                <p className="text-[10px] font-bold uppercase tracking-wide text-violet-700">
+                  {tr('Deadline Tugas (TMS)', 'Task Deadlines (TMS)')}
+                </p>
+                {selectedTasks.map((task) => {
+                  const isClosed = task.status === 'approved' || task.status === 'rejected';
+                  const isOverdue = !isClosed && String(task.due_at || '').slice(0, 10) < todayISO;
+                  const dueTime = String(task.due_at || '').slice(11, 16);
+                  return (
+                    <Link
+                      key={task.id}
+                      to={`/app/tasks/${task.id}`}
+                      className="flex items-start justify-between gap-2 rounded-xl border border-violet-200 bg-violet-50/70 p-2.5 text-xs hover:bg-violet-50 transition"
+                    >
+                      <div className="flex items-start gap-2 min-w-0">
+                        <CheckSquare size={14} className="mt-0.5 shrink-0 text-violet-600" />
+                        <div className="min-w-0">
+                          <p className="font-bold text-slate-900 truncate">{task.title}</p>
+                          <p className="text-[10px] text-slate-500 truncate">
+                            {task.reference_code ? `${task.reference_code} · ` : ''}
+                            {dueTime ? `${tr('Batas', 'Due')} ${dueTime}` : ''}
+                            {task.assignee_name ? ` · ${task.assignee_name}` : ''}
+                          </p>
+                        </div>
+                      </div>
+                      <span
+                        className={`shrink-0 rounded-full px-2 py-0.5 text-[9px] font-bold ${
+                          isOverdue
+                            ? 'bg-rose-100 text-rose-700'
+                            : isClosed
+                              ? 'bg-emerald-100 text-emerald-700'
+                              : 'bg-violet-100 text-violet-800'
+                        }`}
+                      >
+                        {isOverdue ? tr('Terlambat', 'Overdue') : task.status}
+                      </span>
+                    </Link>
+                  );
+                })}
+              </div>
+            )}
+
             {selectedRecord ? (
               <div className="grid grid-cols-3 gap-2 rounded-xl bg-slate-50 p-3 text-center">
                 <div>
@@ -426,7 +522,7 @@ export const EmployeeCalendar: React.FC = () => {
                   </div>
                 )}
               </div>
-            ) : !selectedHoliday && !selectedLeave ? (
+            ) : !selectedHoliday && !selectedLeave && selectedTasks.length === 0 ? (
               <div className="flex items-center gap-2 rounded-xl bg-slate-50 px-3 py-2.5 text-xs text-slate-500">
                 <Clock size={14} className="shrink-0 text-slate-400" />
                 <span>
@@ -458,6 +554,45 @@ export const EmployeeCalendar: React.FC = () => {
                     <span className="font-mono text-[11px] text-rose-700">{formatDate(h.date)}</span>
                   </button>
                 ))}
+              </div>
+            </div>
+          )}
+
+          {/* Task Deadlines This Month */}
+          {isModuleEnabled('tasks') && monthTasks.length > 0 && (
+            <div className="rounded-2xl border border-slate-200/80 bg-white p-4 shadow-2xs space-y-2">
+              <h4 className="text-[11px] font-bold uppercase tracking-wide text-slate-500">
+                {tr('Deadline Tugas Bulan Ini (TMS)', 'Task Deadlines This Month (TMS)')}
+              </h4>
+              <div className="space-y-1.5">
+                {monthTasks.map((t) => {
+                  const dueDate = String(t.due_at || '').slice(0, 10);
+                  const isClosed = t.status === 'approved' || t.status === 'rejected';
+                  const isOverdue = !isClosed && dueDate < todayISO;
+                  return (
+                    <button
+                      key={t.id}
+                      type="button"
+                      onClick={() => setSelectedDay(dueDate)}
+                      className="flex w-full items-center justify-between gap-2 rounded-xl bg-violet-50/60 px-3 py-2 text-left text-xs hover:bg-violet-50 cursor-pointer"
+                    >
+                      <div className="min-w-0">
+                        <p className="font-semibold text-slate-900 truncate">{t.title}</p>
+                        <p className="text-[10px] text-slate-500 truncate">
+                          {t.reference_code ? `${t.reference_code} · ` : ''}
+                          {t.status}
+                        </p>
+                      </div>
+                      <span
+                        className={`shrink-0 font-mono text-[11px] font-semibold ${
+                          isOverdue ? 'text-rose-600' : 'text-violet-700'
+                        }`}
+                      >
+                        {formatDate(dueDate)}
+                      </span>
+                    </button>
+                  );
+                })}
               </div>
             </div>
           )}
