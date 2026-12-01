@@ -185,6 +185,105 @@ export async function expensesMissingReceipts(db: D1Database, requestId: string)
 }
 
 /* ------------------------------------------------------------------ */
+/* Balance & Carry-Forward                                             */
+/* ------------------------------------------------------------------ */
+
+export const PETTY_CASH_SETTLEMENT_TYPES = [
+  'none',
+  'returned',
+  'carry_forward',
+  'reimbursed',
+] as const;
+export type PettyCashSettlementType = (typeof PETTY_CASH_SETTLEMENT_TYPES)[number];
+
+export function isPettyCashSettlementType(value: unknown): value is PettyCashSettlementType {
+  return (
+    typeof value === 'string' &&
+    (PETTY_CASH_SETTLEMENT_TYPES as readonly string[]).includes(value)
+  );
+}
+
+export interface CarryForwardSource {
+  id: string;
+  reference_no: string | null;
+  variance: number;
+}
+
+export interface PettyCashBalanceSummary {
+  carryForwardBalance: number;
+  carryForwardSources: CarryForwardSource[];
+  pendingReturnBalance: number;
+  activeFloatBalance: number;
+  totalHeldBalance: number;
+}
+
+/**
+ * Compute an employee's current petty cash balance across all cycles:
+ * - carryForwardBalance: approved reports marked carry_forward not yet consumed by a newer float
+ * - pendingReturnBalance: approved reports with remaining cash (variance > 0) not yet settled
+ * - activeFloatBalance: unspent balance on currently open cycles (approved / report_submitted / report_rejected)
+ */
+export async function getEmployeePettyCashBalance(
+  db: D1Database,
+  employeeId: string
+): Promise<PettyCashBalanceSummary> {
+  const rows = await db
+    .prepare(
+      `SELECT id, reference_no, status, requested_amount, disbursed_amount, total_realized,
+              variance, settlement_type, carried_to_request_id
+       FROM petty_cash_requests
+       WHERE employee_id = ?
+         AND status IN ('approved', 'report_submitted', 'report_rejected', 'report_approved')`
+    )
+    .bind(employeeId)
+    .all<any>();
+
+  let carryForwardBalance = 0;
+  const carryForwardSources: CarryForwardSource[] = [];
+  let pendingReturnBalance = 0;
+  let activeFloatBalance = 0;
+
+  for (const row of rows.results || []) {
+    const status = String(row.status || '');
+    const variance = Number(row.variance || 0);
+
+    if (status === 'report_approved') {
+      if (variance > 0) {
+        if (row.settlement_type === 'carry_forward' && !row.carried_to_request_id) {
+          carryForwardBalance += variance;
+          carryForwardSources.push({
+            id: row.id,
+            reference_no: row.reference_no || null,
+            variance,
+          });
+        } else if (!row.settlement_type) {
+          pendingReturnBalance += variance;
+        }
+      }
+    } else {
+      const floatAmt = Number(row.disbursed_amount ?? row.requested_amount ?? 0);
+      const realized = Number(row.total_realized || 0);
+      activeFloatBalance += floatAmt - realized;
+    }
+  }
+
+  carryForwardBalance = Math.round(carryForwardBalance * 100) / 100;
+  pendingReturnBalance = Math.round(pendingReturnBalance * 100) / 100;
+  activeFloatBalance = Math.round(activeFloatBalance * 100) / 100;
+  const totalHeldBalance = Math.round(
+    (carryForwardBalance + pendingReturnBalance + activeFloatBalance) * 100
+  ) / 100;
+
+  return {
+    carryForwardBalance,
+    carryForwardSources,
+    pendingReturnBalance,
+    activeFloatBalance,
+    totalHeldBalance,
+  };
+}
+
+/* ------------------------------------------------------------------ */
 /* Audit trail                                                         */
 /* ------------------------------------------------------------------ */
 

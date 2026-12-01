@@ -92,6 +92,12 @@ export const PettyCashPanel: React.FC<PettyCashPanelProps> = ({ onFormOpenChange
   const [downloadingPdf, setDownloadingPdf] = useState(false);
 
   const [requests, setRequests] = useState<any[]>([]);
+  const [balanceSummary, setBalanceSummary] = useState<{
+    carryForwardBalance: number;
+    pendingReturnBalance: number;
+    activeFloatBalance: number;
+    totalHeldBalance: number;
+  } | null>(null);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [msg, setMsg] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
@@ -139,6 +145,7 @@ export const PettyCashPanel: React.FC<PettyCashPanelProps> = ({ onFormOpenChange
     try {
       const res = await apiFetch<any>('/petty-cash/requests?scope=mine');
       setRequests(res.requests || []);
+      setBalanceSummary(res.balanceSummary || null);
     } catch (err: any) {
       setMsg({ type: 'error', text: err.message });
     } finally {
@@ -427,9 +434,7 @@ export const PettyCashPanel: React.FC<PettyCashPanelProps> = ({ onFormOpenChange
     </span>
   );
 
-  const allReceipted =
-    Boolean(detail?.expenses?.length) &&
-    detail.expenses.every((expense: any) => (expense.receipts || []).length > 0);
+  const hasExpenses = Boolean(detail?.expenses?.length);
 
   return (
     <div className="order-2 space-y-3">
@@ -469,6 +474,35 @@ export const PettyCashPanel: React.FC<PettyCashPanelProps> = ({ onFormOpenChange
           </button>
         </div>
       </div>
+      )}
+
+      {!showForm && balanceSummary && (
+        <div className="grid grid-cols-3 gap-2 rounded-2xl border border-slate-200/80 bg-white p-3 shadow-2xs">
+          <div className="rounded-xl bg-blue-50/70 p-2.5">
+            <p className="text-[9px] font-bold uppercase tracking-wide text-blue-600">
+              {tr('Saldo Carry Forward', 'Carry-Forward')}
+            </p>
+            <p className="mt-1 truncate text-[12px] font-bold text-blue-900">
+              {formatCurrency(balanceSummary.carryForwardBalance)}
+            </p>
+          </div>
+          <div className="rounded-xl bg-emerald-50/70 p-2.5">
+            <p className="text-[9px] font-bold uppercase tracking-wide text-emerald-700">
+              {tr('Dana Aktif', 'Active Float')}
+            </p>
+            <p className="mt-1 truncate text-[12px] font-bold text-emerald-900">
+              {formatCurrency(balanceSummary.activeFloatBalance)}
+            </p>
+          </div>
+          <div className="rounded-xl bg-amber-50/70 p-2.5">
+            <p className="text-[9px] font-bold uppercase tracking-wide text-amber-700">
+              {tr('Belum Disetor', 'Pending Return')}
+            </p>
+            <p className="mt-1 truncate text-[12px] font-bold text-amber-900">
+              {formatCurrency(balanceSummary.pendingReturnBalance)}
+            </p>
+          </div>
+        </div>
       )}
 
       {msg && (
@@ -514,6 +548,14 @@ export const PettyCashPanel: React.FC<PettyCashPanelProps> = ({ onFormOpenChange
           <h3 className="border-b border-slate-100 pb-3 text-xs font-bold uppercase text-slate-900">
             {tr('Form Pengajuan Petty Cash', 'Petty Cash Request Form')}
           </h3>
+          {balanceSummary && balanceSummary.carryForwardBalance > 0 && (
+            <div className="rounded-xl border border-blue-200 bg-blue-50 p-3 text-[11px] text-blue-900">
+              {tr(
+                `Anda memiliki saldo carry-forward sebesar ${formatCurrency(balanceSummary.carryForwardBalance)}. Saat disetujui, saldo ini otomatis menjadi bagian dari dana petty cash berikutnya.`,
+                `You have a carry-forward balance of ${formatCurrency(balanceSummary.carryForwardBalance)}. On approval, it is automatically applied toward your next petty cash float.`
+              )}
+            </div>
+          )}
           <div>
             <label className="mb-1 block font-medium text-slate-600">
               {tr('Tujuan Penggunaan *', 'Purpose *')}
@@ -681,6 +723,52 @@ export const PettyCashPanel: React.FC<PettyCashPanelProps> = ({ onFormOpenChange
                       </div>
                     ))}
                   </div>
+
+                  {Number(detail.totals?.carry_forward_amount || 0) > 0 && (
+                    <div className="rounded-xl border border-blue-200 bg-blue-50 px-3 py-2 text-[11px] text-blue-900">
+                      {tr('Dari Carry Forward', 'From Carry-Forward')}:{' '}
+                      <b>{formatCurrency(Number(detail.totals.carry_forward_amount))}</b> ·{' '}
+                      {tr('Tunai Baru Dicairkan', 'Net New Cash')}:{' '}
+                      <b>{formatCurrency(Number(detail.totals.net_cash_disbursed || 0))}</b>
+                    </div>
+                  )}
+
+                  {detail.request.status === 'report_approved' && Number(detail.totals?.variance || 0) > 0 && (
+                    <div
+                      className={`rounded-xl border p-3 text-[11px] ${
+                        detail.request.settlement_type === 'returned'
+                          ? 'border-emerald-200 bg-emerald-50 text-emerald-900'
+                          : detail.request.settlement_type === 'carry_forward'
+                            ? 'border-blue-200 bg-blue-50 text-blue-900'
+                            : 'border-amber-200 bg-amber-50 text-amber-900'
+                      }`}
+                    >
+                      {detail.request.settlement_type === 'returned'
+                        ? tr(
+                            'Sisa dana telah dikembalikan ke Finance.',
+                            'Remaining cash has been returned to Finance.'
+                          )
+                        : detail.request.settlement_type === 'carry_forward'
+                          ? detail.request.carried_to_request_id
+                            ? tr(
+                                'Sisa dana sudah dibawa dan digunakan pada pengajuan berikutnya.',
+                                'Remaining balance has been carried forward and applied to the next request.'
+                              )
+                            : tr(
+                                'Sisa dana dibawa (carry forward) sebagai saldo untuk petty cash berikutnya.',
+                                'Remaining balance is carried forward to your next petty cash float.'
+                              )
+                          : tr(
+                              'Sisa dana belum diselesaikan — kembalikan ke Finance atau tunggu konfirmasi carry forward.',
+                              'Remaining balance unsettled — return cash to Finance or await carry-forward confirmation.'
+                            )}
+                      {detail.request.settlement_note && (
+                        <p className="mt-1 text-[10px] opacity-80">
+                          {tr('Catatan', 'Note')}: {detail.request.settlement_note}
+                        </p>
+                      )}
+                    </div>
+                  )}
 
                   <section className="space-y-2">
                     <div className="flex items-center justify-between">
@@ -1032,19 +1120,11 @@ export const PettyCashPanel: React.FC<PettyCashPanelProps> = ({ onFormOpenChange
                         <button
                           type="button"
                           onClick={submitReport}
-                          disabled={saving || !allReceipted}
+                          disabled={saving || !hasExpenses}
                           className="w-full rounded-xl bg-emerald-600 py-2.5 text-[11px] font-bold text-white hover:bg-emerald-700 disabled:bg-slate-300"
                         >
                           {tr('Kirim Realisasi untuk Persetujuan', 'Submit Realization for Approval')}
                         </button>
-                        {!allReceipted && (
-                          <p className="text-center text-[10px] text-slate-500">
-                            {tr(
-                              'Setiap pengeluaran wajib memiliki minimal satu lampiran bukti.',
-                              'Every expense needs at least one receipt attached.'
-                            )}
-                          </p>
-                        )}
                       </div>
                     )}
                   </div>

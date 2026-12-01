@@ -7,9 +7,10 @@ import {
   PETTY_CASH_CATEGORIES,
   auditPettyCashAction,
   canTransition,
-  expensesMissingReceipts,
+  getEmployeePettyCashBalance,
   isEditableStatus,
   isPettyCashCategory,
+  isPettyCashSettlementType,
   nextPettyCashReferenceNo,
   recalculateTotals,
   signPettyCashVerifyToken,
@@ -101,6 +102,7 @@ function rightsFor(user: { role: string; employeeId?: string | null }, request: 
     canEditExpenses: (owner && isEditableStatus(request.status)) || (reviewer && (isEditableStatus(request.status) || request.status === 'report_submitted')),
     canSubmitReport: owner && isEditableStatus(request.status),
     canReviewReport: reviewer && request.status === 'report_submitted',
+    canSettle: reviewer && request.status === 'report_approved' && !request.carried_to_request_id && Number(request.variance || 0) !== 0,
   };
 }
 
@@ -315,7 +317,31 @@ pettyCashRoutes.get('/requests', async (c) => {
   query += ` ORDER BY p.created_at DESC LIMIT 300`;
 
   const rows = await c.env.DB.prepare(query).bind(...params).all<any>();
-  return c.json({ requests: rows.results || [] });
+  const targetEmployeeId = canReview(user) && c.req.query('employee_id')
+    ? String(c.req.query('employee_id'))
+    : user.employeeId;
+  const balanceSummary = targetEmployeeId
+    ? await getEmployeePettyCashBalance(c.env.DB, targetEmployeeId)
+    : null;
+
+  return c.json({ requests: rows.results || [], balanceSummary });
+});
+
+pettyCashRoutes.get('/balance', async (c) => {
+  const user = c.get('user');
+  const requestedEmpId = c.req.query('employee_id');
+  const employeeId = canReview(user) && requestedEmpId ? requestedEmpId : user.employeeId;
+  if (!employeeId) {
+    return c.json({
+      carryForwardBalance: 0,
+      carryForwardSources: [],
+      pendingReturnBalance: 0,
+      activeFloatBalance: 0,
+      totalHeldBalance: 0,
+    });
+  }
+  const balance = await getEmployeePettyCashBalance(c.env.DB, employeeId);
+  return c.json(balance);
 });
 
 pettyCashRoutes.get('/requests/:id', async (c) => {
@@ -368,6 +394,13 @@ pettyCashRoutes.get('/requests/:id', async (c) => {
   }));
 
   const verifyPath = `/verify/petty-cash/${id}?token=${verifyToken}`;
+  const disbursedAmt = Number(request.disbursed_amount ?? request.requested_amount ?? 0);
+  const carryForwardAmt = Number(request.carry_forward_amount || 0);
+  const netCashDisbursed = Math.max(0, Math.round((disbursedAmt - carryForwardAmt) * 100) / 100);
+  const availableBalance =
+    request.status === 'pending' && request.employee_id
+      ? await getEmployeePettyCashBalance(c.env.DB, request.employee_id)
+      : null;
 
   return c.json({
     request,
@@ -375,10 +408,13 @@ pettyCashRoutes.get('/requests/:id', async (c) => {
     receipts,
     totals: {
       requested_amount: Number(request.requested_amount || 0),
-      disbursed_amount: Number(request.disbursed_amount ?? request.requested_amount ?? 0),
+      disbursed_amount: disbursedAmt,
+      carry_forward_amount: carryForwardAmt,
+      net_cash_disbursed: netCashDisbursed,
       total_realized: Number(request.total_realized || 0),
       variance: Number(request.variance || 0),
     },
+    availableCarryForward: availableBalance?.carryForwardBalance ?? 0,
     history: historyResult.results || [],
     rights: rightsFor(user, request),
     verifyToken,
@@ -398,10 +434,16 @@ pettyCashRoutes.post('/requests/:id/approve', requireRole([...REVIEW_ROLES]), as
   }
 
   const requestedAmount = Number(request.requested_amount || 0);
-  const disbursedAmount = body.disbursed_amount != null ? parseFloat(body.disbursed_amount) : requestedAmount;
-  if (!Number.isFinite(disbursedAmount) || disbursedAmount <= 0) {
+  const rawDisbursed = body.disbursed_amount != null ? parseFloat(body.disbursed_amount) : requestedAmount;
+  if (!Number.isFinite(rawDisbursed) || rawDisbursed <= 0) {
     return c.json({ error: 'Nominal pencairan harus lebih dari 0.' }, 400);
   }
+
+  const balance = await getEmployeePettyCashBalance(c.env.DB, request.employee_id);
+  const carryForwardApplied = balance.carryForwardBalance;
+  const disbursedAmount = Math.max(rawDisbursed, carryForwardApplied);
+  const netCashDisbursed = Math.max(0, Math.round((disbursedAmount - carryForwardApplied) * 100) / 100);
+  const carryForwardFromId = balance.carryForwardSources[0]?.id || null;
 
   await c.env.DB.prepare(
     `UPDATE petty_cash_requests SET
@@ -412,19 +454,37 @@ pettyCashRoutes.post('/requests/:id/approve', requireRole([...REVIEW_ROLES]), as
       disbursed_by = ?,
       disbursed_at = CURRENT_TIMESTAMP,
       disbursed_amount = ?,
+      carry_forward_from_id = ?,
+      carry_forward_amount = ?,
       updated_at = CURRENT_TIMESTAMP
      WHERE id = ?`
   )
-    .bind(user.userId, user.userId, disbursedAmount, id)
+    .bind(user.userId, user.userId, disbursedAmount, carryForwardFromId, carryForwardApplied, id)
     .run();
+
+  for (const src of balance.carryForwardSources) {
+    await c.env.DB.prepare(
+      `UPDATE petty_cash_requests SET carried_to_request_id = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?`
+    )
+      .bind(id, src.id)
+      .run();
+  }
 
   await auditPettyCashAction(c.env.DB, user.userId, 'PETTY_CASH_APPROVED', id, {
     from: request.status,
     to: 'approved',
     disbursed_amount: disbursedAmount,
+    carry_forward_amount: carryForwardApplied,
+    net_cash_disbursed: netCashDisbursed,
   });
 
-  return c.json({ message: 'Petty cash disetujui dan dicairkan.', status: 'approved' });
+  return c.json({
+    message: 'Petty cash disetujui dan dicairkan.',
+    status: 'approved',
+    disbursed_amount: disbursedAmount,
+    carry_forward_amount: carryForwardApplied,
+    net_cash_disbursed: netCashDisbursed,
+  });
 });
 
 pettyCashRoutes.post('/requests/:id/reject', requireRole([...REVIEW_ROLES]), async (c) => {
@@ -609,7 +669,7 @@ const handleUpdateExpense = async (c: any) => {
     `SELECT * FROM petty_cash_expenses WHERE id = ? AND request_id = ?`
   )
     .bind(expenseId, id)
-    .first();
+    .first<any>();
   if (!existing) return c.json({ error: 'Pengeluaran tidak ditemukan.' }, 404);
 
   const expenseDate = String(body.expense_date ?? existing.expense_date).slice(0, 10);
@@ -871,14 +931,6 @@ pettyCashRoutes.post('/requests/:id/submit-report', async (c) => {
     return c.json({ error: 'Tambahkan minimal satu pengeluaran sebelum mengirim realisasi.' }, 400);
   }
 
-  const missing = await expensesMissingReceipts(c.env.DB, id);
-  if (missing.length > 0) {
-    return c.json(
-      { error: `Masih ada ${missing.length} pengeluaran tanpa lampiran bukti.` },
-      400
-    );
-  }
-
   const totals = await recalculateTotals(c.env, id);
 
   await c.env.DB.prepare(
@@ -909,6 +961,7 @@ pettyCashRoutes.post('/requests/:id/submit-report', async (c) => {
 pettyCashRoutes.post('/requests/:id/report-approve', requireRole([...REVIEW_ROLES]), async (c) => {
   const user = c.get('user');
   const id = c.req.param('id');
+  const body = await c.req.json().catch(() => ({} as any));
 
   const request = await loadRequest(c.env.DB, id);
   if (!request) return c.json({ error: 'Pengajuan petty cash tidak ditemukan.' }, 404);
@@ -917,6 +970,18 @@ pettyCashRoutes.post('/requests/:id/report-approve', requireRole([...REVIEW_ROLE
   }
 
   const totals = await recalculateTotals(c.env, id);
+  let settlementType: string | null = null;
+  let settlementNote: string | null = body.settlement_note ? String(body.settlement_note).trim() : null;
+
+  if (totals.variance === 0) {
+    settlementType = 'none';
+  } else if (body.settlement_type && isPettyCashSettlementType(body.settlement_type)) {
+    if ((body.settlement_type === 'returned' || body.settlement_type === 'carry_forward') && totals.variance > 0) {
+      settlementType = body.settlement_type;
+    } else if (body.settlement_type === 'reimbursed' && totals.variance < 0) {
+      settlementType = body.settlement_type;
+    }
+  }
 
   await c.env.DB.prepare(
     `UPDATE petty_cash_requests SET
@@ -924,10 +989,22 @@ pettyCashRoutes.post('/requests/:id/report-approve', requireRole([...REVIEW_ROLE
       report_reviewed_by = ?,
       report_reviewed_at = CURRENT_TIMESTAMP,
       report_note = NULL,
+      settlement_type = ?,
+      settled_at = CASE WHEN ? IS NOT NULL THEN CURRENT_TIMESTAMP ELSE NULL END,
+      settled_by = CASE WHEN ? IS NOT NULL THEN ? ELSE NULL END,
+      settlement_note = ?,
       updated_at = CURRENT_TIMESTAMP
      WHERE id = ?`
   )
-    .bind(user.userId, id)
+    .bind(
+      user.userId,
+      settlementType,
+      settlementType,
+      settlementType,
+      user.userId,
+      settlementNote,
+      id
+    )
     .run();
 
   await auditPettyCashAction(c.env.DB, user.userId, 'PETTY_CASH_REPORT_APPROVED', id, {
@@ -935,12 +1012,71 @@ pettyCashRoutes.post('/requests/:id/report-approve', requireRole([...REVIEW_ROLE
     to: 'report_approved',
     total_realized: totals.totalRealized,
     variance: totals.variance,
+    settlement_type: settlementType,
   });
 
   return c.json({
     message: 'Realisasi petty cash disetujui.',
     status: 'report_approved',
     totals,
+    settlement_type: settlementType,
+  });
+});
+
+pettyCashRoutes.post('/requests/:id/settle', requireRole([...REVIEW_ROLES]), async (c) => {
+  const user = c.get('user');
+  const id = c.req.param('id');
+  const body = await c.req.json().catch(() => ({} as any));
+  const settlementType = body.settlement_type;
+  const settlementNote = body.settlement_note ? String(body.settlement_note).trim() : null;
+
+  if (!isPettyCashSettlementType(settlementType) || settlementType === 'none') {
+    return c.json({ error: 'Jenis penyelesaian saldo tidak valid.' }, 400);
+  }
+
+  const request = await loadRequest(c.env.DB, id);
+  if (!request) return c.json({ error: 'Pengajuan petty cash tidak ditemukan.' }, 404);
+  if (request.status !== 'report_approved') {
+    return c.json({ error: 'Penyelesaian saldo hanya dapat dilakukan setelah realisasi disetujui.' }, 409);
+  }
+  if (request.carried_to_request_id) {
+    return c.json({ error: 'Saldo carry-forward ini sudah digunakan pada pengajuan berikutnya.' }, 409);
+  }
+
+  const variance = Number(request.variance || 0);
+  if ((settlementType === 'returned' || settlementType === 'carry_forward') && variance <= 0) {
+    return c.json({ error: 'Tidak ada sisa saldo positif untuk dikembalikan atau di-carry forward.' }, 400);
+  }
+  if (settlementType === 'reimbursed' && variance >= 0) {
+    return c.json({ error: 'Tidak ada selisih kurang bayar untuk diganti.' }, 400);
+  }
+
+  await c.env.DB.prepare(
+    `UPDATE petty_cash_requests SET
+      settlement_type = ?,
+      settled_at = CURRENT_TIMESTAMP,
+      settled_by = ?,
+      settlement_note = ?,
+      updated_at = CURRENT_TIMESTAMP
+     WHERE id = ?`
+  )
+    .bind(settlementType, user.userId, settlementNote, id)
+    .run();
+
+  await auditPettyCashAction(c.env.DB, user.userId, 'PETTY_CASH_SETTLED', id, {
+    settlement_type: settlementType,
+    variance,
+    note: settlementNote,
+  });
+
+  return c.json({
+    message:
+      settlementType === 'returned'
+        ? 'Sisa dana ditandai sudah dikembalikan ke Finance.'
+        : settlementType === 'carry_forward'
+          ? 'Sisa dana dibawa (carry forward) ke petty cash berikutnya.'
+          : 'Selisih kurang bayar ditandai sudah diganti.',
+    settlement_type: settlementType,
   });
 });
 

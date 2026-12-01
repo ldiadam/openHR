@@ -163,7 +163,7 @@ describe('Petty cash request and realization', () => {
     assert.equal(detailBody.rights.canEditExpenses, true);
   });
 
-  it('records expenses with receipts and blocks a report with missing receipts', async () => {
+  it('records expenses with or without receipts and allows submitting the report', async () => {
     const { env } = createEnv();
     const token = await employeeToken();
     const { body } = await createRequest(env, token);
@@ -172,33 +172,9 @@ describe('Petty cash request and realization', () => {
     const withoutReceipt = await addExpense(env, body.requestId, token, false);
     assert.equal(withoutReceipt.res.status, 201);
 
-    const blocked = await request(
-      env,
-      `/api/petty-cash/requests/${body.requestId}/submit-report`,
-      { method: 'POST' },
-      token
-    );
-    assert.equal(blocked.status, 400);
-    assert.match(((await blocked.json()) as any).error, /tanpa lampiran/);
-
     const withReceipt = await addExpense(env, body.requestId, token, true);
     assert.equal(withReceipt.res.status, 201);
     assert.equal(withReceipt.body.receiptIds.length, 1);
-
-    const addedReceipt = await request(
-      env,
-      `/api/petty-cash/requests/${body.requestId}/expenses/${withoutReceipt.body.expenseId}/receipts`,
-      {
-        method: 'POST',
-        body: JSON.stringify({
-          file_base64: RECEIPT,
-          mime_type: 'image/png',
-          file_name: 'receipt-2.png',
-        }),
-      },
-      token
-    );
-    assert.equal(addedReceipt.status, 201);
 
     const submitted = await request(
       env,
@@ -215,7 +191,7 @@ describe('Petty cash request and realization', () => {
     const detail = await request(env, `/api/petty-cash/requests/${body.requestId}`, {}, token);
     const detailBody = (await detail.json()) as any;
     assert.equal(detailBody.expenses.length, 2);
-    assert.equal(detailBody.expenses[0].receipts.length, 1);
+    assert.equal(detailBody.expenses[0].receipts.length, 0);
     assert.equal(detailBody.expenses[1].receipts.length, 1);
     assert.ok(detailBody.expenses[1].receipts[0].url.includes('/receipts/'));
 
@@ -471,5 +447,75 @@ describe('Petty cash request and realization', () => {
     // Public receipt URL serves the file without Authorization header
     const publicReceiptRes = await request(env, publicReceiptUrl);
     assert.equal(publicReceiptRes.status, 200);
+  });
+
+  it('settles remaining balance as returned or carry_forward and applies carry-forward to next request', async () => {
+    const { env } = createEnv();
+    const token = await employeeToken();
+    const finance = await financeToken();
+
+    // Cycle 1: 500,000 disbursed, 150,000 spent -> variance = 350,000
+    const req1 = await createRequest(env, token, { requested_amount: 500000 });
+    await approveRequest(env, req1.body.requestId, finance);
+    await addExpense(env, req1.body.requestId, token, false); // 150,000
+    await request(env, `/api/petty-cash/requests/${req1.body.requestId}/submit-report`, { method: 'POST' }, token);
+    const app1 = await request(env, `/api/petty-cash/requests/${req1.body.requestId}/report-approve`, { method: 'POST' }, finance);
+    assert.equal(app1.status, 200);
+
+    // Before settlement: employee sees 350,000 in pendingReturnBalance
+    const balBefore = await (await request(env, '/api/petty-cash/balance', {}, token)).json() as any;
+    assert.equal(balBefore.pendingReturnBalance, 350000);
+    assert.equal(balBefore.carryForwardBalance, 0);
+
+    // Mark as carry_forward
+    const settleCf = await request(
+      env,
+      `/api/petty-cash/requests/${req1.body.requestId}/settle`,
+      { method: 'POST', body: JSON.stringify({ settlement_type: 'carry_forward', settlement_note: 'Carry to Dec' }) },
+      finance
+    );
+    assert.equal(settleCf.status, 200);
+
+    const balAfterCf = await (await request(env, '/api/petty-cash/balance', {}, token)).json() as any;
+    assert.equal(balAfterCf.pendingReturnBalance, 0);
+    assert.equal(balAfterCf.carryForwardBalance, 350000);
+
+    // Cycle 2: employee requests 500,000; on approval 350,000 comes from carry-forward, 150,000 net new cash
+    const req2 = await createRequest(env, token, { requested_amount: 500000 });
+    const app2 = await approveRequest(env, req2.body.requestId, finance);
+    assert.equal(app2.res.status, 200);
+    assert.equal(app2.body.carry_forward_amount, 350000);
+    assert.equal(app2.body.net_cash_disbursed, 150000);
+    assert.equal(app2.body.disbursed_amount, 500000);
+
+    // Carry-forward balance is consumed and activeFloatBalance is now 500,000
+    const balCycle2 = await (await request(env, '/api/petty-cash/balance', {}, token)).json() as any;
+    assert.equal(balCycle2.carryForwardBalance, 0);
+    assert.equal(balCycle2.activeFloatBalance, 500000);
+
+    // Cannot re-settle cycle 1 once carried forward into cycle 2
+    const reSettle = await request(
+      env,
+      `/api/petty-cash/requests/${req1.body.requestId}/settle`,
+      { method: 'POST', body: JSON.stringify({ settlement_type: 'returned' }) },
+      finance
+    );
+    assert.equal(reSettle.status, 409);
+
+    // Cycle 2 spends 150,000 -> variance 350,000 -> settled as returned
+    await addExpense(env, req2.body.requestId, token, false);
+    await request(env, `/api/petty-cash/requests/${req2.body.requestId}/submit-report`, { method: 'POST' }, token);
+    await request(
+      env,
+      `/api/petty-cash/requests/${req2.body.requestId}/report-approve`,
+      { method: 'POST', body: JSON.stringify({ settlement_type: 'returned', settlement_note: 'Cash returned' }) },
+      finance
+    );
+
+    const balFinal = await (await request(env, '/api/petty-cash/balance', {}, token)).json() as any;
+    assert.equal(balFinal.carryForwardBalance, 0);
+    assert.equal(balFinal.pendingReturnBalance, 0);
+    assert.equal(balFinal.activeFloatBalance, 0);
+    assert.equal(balFinal.totalHeldBalance, 0);
   });
 });

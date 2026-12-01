@@ -540,6 +540,115 @@ export const HRPettyCash: React.FC = () => {
                     ))}
                   </div>
 
+                  {Number(detail.availableCarryForward || 0) > 0 && request.status === 'pending' && (
+                    <div className="rounded-xl border border-blue-200 bg-blue-50 p-3 text-[11px] text-blue-900">
+                      {tr(
+                        `Karyawan memiliki saldo carry-forward sebesar ${formatCurrency(Number(detail.availableCarryForward))}. Saat disetujui, saldo tersebut otomatis diperhitungkan dan pencairan tunai baru hanya selisihnya.`,
+                        `Employee has a carry-forward balance of ${formatCurrency(Number(detail.availableCarryForward))}. Approving will apply it automatically and only the net difference is disbursed in cash.`
+                      )}
+                    </div>
+                  )}
+
+                  {Number(detail.totals?.carry_forward_amount || 0) > 0 && (
+                    <div className="rounded-xl border border-blue-200 bg-blue-50 px-3 py-2 text-[11px] text-blue-900">
+                      {tr('Dari Saldo Carry Forward', 'From Carry-Forward')}:{' '}
+                      <b>{formatCurrency(Number(detail.totals.carry_forward_amount))}</b> ·{' '}
+                      {tr('Tunai Baru Dicairkan', 'Net Cash Disbursed')}:{' '}
+                      <b>{formatCurrency(Number(detail.totals.net_cash_disbursed || 0))}</b>
+                    </div>
+                  )}
+
+                  {request.status === 'report_approved' && Number(detail.totals?.variance || 0) !== 0 && (
+                    <section className="space-y-2 rounded-xl border border-slate-200 bg-slate-50 p-3">
+                      <div className="flex items-center justify-between gap-2">
+                        <p className="text-[10px] font-bold uppercase tracking-wide text-slate-500">
+                          {tr('Penyelesaian Sisa Saldo', 'Balance Settlement')}
+                        </p>
+                        <span
+                          className={`rounded-full px-2 py-0.5 text-[9px] font-bold ${
+                            request.settlement_type === 'returned'
+                              ? 'bg-emerald-100 text-emerald-800'
+                              : request.settlement_type === 'carry_forward'
+                                ? 'bg-blue-100 text-blue-800'
+                                : request.settlement_type === 'reimbursed'
+                                  ? 'bg-indigo-100 text-indigo-800'
+                                  : 'bg-amber-100 text-amber-800'
+                          }`}
+                        >
+                          {request.settlement_type === 'returned'
+                            ? tr('Dikembalikan', 'Returned')
+                            : request.settlement_type === 'carry_forward'
+                              ? tr('Carry Forward', 'Carry Forward')
+                              : request.settlement_type === 'reimbursed'
+                                ? tr('Diganti', 'Reimbursed')
+                                : tr('Belum Diselesaikan', 'Unsettled')}
+                        </span>
+                      </div>
+                      {request.settlement_note && (
+                        <p className="text-[11px] text-slate-600">{request.settlement_note}</p>
+                      )}
+                      {detail.rights?.canSettle && Number(detail.totals?.variance || 0) > 0 && (
+                        <div className="space-y-2 pt-1">
+                          <input
+                            type="text"
+                            value={note}
+                            onChange={(e) => setNote(e.target.value)}
+                            placeholder={tr('Catatan penyelesaian (opsional)...', 'Settlement note (optional)...')}
+                            className="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-[11px]"
+                          />
+                          <div className="flex gap-2">
+                            <button
+                              type="button"
+                              disabled={saving}
+                              onClick={() =>
+                                runAction(
+                                  `/petty-cash/requests/${openId}/settle`,
+                                  { settlement_type: 'returned', settlement_note: note.trim() || undefined },
+                                  tr('Sisa dana ditandai sudah dikembalikan.', 'Marked remaining cash as returned.')
+                                )
+                              }
+                              className="flex-1 rounded-lg bg-emerald-600 px-3 py-2 text-[11px] font-bold text-white hover:bg-emerald-700 disabled:opacity-50"
+                            >
+                              {tr('Tandai Dikembalikan', 'Mark Cash Returned')}
+                            </button>
+                            <button
+                              type="button"
+                              disabled={saving}
+                              onClick={() =>
+                                runAction(
+                                  `/petty-cash/requests/${openId}/settle`,
+                                  { settlement_type: 'carry_forward', settlement_note: note.trim() || undefined },
+                                  tr('Saldo dibawa ke periode berikutnya.', 'Balance carried forward to next cycle.')
+                                )
+                              }
+                              className="flex-1 rounded-lg bg-blue-600 px-3 py-2 text-[11px] font-bold text-white hover:bg-blue-700 disabled:opacity-50"
+                            >
+                              {tr('Carry Forward', 'Carry Forward')}
+                            </button>
+                          </div>
+                        </div>
+                      )}
+                      {detail.rights?.canSettle && Number(detail.totals?.variance || 0) < 0 && (
+                        <div className="pt-1">
+                          <button
+                            type="button"
+                            disabled={saving}
+                            onClick={() =>
+                              runAction(
+                                `/petty-cash/requests/${openId}/settle`,
+                                { settlement_type: 'reimbursed', settlement_note: note.trim() || undefined },
+                                tr('Kurang bayar ditandai sudah diganti.', 'Marked deficit as reimbursed.')
+                              )
+                            }
+                            className="w-full rounded-lg bg-indigo-600 px-3 py-2 text-[11px] font-bold text-white hover:bg-indigo-700 disabled:opacity-50"
+                          >
+                            {tr('Tandai Kurang Bayar Diganti', 'Mark Deficit Reimbursed')}
+                          </button>
+                        </div>
+                      )}
+                    </section>
+                  )}
+
                   {request.rejection_note && (
                     <div className="rounded-xl border border-rose-200 bg-rose-50 p-3 text-[11px] text-rose-800">
                       <b>{tr('Alasan penolakan', 'Rejection note')}:</b> {request.rejection_note}

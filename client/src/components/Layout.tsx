@@ -39,6 +39,7 @@ import {
   ChevronDown,
   ChevronRight,
   Search,
+  CalendarClock,
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { useLanguage } from '../context/LanguageContext';
@@ -160,6 +161,7 @@ export const Layout: React.FC<{ children: React.ReactNode }> = ({ children }) =>
         { name: t.nav.payroll, path: '/payroll', icon: DollarSign, show: (isOwnerAdmin || isFinance) && isModuleEnabled('payroll') },
         { name: tr('Klaim Biaya', 'Expense Claims'), path: '/kasbon', icon: Receipt, show: (isOwnerAdmin || isFinance || isManager) && isModuleEnabled('claims') },
         { name: tr('Petty Cash', 'Petty Cash'), path: '/petty-cash', icon: Wallet, show: (isOwnerAdmin || isFinance || isManager) && isModuleEnabled('petty_cash') },
+        { name: tr('Biaya Kantor', 'Office Expenses'), path: '/office-expenses', icon: CalendarClock, show: (isOwnerAdmin || isFinance || isManager) && isModuleEnabled('office_expenses') },
         { name: tr('Benefit & Plafon', 'Benefits & Plans'), path: '/benefits', icon: HeartHandshake, show: (isOwnerAdmin || isManager || isFinance) && isModuleEnabled('benefits') },
       ],
     },

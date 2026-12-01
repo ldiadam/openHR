@@ -26,6 +26,7 @@ const HRShifts = React.lazy(() => import('./pages/HRShifts').then((m) => ({ defa
 const HRPayroll = React.lazy(() => import('./pages/HRPayroll').then((m) => ({ default: m.HRPayroll })));
 const HRKasbon = React.lazy(() => import('./pages/HRKasbon').then((m) => ({ default: m.HRKasbon })));
 const HRPettyCash = React.lazy(() => import('./pages/HRPettyCash').then((m) => ({ default: m.HRPettyCash })));
+const OfficeExpensesPage = React.lazy(() => import('./pages/OfficeExpensesPage').then((m) => ({ default: m.OfficeExpensesPage })));
 const TasksPage = React.lazy(() => import('./pages/TasksPage').then((m) => ({ default: m.TasksPage })));
 const AnnouncementsPage = React.lazy(() => import('./pages/AnnouncementsPage').then((m) => ({ default: m.AnnouncementsPage })));
 const AssetsPage = React.lazy(() => import('./pages/AssetsPage').then((m) => ({ default: m.AssetsPage })));
@@ -242,6 +243,14 @@ export const App: React.FC = () => {
             element={
               <ProtectedRoute allowSelfService={false} allowedRoles={['owner_admin', 'finance', 'manager']} requiredModule="petty_cash">
                 <HRPettyCash />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/office-expenses"
+            element={
+              <ProtectedRoute allowSelfService={false} allowedRoles={['owner_admin', 'finance', 'manager']} requiredModule="office_expenses">
+                <OfficeExpensesPage />
               </ProtectedRoute>
             }
           />

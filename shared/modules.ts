@@ -5,6 +5,7 @@ export type ToggleableModuleId =
   | 'payroll'
   | 'claims'
   | 'petty_cash'
+  | 'office_expenses'
   | 'tasks'
   | 'announcements'
   | 'assets'
@@ -40,6 +41,7 @@ export interface ModulesConfig {
   payroll: boolean;
   claims: boolean;
   petty_cash: boolean;
+  office_expenses: boolean;
   tasks: boolean;
   announcements: boolean;
   assets: boolean;
@@ -124,6 +126,14 @@ export const MODULE_DEFINITIONS: ModuleDefinition[] = [
     nameEn: 'Monthly Petty Cash',
     descId: 'Dana operasional, catat pengeluaran, lampiran Excel, dan laporan PDF + QR.',
     descEn: 'Operational float, expense tracking, Excel attachments, and QR-verified PDF.',
+    defaultEnabled: true,
+  },
+  {
+    id: 'office_expenses',
+    nameId: 'Perencana Biaya Kantor',
+    nameEn: 'Office Expense Planner',
+    descId: 'Tagihan rutin bulanan kantor (sewa, listrik, internet, SaaS) & pelacakan pembayaran.',
+    descEn: 'Recurring monthly office bills (rent, utilities, internet, SaaS) & payment tracking.',
     defaultEnabled: true,
   },
   {
@@ -281,6 +291,7 @@ export const DEFAULT_MODULES_CONFIG: ModulesConfig = {
   payroll: true,
   claims: true,
   petty_cash: true,
+  office_expenses: true,
   tasks: true,
   announcements: true,
   assets: true,
@@ -361,6 +372,7 @@ export function parseModulesConfig(
       payroll: parsed.payroll !== false,
       claims: parsed.claims !== false,
       petty_cash: parsed.petty_cash !== false,
+      office_expenses: parsed.office_expenses !== false,
       tasks: parsed.tasks !== false,
       announcements: parsed.announcements !== false,
       assets: parsed.assets !== false,
