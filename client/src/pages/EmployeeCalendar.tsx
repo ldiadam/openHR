@@ -1,62 +1,165 @@
-import React, { useState, useEffect } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { ArrowLeft, ChevronLeft, ChevronRight, Calendar } from 'lucide-react';
+import {
+  ArrowLeft,
+  Calendar,
+  ChevronLeft,
+  ChevronRight,
+  Clock,
+  Plane,
+  Sparkles,
+} from 'lucide-react';
 import { apiFetchCached } from '../utils/offlineCache';
 import { getLocalDateString } from '../api';
 import { useLanguage } from '../context/LanguageContext';
 import { useCompany } from '../context/CompanyContext';
 import { PageSkeleton } from '../components/Skeleton';
 
+function shiftMonth(month: string, delta: number): string {
+  const [y, m] = month.split('-').map(Number);
+  return new Date(Date.UTC(y, m - 1 + delta, 1)).toISOString().slice(0, 7);
+}
+
+function formatDuration(minutes?: number | null): string {
+  const mins = Number(minutes || 0);
+  if (!mins) return '-';
+  const h = Math.floor(mins / 60);
+  const m = mins % 60;
+  return h > 0 ? `${h}h ${m}m` : `${m}m`;
+}
+
 export const EmployeeCalendar: React.FC = () => {
   const { tr, lang, formatDate } = useLanguage();
-  const { palette } = useCompany();
-  const [selectedDay, setSelectedDay] = useState(getLocalDateString());
+  const { palette, isModuleEnabled } = useCompany();
+  const todayISO = getLocalDateString();
+
+  const [selectedDay, setSelectedDay] = useState(todayISO);
+  const [activeMonth, setActiveMonth] = useState(todayISO.slice(0, 7));
   const [records, setRecords] = useState<any[]>([]);
+  const [holidays, setHolidays] = useState<any[]>([]);
+  const [leaves, setLeaves] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
 
-  const activeMonth = selectedDay.slice(0, 7);
+  const activeYear = activeMonth.slice(0, 4);
 
   useEffect(() => {
     let cancelled = false;
     setLoading(true);
-    apiFetchCached(`/attendance/my?month=${activeMonth}`)
-      .then((res) => {
-        if (!cancelled) setRecords(res.records || []);
+
+    const attendanceReq = isModuleEnabled('attendance')
+      ? apiFetchCached(`/attendance/my?month=${activeMonth}`).catch(() => ({ records: [] }))
+      : Promise.resolve({ records: [] });
+
+    const holidaysReq = isModuleEnabled('leave')
+      ? apiFetchCached(`/leave/holidays?year=${activeYear}`).catch(() => ({ holidays: [] }))
+      : Promise.resolve({ holidays: [] });
+
+    const leaveReq = isModuleEnabled('leave')
+      ? apiFetchCached('/leave/requests?scope=mine').catch(() => ({ requests: [] }))
+      : Promise.resolve({ requests: [] });
+
+    Promise.all([attendanceReq, holidaysReq, leaveReq])
+      .then(([attRes, holRes, lvRes]) => {
+        if (cancelled) return;
+        setRecords(attRes?.records || []);
+        setHolidays(holRes?.holidays || []);
+        setLeaves((lvRes?.requests || []).filter((r: any) => r.status === 'approved' || r.status === 'pending'));
       })
-      .catch(() => {})
       .finally(() => {
         if (!cancelled) setLoading(false);
       });
+
     return () => {
       cancelled = true;
     };
+  }, [activeMonth, activeYear, isModuleEnabled]);
+
+  const recordMap = useMemo(() => {
+    const map = new Map<string, any>();
+    for (const r of records) {
+      if (r.date) map.set(r.date, r);
+    }
+    return map;
+  }, [records]);
+
+  const holidayMap = useMemo(() => {
+    const map = new Map<string, any>();
+    for (const h of holidays) {
+      if (h.date) map.set(h.date, h);
+    }
+    return map;
+  }, [holidays]);
+
+  const leaveForDate = (iso: string) =>
+    leaves.find(
+      (lv) =>
+        lv.start_date &&
+        lv.end_date &&
+        iso >= String(lv.start_date).slice(0, 10) &&
+        iso <= String(lv.end_date).slice(0, 10)
+    );
+
+  const monthLabel = useMemo(() => {
+    const [y, m] = activeMonth.split('-').map(Number);
+    return new Date(Date.UTC(y, m - 1, 1)).toLocaleDateString(lang === 'id' ? 'id-ID' : 'en-US', {
+      month: 'long',
+      year: 'numeric',
+      timeZone: 'UTC',
+    });
+  }, [activeMonth, lang]);
+
+  const calendarCells = useMemo(() => {
+    const [y, m] = activeMonth.split('-').map(Number);
+    const firstDow = new Date(Date.UTC(y, m - 1, 1)).getUTCDay();
+    const daysInMonth = new Date(Date.UTC(y, m, 0)).getUTCDate();
+    const cells: Array<{ iso: string | null; dayNum: number; isWeekend: boolean }> = [];
+
+    for (let i = 0; i < firstDow; i++) {
+      cells.push({ iso: null, dayNum: 0, isWeekend: false });
+    }
+    for (let d = 1; d <= daysInMonth; d++) {
+      const iso = `${activeMonth}-${String(d).padStart(2, '0')}`;
+      const dow = (firstDow + d - 1) % 7;
+      cells.push({ iso, dayNum: d, isWeekend: dow === 0 || dow === 6 });
+    }
+    return cells;
   }, [activeMonth]);
 
-  const baseDate = new Date(`${selectedDay}T00:00:00`);
-  const dayOfWeek = baseDate.getDay();
-  const weekDays = Array.from({ length: 7 }, (_, idx) => {
-    const d = new Date(baseDate);
-    d.setDate(baseDate.getDate() - dayOfWeek + idx);
-    const iso = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-    const shortLabelsId = ['MIN', 'SEN', 'SEL', 'RAB', 'KAM', 'JUM', 'SAB'];
-    const shortLabelsEn = ['SUN', 'MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT'];
-    const record = records.find((r) => r.date === iso);
-    return {
-      iso,
-      dayNum: String(d.getDate()).padStart(2, '0'),
-      label: (lang === 'id' ? shortLabelsId : shortLabelsEn)[idx],
-      isWeekend: idx === 0 || idx === 6,
-      record,
-      dateObj: d,
-    };
-  });
+  const monthHolidays = useMemo(
+    () => holidays.filter((h) => String(h.date || '').startsWith(activeMonth)),
+    [holidays, activeMonth]
+  );
 
-  const shiftWeek = (deltaWeeks: number) => {
-    const d = new Date(`${selectedDay}T00:00:00`);
-    d.setDate(d.getDate() + deltaWeeks * 7);
-    setSelectedDay(
-      `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
-    );
+  const monthStats = useMemo(() => {
+    let present = 0;
+    let late = 0;
+    for (const r of records) {
+      if (r.status === 'late') late += 1;
+      else if (r.status === 'present') present += 1;
+    }
+    return {
+      present,
+      late,
+      holidays: monthHolidays.length,
+    };
+  }, [records, monthHolidays]);
+
+  const selectedRecord = recordMap.get(selectedDay);
+  const selectedHoliday = holidayMap.get(selectedDay);
+  const selectedLeave = leaveForDate(selectedDay);
+  const selectedDow = new Date(`${selectedDay}T00:00:00`).getDay();
+  const isSelectedWeekend = selectedDow === 0 || selectedDow === 6;
+
+  const weekdayHeaders =
+    lang === 'id'
+      ? ['Min', 'Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab']
+      : ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+
+  const goToMonth = (nextMonth: string) => {
+    setActiveMonth(nextMonth);
+    if (!selectedDay.startsWith(nextMonth)) {
+      setSelectedDay(nextMonth === todayISO.slice(0, 7) ? todayISO : `${nextMonth}-01`);
+    }
   };
 
   return (
@@ -78,147 +181,288 @@ export const EmployeeCalendar: React.FC = () => {
             </Link>
             <div className="min-w-0">
               <h2 className="text-base font-bold truncate">{tr('Kalender Kerja', 'Work Calendar')}</h2>
+              <p className="text-[11px] opacity-80 truncate">{monthLabel}</p>
             </div>
           </div>
-          <span className="w-9 h-9 rounded-full bg-white/15 flex items-center justify-center shrink-0">
-            <Calendar size={18} />
-          </span>
-        </div>
-      </div>
-
-      {/* Interactive 7-Day Week Strip */}
-      <div className="bg-white border-b border-slate-100 px-3 py-3 shadow-2xs space-y-2.5">
-        <div className="flex items-center justify-between px-1">
-          <button
-            type="button"
-            onClick={() => shiftWeek(-1)}
-            className="p-1 rounded-full hover:bg-slate-100 text-slate-500 cursor-pointer"
-            aria-label={tr('Minggu sebelumnya', 'Previous week')}
-          >
-            <ChevronLeft size={16} />
-          </button>
-          <div className="flex items-center gap-2 text-xs font-bold text-slate-700">
-            <span>
-              {formatDate(weekDays[0].iso)} – {formatDate(weekDays[6].iso)}
-            </span>
-            {selectedDay !== getLocalDateString() && (
-              <button
-                type="button"
-                onClick={() => setSelectedDay(getLocalDateString())}
-                style={{ backgroundColor: palette.primarySoft, color: palette.primary }}
-                className="px-2 py-0.5 rounded-full text-[10px] font-bold cursor-pointer"
-              >
-                {tr('Hari Ini', 'Today')}
-              </button>
-            )}
-          </div>
-          <button
-            type="button"
-            onClick={() => shiftWeek(1)}
-            className="p-1 rounded-full hover:bg-slate-100 text-slate-500 cursor-pointer"
-            aria-label={tr('Minggu berikutnya', 'Next week')}
-          >
-            <ChevronRight size={16} />
-          </button>
-        </div>
-
-        <div className="grid grid-cols-7 gap-1 text-center">
-          {weekDays.map((day) => {
-            const selected = day.iso === selectedDay;
-            const dotColor = day.isWeekend
-              ? palette.primary
-              : day.record?.status === 'late'
-              ? '#D97706'
-              : '#1D4ED8';
-            return (
-              <button
-                key={day.iso}
-                type="button"
-                onClick={() => setSelectedDay(day.iso)}
-                className="flex flex-col items-center gap-1.5 cursor-pointer"
-              >
-                <span
-                  className="text-[10px] font-bold"
-                  style={{ color: selected ? palette.primary : '#94A3B8' }}
-                >
-                  {day.label}
-                </span>
-                <span
-                  className="w-9 h-9 rounded-full flex items-center justify-center text-xs font-bold text-white transition"
-                  style={{
-                    backgroundColor: dotColor,
-                    ...(selected ? { boxShadow: `0 0 0 2px #fff, 0 0 0 4px ${dotColor}` } : {}),
-                  }}
-                >
-                  {day.dayNum}
-                </span>
-              </button>
-            );
-          })}
-        </div>
-      </div>
-
-      {/* Schedule Timeline */}
-      <div className="px-4 pt-4 space-y-3">
-        {weekDays.map((day) => {
-          const rec = day.record;
-          const isOff = day.isWeekend && !rec;
-          const barColor = isOff ? palette.primary : '#1E40AF';
-          const isSelected = day.iso === selectedDay;
-          const formattedLong = day.dateObj.toLocaleDateString(lang === 'id' ? 'id-ID' : 'en-US', {
-            weekday: 'long',
-            day: '2-digit',
-            month: '2-digit',
-            year: 'numeric',
-          });
-          return (
-            <div
-              key={day.iso}
-              onClick={() => setSelectedDay(day.iso)}
-              className={`flex items-start gap-3 rounded-2xl p-2.5 transition cursor-pointer ${
-                isSelected ? 'bg-white shadow-sm border border-slate-200' : ''
-              }`}
+          {activeMonth !== todayISO.slice(0, 7) || selectedDay !== todayISO ? (
+            <button
+              type="button"
+              onClick={() => {
+                setActiveMonth(todayISO.slice(0, 7));
+                setSelectedDay(todayISO);
+              }}
+              className="px-3 py-1.5 rounded-full bg-white/20 hover:bg-white/30 text-[11px] font-bold cursor-pointer"
             >
-              <div className="w-11 text-center shrink-0 pt-1">
+              {tr('Hari Ini', 'Today')}
+            </button>
+          ) : (
+            <span className="w-9 h-9 rounded-full bg-white/15 flex items-center justify-center shrink-0">
+              <Calendar size={18} />
+            </span>
+          )}
+        </div>
+      </div>
+
+      {loading ? (
+        <div className="p-4">
+          <PageSkeleton />
+        </div>
+      ) : (
+        <div className="px-4 pt-4 space-y-4">
+          {/* Monthly Calendar Grid Card */}
+          <div className="rounded-2xl border border-slate-200/80 bg-white p-3.5 shadow-2xs space-y-3">
+            <div className="flex items-center justify-between">
+              <button
+                type="button"
+                onClick={() => goToMonth(shiftMonth(activeMonth, -1))}
+                className="rounded-lg p-1.5 text-slate-500 hover:bg-slate-100 cursor-pointer"
+                aria-label={tr('Bulan sebelumnya', 'Previous month')}
+              >
+                <ChevronLeft size={17} />
+              </button>
+              <span className="text-sm font-bold text-slate-900">{monthLabel}</span>
+              <button
+                type="button"
+                onClick={() => goToMonth(shiftMonth(activeMonth, 1))}
+                className="rounded-lg p-1.5 text-slate-500 hover:bg-slate-100 cursor-pointer"
+                aria-label={tr('Bulan berikutnya', 'Next month')}
+              >
+                <ChevronRight size={17} />
+              </button>
+            </div>
+
+            <div className="grid grid-cols-7 gap-1 text-center">
+              {weekdayHeaders.map((lbl, idx) => (
                 <div
-                  className="text-xl font-bold leading-none"
-                  style={{ color: isSelected ? barColor : '#334155' }}
+                  key={lbl}
+                  className={`py-1 text-[10px] font-bold uppercase ${
+                    idx === 0 || idx === 6 ? 'text-rose-400' : 'text-slate-400'
+                  }`}
                 >
-                  {day.dayNum}
+                  {lbl}
                 </div>
-                <div className="text-[11px] font-medium text-slate-400 mt-1 capitalize">
-                  {day.label.slice(0, 3)}
+              ))}
+
+              {calendarCells.map((cell, idx) => {
+                if (!cell.iso) {
+                  return <div key={`pad-${idx}`} className="h-10" />;
+                }
+                const rec = recordMap.get(cell.iso);
+                const hol = holidayMap.get(cell.iso);
+                const lv = leaveForDate(cell.iso);
+                const isSelected = cell.iso === selectedDay;
+                const isToday = cell.iso === todayISO;
+
+                let dotColor: string | null = null;
+                if (hol) dotColor = '#E11D48';
+                else if (lv) dotColor = '#0284C7';
+                else if (rec?.status === 'late') dotColor = '#D97706';
+                else if (rec?.status === 'present') dotColor = '#059669';
+
+                return (
+                  <button
+                    key={cell.iso}
+                    type="button"
+                    onClick={() => setSelectedDay(cell.iso!)}
+                    className={`h-10 rounded-xl flex flex-col items-center justify-center gap-0.5 text-xs font-semibold transition cursor-pointer ${
+                      isSelected
+                        ? 'text-white shadow-xs'
+                        : isToday
+                          ? 'bg-slate-100 text-slate-900 ring-1 ring-slate-300'
+                          : cell.isWeekend || hol
+                            ? 'text-rose-600 hover:bg-rose-50/60'
+                            : 'text-slate-700 hover:bg-slate-50'
+                    }`}
+                    style={isSelected ? { backgroundColor: palette.primary } : undefined}
+                  >
+                    <span className="leading-none">{cell.dayNum}</span>
+                    <span
+                      className="h-1.5 w-1.5 rounded-full"
+                      style={{
+                        backgroundColor: dotColor
+                          ? isSelected
+                            ? '#FFFFFF'
+                            : dotColor
+                          : 'transparent',
+                      }}
+                    />
+                  </button>
+                );
+              })}
+            </div>
+
+            {/* Legend */}
+            <div className="flex flex-wrap items-center justify-center gap-x-4 gap-y-1 border-t border-slate-100 pt-2.5 text-[10px] text-slate-500">
+              <span className="inline-flex items-center gap-1">
+                <span className="h-2 w-2 rounded-full bg-emerald-600" />
+                {tr('Hadir', 'Present')}
+              </span>
+              <span className="inline-flex items-center gap-1">
+                <span className="h-2 w-2 rounded-full bg-amber-600" />
+                {tr('Terlambat', 'Late')}
+              </span>
+              <span className="inline-flex items-center gap-1">
+                <span className="h-2 w-2 rounded-full bg-sky-600" />
+                {tr('Cuti', 'Leave')}
+              </span>
+              <span className="inline-flex items-center gap-1">
+                <span className="h-2 w-2 rounded-full bg-rose-600" />
+                {tr('Libur', 'Holiday')}
+              </span>
+            </div>
+          </div>
+
+          {/* Monthly Summary Strip */}
+          <div className="grid grid-cols-3 gap-2">
+            <div className="rounded-2xl border border-emerald-200/80 bg-emerald-50/50 p-3 text-center">
+              <p className="text-[10px] font-bold uppercase text-emerald-700">{tr('Hadir', 'Present')}</p>
+              <p className="mt-0.5 text-lg font-bold text-emerald-900">{monthStats.present}</p>
+            </div>
+            <div className="rounded-2xl border border-amber-200/80 bg-amber-50/50 p-3 text-center">
+              <p className="text-[10px] font-bold uppercase text-amber-700">{tr('Terlambat', 'Late')}</p>
+              <p className="mt-0.5 text-lg font-bold text-amber-900">{monthStats.late}</p>
+            </div>
+            <div className="rounded-2xl border border-rose-200/80 bg-rose-50/50 p-3 text-center">
+              <p className="text-[10px] font-bold uppercase text-rose-700">{tr('Hari Libur', 'Holidays')}</p>
+              <p className="mt-0.5 text-lg font-bold text-rose-900">{monthStats.holidays}</p>
+            </div>
+          </div>
+
+          {/* Selected Day Detail Card */}
+          <div className="rounded-2xl border border-slate-200/80 bg-white p-4 shadow-2xs space-y-3">
+            <div className="flex items-center justify-between gap-2">
+              <h3 className="text-sm font-bold text-slate-900">{formatDate(selectedDay)}</h3>
+              <span
+                className={`rounded-full px-2.5 py-0.5 text-[10px] font-bold ${
+                  selectedHoliday
+                    ? 'bg-rose-100 text-rose-700'
+                    : selectedLeave
+                      ? 'bg-sky-100 text-sky-700'
+                      : selectedRecord?.status === 'late'
+                        ? 'bg-amber-100 text-amber-800'
+                        : selectedRecord?.status === 'present'
+                          ? 'bg-emerald-100 text-emerald-800'
+                          : isSelectedWeekend
+                            ? 'bg-slate-100 text-slate-600'
+                            : 'bg-slate-100 text-slate-700'
+                }`}
+              >
+                {selectedHoliday
+                  ? tr('Hari Libur', 'Holiday')
+                  : selectedLeave
+                    ? selectedLeave.status === 'approved'
+                      ? tr('Cuti Disetujui', 'Approved Leave')
+                      : tr('Cuti Menunggu', 'Pending Leave')
+                    : selectedRecord?.status === 'late'
+                      ? tr('Terlambat', 'Late')
+                      : selectedRecord?.status === 'present'
+                        ? tr('Hadir', 'Present')
+                        : isSelectedWeekend
+                          ? tr('Akhir Pekan', 'Weekend')
+                          : tr('Hari Kerja', 'Workday')}
+              </span>
+            </div>
+
+            {selectedHoliday && (
+              <div className="flex items-start gap-2.5 rounded-xl border border-rose-200 bg-rose-50 p-3 text-xs text-rose-900">
+                <Sparkles size={15} className="mt-0.5 shrink-0 text-rose-600" />
+                <div>
+                  <p className="font-bold">{selectedHoliday.name}</p>
+                  <p className="text-[11px] text-rose-700">
+                    {selectedHoliday.type === 'cuti_bersama'
+                      ? tr('Cuti Bersama', 'Joint Holiday (Cuti Bersama)')
+                      : tr('Hari Libur Nasional', 'National Holiday')}
+                  </p>
                 </div>
               </div>
-              <div className="flex-1 min-w-0 space-y-1.5">
-                <span
-                  className="inline-block px-2.5 py-1 rounded-lg text-[11px] font-bold text-white"
-                  style={{ backgroundColor: barColor }}
-                >
-                  {formattedLong}
-                </span>
-                <div
-                  className="rounded-xl px-3.5 py-2.5 text-white text-xs font-semibold flex items-center justify-between gap-2 shadow-2xs"
-                  style={{ backgroundColor: barColor }}
-                >
-                  <span className="truncate">
-                    {isOff
-                      ? tr('Day Off / Libur', 'Day Off')
-                      : rec?.shift_name || tr('Jadwal Kerja Reguler', 'Regular Work Shift')}
-                  </span>
-                  <span className="font-mono text-[11px] shrink-0 opacity-95">
-                    {isOff
-                      ? '00:00 - 23:59'
-                      : rec?.clock_in_time
-                      ? `${rec.clock_in_time} - ${rec.clock_out_time || '--:--'}`
-                      : '08:00 - 17:00'}
-                  </span>
+            )}
+
+            {selectedLeave && (
+              <div className="flex items-start gap-2.5 rounded-xl border border-sky-200 bg-sky-50 p-3 text-xs text-sky-900">
+                <Plane size={15} className="mt-0.5 shrink-0 text-sky-600" />
+                <div>
+                  <p className="font-bold">
+                    {selectedLeave.leave_type_name || tr('Pengajuan Cuti', 'Leave Request')}
+                  </p>
+                  <p className="text-[11px] text-sky-700">
+                    {formatDate(selectedLeave.start_date)} – {formatDate(selectedLeave.end_date)}
+                  </p>
                 </div>
+              </div>
+            )}
+
+            {selectedRecord ? (
+              <div className="grid grid-cols-3 gap-2 rounded-xl bg-slate-50 p-3 text-center">
+                <div>
+                  <p className="text-[10px] font-semibold uppercase text-slate-400">
+                    {tr('Masuk', 'Clock In')}
+                  </p>
+                  <p className="mt-0.5 font-mono text-xs font-bold text-slate-900">
+                    {selectedRecord.clock_in_time || '--:--'}
+                  </p>
+                </div>
+                <div>
+                  <p className="text-[10px] font-semibold uppercase text-slate-400">
+                    {tr('Pulang', 'Clock Out')}
+                  </p>
+                  <p className="mt-0.5 font-mono text-xs font-bold text-slate-900">
+                    {selectedRecord.clock_out_time || '--:--'}
+                  </p>
+                </div>
+                <div>
+                  <p className="text-[10px] font-semibold uppercase text-slate-400">
+                    {tr('Durasi', 'Duration')}
+                  </p>
+                  <p className="mt-0.5 text-xs font-bold text-slate-900">
+                    {formatDuration(selectedRecord.actual_work_minutes)}
+                  </p>
+                </div>
+                {Number(selectedRecord.late_minutes || 0) > 0 && (
+                  <div className="col-span-3 border-t border-slate-200 pt-2 text-[11px] font-semibold text-amber-700">
+                    {tr(
+                      `Terlambat ${selectedRecord.late_minutes} menit`,
+                      `Late by ${selectedRecord.late_minutes} minutes`
+                    )}
+                  </div>
+                )}
+              </div>
+            ) : !selectedHoliday && !selectedLeave ? (
+              <div className="flex items-center gap-2 rounded-xl bg-slate-50 px-3 py-2.5 text-xs text-slate-500">
+                <Clock size={14} className="shrink-0 text-slate-400" />
+                <span>
+                  {isSelectedWeekend
+                    ? tr('Hari libur akhir pekan — tidak ada jadwal kerja.', 'Weekend off — no scheduled shift.')
+                    : selectedDay > todayISO
+                      ? tr('Belum ada catatan absensi untuk tanggal ini.', 'No attendance recorded for this date yet.')
+                      : tr('Tidak ada catatan absensi pada tanggal ini.', 'No attendance record on this date.')}
+                </span>
+              </div>
+            ) : null}
+          </div>
+
+          {/* Holidays This Month */}
+          {monthHolidays.length > 0 && (
+            <div className="rounded-2xl border border-slate-200/80 bg-white p-4 shadow-2xs space-y-2">
+              <h4 className="text-[11px] font-bold uppercase tracking-wide text-slate-500">
+                {tr('Hari Libur Bulan Ini', 'Holidays This Month')}
+              </h4>
+              <div className="space-y-1.5">
+                {monthHolidays.map((h) => (
+                  <button
+                    key={h.id}
+                    type="button"
+                    onClick={() => setSelectedDay(h.date)}
+                    className="flex w-full items-center justify-between rounded-xl bg-rose-50/60 px-3 py-2 text-left text-xs hover:bg-rose-50 cursor-pointer"
+                  >
+                    <span className="font-semibold text-slate-900">{h.name}</span>
+                    <span className="font-mono text-[11px] text-rose-700">{formatDate(h.date)}</span>
+                  </button>
+                ))}
               </div>
             </div>
-          );
-        })}
-      </div>
+          )}
+        </div>
+      )}
     </div>
   );
 };
