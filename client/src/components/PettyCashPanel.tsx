@@ -186,6 +186,7 @@ export const PettyCashPanel: React.FC<PettyCashPanelProps> = ({ onFormOpenChange
 
   const submitRequest = async (event: React.FormEvent) => {
     event.preventDefault();
+    if (submitting) return;
     setMsg(null);
     if (!purpose.trim()) {
       setMsg({ type: 'error', text: tr('Tujuan penggunaan wajib diisi.', 'Purpose is required.') });
@@ -552,14 +553,36 @@ export const PettyCashPanel: React.FC<PettyCashPanelProps> = ({ onFormOpenChange
           <h3 className="border-b border-slate-100 pb-3 text-xs font-bold uppercase text-slate-900">
             {tr('Form Pengajuan Petty Cash', 'Petty Cash Request Form')}
           </h3>
-          {balanceSummary && balanceSummary.carryForwardBalance > 0 && (
-            <div className="rounded-xl border border-blue-200 bg-blue-50 p-3 text-[11px] text-blue-900">
-              {tr(
-                `Anda memiliki saldo carry-forward sebesar ${formatCurrency(balanceSummary.carryForwardBalance)}. Saat disetujui, saldo ini otomatis menjadi bagian dari dana petty cash berikutnya.`,
-                `You have a carry-forward balance of ${formatCurrency(balanceSummary.carryForwardBalance)}. On approval, it is automatically applied toward your next petty cash float.`
-              )}
-            </div>
-          )}
+          {balanceSummary &&
+            (balanceSummary.carryForwardBalance > 0 ||
+              balanceSummary.activeFloatBalance > 0 ||
+              balanceSummary.pendingReturnBalance > 0) && (
+              <div className="space-y-1.5 rounded-xl border border-blue-200 bg-blue-50/80 p-3 text-[11px] text-blue-950">
+                <p className="font-bold text-blue-900">
+                  {tr('Saldo Petty Cash Anda Saat Ini', 'Your Current Petty Cash Balance')}
+                </p>
+                <div className="space-y-1">
+                  {balanceSummary.carryForwardBalance > 0 && (
+                    <div className="flex items-center justify-between">
+                      <span>{tr('Saldo Carry Forward (siap dipakai)', 'Carry-Forward Balance (available)')}</span>
+                      <b>{formatCurrency(balanceSummary.carryForwardBalance)}</b>
+                    </div>
+                  )}
+                  {balanceSummary.activeFloatBalance > 0 && (
+                    <div className="flex items-center justify-between text-emerald-800">
+                      <span>{tr('Dana Aktif Dipegang', 'Active Float Held')}</span>
+                      <b>{formatCurrency(balanceSummary.activeFloatBalance)}</b>
+                    </div>
+                  )}
+                  {balanceSummary.pendingReturnBalance > 0 && (
+                    <div className="flex items-center justify-between text-amber-800">
+                      <span>{tr('Sisa Belum Diselesaikan', 'Pending Settlement')}</span>
+                      <b>{formatCurrency(balanceSummary.pendingReturnBalance)}</b>
+                    </div>
+                  )}
+                </div>
+              </div>
+            )}
           <div>
             <label className="mb-1 block font-medium text-slate-600">
               {tr('Tujuan Penggunaan *', 'Purpose *')}
@@ -578,7 +601,7 @@ export const PettyCashPanel: React.FC<PettyCashPanelProps> = ({ onFormOpenChange
           </div>
           <div>
             <label className="mb-1 block font-medium text-slate-600">
-              {tr('Nominal Diajukan (Rp) *', 'Requested Amount (Rp) *')}
+              {tr('Total Dana Dibutuhkan (Rp) *', 'Total Float Needed (Rp) *')}
             </label>
             <input
               type="number"
@@ -590,6 +613,39 @@ export const PettyCashPanel: React.FC<PettyCashPanelProps> = ({ onFormOpenChange
               className="w-full rounded-xl border border-slate-300 p-2.5 font-bold text-slate-900"
             />
           </div>
+          {balanceSummary && balanceSummary.carryForwardBalance > 0 && Number(amount) > 0 && (() => {
+            const reqAmt = Number(amount);
+            const cf = balanceSummary.carryForwardBalance;
+            const netCash = Math.max(0, reqAmt - cf);
+            const effectiveFloat = Math.max(reqAmt, cf);
+            return (
+              <div className="space-y-1.5 rounded-xl border border-slate-200 bg-slate-50 p-3 text-[11px]">
+                <p className="text-[10px] font-bold uppercase tracking-wide text-slate-500">
+                  {tr('Simulasi Pencairan', 'Disbursement Calculation')}
+                </p>
+                <div className="flex items-center justify-between text-slate-700">
+                  <span>{tr('Dana Dibutuhkan', 'Requested Float')}</span>
+                  <span className="font-semibold">{formatCurrency(reqAmt)}</span>
+                </div>
+                <div className="flex items-center justify-between text-blue-700">
+                  <span>{tr('Dari Saldo Carry Forward', 'From Carry-Forward')}</span>
+                  <span className="font-semibold">− {formatCurrency(Math.min(reqAmt, cf))}</span>
+                </div>
+                <div className="flex items-center justify-between border-t border-slate-200 pt-1.5 font-bold text-emerald-800">
+                  <span>{tr('Uang Tunai Baru Dicairkan', 'Net New Cash to Disburse')}</span>
+                  <span>{formatCurrency(netCash)}</span>
+                </div>
+                {reqAmt < cf && (
+                  <p className="text-[10px] text-blue-700">
+                    {tr(
+                      `Saldo carry-forward Anda (${formatCurrency(cf)}) sudah melebihi nominal ini. Total dana tersedia saat disetujui tetap ${formatCurrency(effectiveFloat)} tanpa pencairan tunai baru.`,
+                      `Your carry-forward balance (${formatCurrency(cf)}) already covers this amount. Effective float on approval will be ${formatCurrency(effectiveFloat)} with Rp 0 new cash.`
+                    )}
+                  </p>
+                )}
+              </div>
+            );
+          })()}
           <button
             type="submit"
             disabled={submitting}
