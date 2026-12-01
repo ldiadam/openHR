@@ -118,5 +118,17 @@ describe('Holiday ICS Parser & Import API', () => {
       env as any
     );
     assert.equal(delRes.status, 200);
+
+    // Public ICS subscription feed (unauthenticated, holidays only, no attendance)
+    const pubIcsRes = await app.fetch(
+      new Request('http://localhost/api/public/holidays.ics?year=2026'),
+      env as any
+    );
+    assert.equal(pubIcsRes.status, 200);
+    assert.ok(pubIcsRes.headers.get('content-type')?.includes('text/calendar'));
+    const pubIcsText = await pubIcsRes.text();
+    assert.ok(pubIcsText.includes('BEGIN:VCALENDAR'));
+    assert.ok(pubIcsText.includes('SUMMARY:Cuti Bersama Perusahaan'));
+    assert.ok(!pubIcsText.includes('attendance'));
   });
 });

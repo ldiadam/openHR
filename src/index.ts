@@ -93,6 +93,91 @@ app.get('/api/public/company', async (c) => {
   }
 });
 
+function escapeIcsValue(value: string): string {
+  return String(value || '')
+    .replace(/\\/g, '\\\\')
+    .replace(/;/g, '\\;')
+    .replace(/,/g, '\\,')
+    .replace(/\r?\n/g, '\\n');
+}
+
+function nextDayCompact(dateISO: string): string {
+  const ms = Date.parse(`${dateISO}T00:00:00Z`);
+  if (Number.isNaN(ms)) return dateISO.replace(/-/g, '');
+  return new Date(ms + 86_400_000).toISOString().slice(0, 10).replace(/-/g, '');
+}
+
+// Public Company & National Holidays ICS Subscription Feed (no attendance or employee PII)
+app.get('/api/public/holidays.ics', async (c) => {
+  const yearParam = c.req.query('year');
+  const filterYear = yearParam && /^\d{4}$/.test(yearParam) ? parseInt(yearParam, 10) : null;
+
+  const [comp, holidaysRes] = await Promise.all([
+    c.env.DB.prepare(`SELECT name FROM companies LIMIT 1`).first<{ name: string }>().catch(() => null),
+    filterYear
+      ? c.env.DB.prepare(
+          `SELECT id, name, date, type, is_cuti_bersama_deducts_leave FROM holidays WHERE year = ? ORDER BY date ASC`
+        )
+          .bind(filterYear)
+          .all<any>()
+      : c.env.DB.prepare(
+          `SELECT id, name, date, type, is_cuti_bersama_deducts_leave FROM holidays ORDER BY date ASC`
+        ).all<any>(),
+  ]);
+
+  const companyName = (comp?.name && String(comp.name).trim()) || 'Company';
+  const calName = `${companyName} - Holidays`;
+  const dtStamp = new Date().toISOString().replace(/[-:]/g, '').replace(/\.\d+Z$/, 'Z');
+
+  const lines: string[] = [
+    'BEGIN:VCALENDAR',
+    'VERSION:2.0',
+    'PRODID:-//openHR//Company Holidays//EN',
+    'CALSCALE:GREGORIAN',
+    'METHOD:PUBLISH',
+    `X-WR-CALNAME:${escapeIcsValue(calName)}`,
+    'X-WR-TIMEZONE:Asia/Jakarta',
+  ];
+
+  for (const h of holidaysRes.results || []) {
+    const dateISO = String(h.date || '').slice(0, 10);
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(dateISO)) continue;
+    const startCompact = dateISO.replace(/-/g, '');
+    const endCompact = nextDayCompact(dateISO);
+    const typeLabel =
+      h.type === 'cuti_bersama'
+        ? h.is_cuti_bersama_deducts_leave === 1
+          ? 'Collective Leave (Cuti Bersama - Deducts Annual Leave)'
+          : 'Collective Leave (Cuti Bersama)'
+        : h.type === 'company'
+          ? 'Company Holiday'
+          : 'National Holiday';
+
+    lines.push(
+      'BEGIN:VEVENT',
+      `UID:${String(h.id || `${startCompact}`)}@openhr`,
+      `DTSTAMP:${dtStamp}`,
+      `DTSTART;VALUE=DATE:${startCompact}`,
+      `DTEND;VALUE=DATE:${endCompact}`,
+      `SUMMARY:${escapeIcsValue(String(h.name || 'Holiday'))}`,
+      `DESCRIPTION:${escapeIcsValue(typeLabel)}`,
+      'TRANSP:TRANSPARENT',
+      'END:VEVENT'
+    );
+  }
+
+  lines.push('END:VCALENDAR', '');
+
+  return new Response(lines.join('\r\n'), {
+    status: 200,
+    headers: {
+      'Content-Type': 'text/calendar; charset=utf-8',
+      'Content-Disposition': 'inline; filename="company-holidays.ics"',
+      'Cache-Control': 'public, max-age=3600',
+    },
+  });
+});
+
 // Public Mobile App Version Check (for Android ESS in-app update prompt)
 app.get('/api/public/app-version', async (c) => {
   try {

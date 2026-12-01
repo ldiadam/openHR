@@ -9,6 +9,9 @@ import {
   Plane,
   Sparkles,
   CheckSquare,
+  Copy,
+  Check,
+  Rss,
 } from 'lucide-react';
 import { apiFetchCached } from '../utils/offlineCache';
 import { getLocalDateString } from '../api';
@@ -41,6 +44,16 @@ export const EmployeeCalendar: React.FC = () => {
   const [leaves, setLeaves] = useState<any[]>([]);
   const [tasks, setTasks] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
+  const [copiedIcs, setCopiedIcs] = useState(false);
+
+  const subscribeHttpUrl = `${window.location.origin}/api/public/holidays.ics`;
+  const subscribeWebcalUrl = subscribeHttpUrl.replace(/^https?:\/\//i, 'webcal://');
+
+  const copySubscribeUrl = () => {
+    navigator.clipboard?.writeText(subscribeHttpUrl);
+    setCopiedIcs(true);
+    setTimeout(() => setCopiedIcs(false), 2000);
+  };
 
   const activeYear = activeMonth.slice(0, 4);
 
@@ -596,6 +609,38 @@ export const EmployeeCalendar: React.FC = () => {
               </div>
             </div>
           )}
+
+          {/* Subscribe to Company Holidays ICS */}
+          <div className="rounded-2xl border border-slate-200/80 bg-white p-4 shadow-2xs space-y-2.5">
+            <div className="flex items-center gap-2">
+              <Rss size={14} className="text-blue-600 shrink-0" />
+              <h4 className="text-xs font-bold text-slate-900">
+                {tr('Langganan Kalender Libur (.ics)', 'Subscribe to Holidays (.ics)')}
+              </h4>
+            </div>
+            <p className="text-[11px] text-slate-500">
+              {tr(
+                'Sinkronkan hari libur nasional & perusahaan ke Google Calendar, Apple Calendar, atau Outlook.',
+                'Sync national & company holidays to Google Calendar, Apple Calendar, or Outlook.'
+              )}
+            </p>
+            <div className="flex items-center gap-2">
+              <a
+                href={subscribeWebcalUrl}
+                className="flex-1 text-center rounded-xl bg-slate-900 px-3 py-2 text-[11px] font-bold text-white hover:bg-slate-800"
+              >
+                {tr('Langganan Kalender', 'Subscribe Calendar')}
+              </a>
+              <button
+                type="button"
+                onClick={copySubscribeUrl}
+                className="inline-flex items-center gap-1 rounded-xl border border-slate-200 bg-white px-3 py-2 text-[11px] font-semibold text-slate-700 hover:bg-slate-50 cursor-pointer"
+              >
+                {copiedIcs ? <Check size={13} className="text-emerald-600" /> : <Copy size={13} />}
+                <span>{copiedIcs ? tr('Disalin', 'Copied') : tr('Salin URL', 'Copy URL')}</span>
+              </button>
+            </div>
+          </div>
         </div>
       )}
     </div>
