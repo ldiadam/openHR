@@ -1221,6 +1221,12 @@ data class FeedResponse(
 )
 
 @Serializable
+data class FeedReactorItem(
+    val name: String = "",
+    val reaction: String = "like"
+)
+
+@Serializable
 data class FeedPostItem(
     val id: String,
     val post_type: String = "update",
@@ -1230,9 +1236,22 @@ data class FeedPostItem(
     val content: String = "",
     @Serializable(with = FlexibleBooleanSerializer::class) val is_pinned: Boolean = false,
     val like_count: Int = 0,
+    val total_reactions: Int = 0,
+    val reaction_counts: Map<String, Int> = emptyMap(),
+    val reactors: List<FeedReactorItem> = emptyList(),
     val comment_count: Int = 0,
     val my_reaction: String? = null,
     val created_at: String = ""
+)
+
+@Serializable
+data class FeedReactResponse(
+    val active: Boolean = false,
+    val reaction: String? = null,
+    val my_reaction: String? = null,
+    val total_reactions: Int = 0,
+    val reaction_counts: Map<String, Int> = emptyMap(),
+    val reactors: List<FeedReactorItem> = emptyList()
 )
 
 @Serializable

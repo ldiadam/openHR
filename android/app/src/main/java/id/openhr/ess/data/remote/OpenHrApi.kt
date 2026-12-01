@@ -346,7 +346,7 @@ interface OpenHrApi {
     suspend fun createFeedPost(@Body body: CreateFeedPostBody): SimpleMessageResponse
 
     @POST("api/feed/{id}/react")
-    suspend fun reactFeedPost(@Path("id") id: String, @Body body: FeedReactBody): SimpleMessageResponse
+    suspend fun reactFeedPost(@Path("id") id: String, @Body body: FeedReactBody): FeedReactResponse
 
     // Employee Directory
     @GET("api/employees/directory")

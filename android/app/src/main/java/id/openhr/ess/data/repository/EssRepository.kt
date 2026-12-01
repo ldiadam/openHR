@@ -31,6 +31,10 @@ class EssRepository(
     var cachedKasbonRequests: List<KasbonItem>? = null
         private set
     private val reimbursementCache = mutableMapOf<String, List<ReimbursementItem>>()
+    private var cachedLeaveTypesMeta: Pair<List<LeaveTypeItem>, Long>? = null
+    private var cachedTaskMeta: Pair<TaskMetaResponse, Long>? = null
+    private var cachedDirectoryMeta: Pair<List<DirectoryEmployeeItem>, Long>? = null
+    private val metaTtlMs = 60_000L
 
     fun getCachedMyAttendance(month: String): MyAttendanceResponse? = attendanceCache[month]
     fun getCachedReimbursements(month: String): List<ReimbursementItem>? = reimbursementCache[month]
@@ -100,6 +104,15 @@ class EssRepository(
     suspend fun logout() {
         val refreshToken = sessionStore.getRefreshToken()
         sessionStore.clearSession()
+        cachedLeaveTypesMeta = null
+        cachedTaskMeta = null
+        cachedDirectoryMeta = null
+        cachedFeed = emptyList()
+        cachedDirectory = emptyList()
+        cachedTravel = emptyList()
+        cachedTickets = emptyList()
+        attendanceCache.clear()
+        reimbursementCache.clear()
         if (!refreshToken.isNullOrBlank()) {
             runCatching { api.logout(LogoutRequest(refreshToken)) }
         }
@@ -200,8 +213,15 @@ class EssRepository(
         api.requestAttendanceCorrection(req).message
     }
 
-    suspend fun getLeaveTypes(): Result<List<LeaveTypeItem>> = safeCall {
-        api.getLeaveTypes().leaveTypes
+    suspend fun getLeaveTypes(forceRefresh: Boolean = false): Result<List<LeaveTypeItem>> = safeCall {
+        val now = System.currentTimeMillis()
+        val cached = cachedLeaveTypesMeta
+        if (!forceRefresh && cached != null && cached.second > now) {
+            return@safeCall cached.first
+        }
+        api.getLeaveTypes().leaveTypes.also {
+            cachedLeaveTypesMeta = it to (now + metaTtlMs)
+        }
     }
 
     suspend fun getLeaveBalances(): Result<List<LeaveBalanceItem>> = safeCall {
@@ -337,8 +357,15 @@ class EssRepository(
     }
 
     // Tasks (TMS)
-    suspend fun getTaskMeta(): Result<TaskMetaResponse> = safeCall {
-        api.getTaskMeta()
+    suspend fun getTaskMeta(forceRefresh: Boolean = false): Result<TaskMetaResponse> = safeCall {
+        val now = System.currentTimeMillis()
+        val cached = cachedTaskMeta
+        if (!forceRefresh && cached != null && cached.second > now) {
+            return@safeCall cached.first
+        }
+        api.getTaskMeta().also {
+            cachedTaskMeta = it to (now + metaTtlMs)
+        }
     }
 
     suspend fun getTasks(
@@ -515,13 +542,35 @@ class EssRepository(
         api.createFeedPost(body).message
     }
 
-    suspend fun reactFeedPost(id: String, reaction: String = "like"): Result<String> = safeCall {
-        api.reactFeedPost(id, FeedReactBody(reaction)).message
+    suspend fun reactFeedPost(id: String, reaction: String = "like"): Result<FeedReactResponse> = safeCall {
+        api.reactFeedPost(id, FeedReactBody(reaction)).also { res ->
+            cachedFeed = cachedFeed.map { post ->
+                if (post.id == id) {
+                    post.copy(
+                        my_reaction = res.my_reaction,
+                        total_reactions = res.total_reactions,
+                        like_count = res.reaction_counts["like"] ?: res.total_reactions,
+                        reaction_counts = res.reaction_counts,
+                        reactors = res.reactors
+                    )
+                } else {
+                    post
+                }
+            }
+        }
     }
 
     // Employee Directory
-    suspend fun getDirectory(): Result<List<DirectoryEmployeeItem>> = safeCall {
-        api.getDirectory().directory.also { cachedDirectory = it }
+    suspend fun getDirectory(forceRefresh: Boolean = false): Result<List<DirectoryEmployeeItem>> = safeCall {
+        val now = System.currentTimeMillis()
+        val cached = cachedDirectoryMeta
+        if (!forceRefresh && cached != null && cached.second > now) {
+            return@safeCall cached.first
+        }
+        api.getDirectory().directory.also {
+            cachedDirectory = it
+            cachedDirectoryMeta = it to (now + metaTtlMs)
+        }
     }
 
     // Personal HR Records

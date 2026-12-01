@@ -1,8 +1,10 @@
 package id.openhr.ess.ui.screens
 
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -732,7 +734,7 @@ fun SurveysSection(
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalFoundationApi::class)
 @Composable
 fun FeedSection(
     repository: EssRepository,
@@ -765,6 +767,7 @@ fun FeedSection(
     LaunchedEffect(Unit) { load() }
 
     var feedFilter by remember { mutableStateOf("all") }
+    var reactorsDialogPost by remember { mutableStateOf<FeedPostItem?>(null) }
     val filteredPosts = remember(posts, feedFilter) {
         when (feedFilter) {
             "kudos" -> posts.filter { !it.recipient_name.isNullOrBlank() || it.post_type == "kudos" }
@@ -843,19 +846,50 @@ fun FeedSection(
                                 Text(p.content, fontSize = 13.sp, color = palette.textPrimary, lineHeight = 19.sp)
                                 HorizontalDivider(color = palette.cardBorder.copy(alpha = 0.6f))
                                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                                    val displayCount = p.reaction_counts["like"] ?: if (p.total_reactions > 0) p.total_reactions else p.like_count
                                     Surface(
-                                        onClick = {
-                                            scope.launch {
-                                                repository.reactFeedPost(p.id, "like").onSuccess { load() }
-                                            }
-                                        },
                                         shape = RoundedCornerShape(50),
-                                        color = if (p.my_reaction != null) palette.accentSurface else palette.canvas
+                                        color = if (p.my_reaction != null) palette.accentSurface else palette.canvas,
+                                        modifier = Modifier
+                                            .clip(RoundedCornerShape(50))
+                                            .combinedClickable(
+                                                onClick = {
+                                                    scope.launch {
+                                                        repository.reactFeedPost(p.id, "like").onSuccess { res ->
+                                                            posts = posts.map { item ->
+                                                                if (item.id == p.id) {
+                                                                    item.copy(
+                                                                        my_reaction = res.my_reaction,
+                                                                        total_reactions = res.total_reactions,
+                                                                        like_count = res.reaction_counts["like"] ?: res.total_reactions,
+                                                                        reaction_counts = res.reaction_counts,
+                                                                        reactors = res.reactors
+                                                                    )
+                                                                } else {
+                                                                    item
+                                                                }
+                                                            }
+                                                        }
+                                                    }
+                                                },
+                                                onLongClick = {
+                                                    if (p.reactors.isNotEmpty()) reactorsDialogPost = p
+                                                }
+                                            )
                                     ) {
                                         Row(modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                                             Icon(Icons.Default.ThumbUp, contentDescription = null, modifier = Modifier.size(14.dp), tint = if (p.my_reaction != null) palette.accent else palette.textMuted)
-                                            Text("${p.like_count}", fontSize = 11.sp, fontWeight = FontWeight.SemiBold, color = if (p.my_reaction != null) palette.accent else palette.textMuted)
+                                            Text("$displayCount", fontSize = 11.sp, fontWeight = FontWeight.SemiBold, color = if (p.my_reaction != null) palette.accent else palette.textMuted)
                                         }
+                                    }
+                                    if (p.reactors.isNotEmpty()) {
+                                        Text(
+                                            text = tr(lang, "Lihat (${p.reactors.size})", "Who (${p.reactors.size})"),
+                                            fontSize = 11.sp,
+                                            fontWeight = FontWeight.Medium,
+                                            color = palette.textMuted,
+                                            modifier = Modifier.clickable { reactorsDialogPost = p }
+                                        )
                                     }
                                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                                         Icon(Icons.Default.ChatBubbleOutline, contentDescription = null, modifier = Modifier.size(14.dp), tint = palette.textMuted)
@@ -910,6 +944,38 @@ fun FeedSection(
                 ) { Text(tr(lang, "Posting", "Publish"), fontWeight = FontWeight.Bold) }
             }
         }
+    }
+
+    reactorsDialogPost?.let { dialogPost ->
+        AlertDialog(
+            onDismissRequest = { reactorsDialogPost = null },
+            title = {
+                Text(
+                    tr(lang, "Reaksi (${dialogPost.reactors.size})", "Reactions (${dialogPost.reactors.size})"),
+                    fontSize = 16.sp,
+                    fontWeight = FontWeight.Bold
+                )
+            },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    dialogPost.reactors.forEach { reactor ->
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(reactor.name, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = palette.textPrimary)
+                            Text(reactor.reaction.replaceFirstChar { it.uppercase() }, fontSize = 11.sp, color = palette.textMuted)
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { reactorsDialogPost = null }) {
+                    Text(tr(lang, "Tutup", "Close"))
+                }
+            }
+        )
     }
 }
 
