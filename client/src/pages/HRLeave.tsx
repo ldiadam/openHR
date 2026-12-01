@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { Calendar, Plus, CheckCircle2, XCircle, AlertCircle, Edit, Trash2, X } from 'lucide-react';
+import { Calendar, Plus, CheckCircle2, XCircle, AlertCircle, Edit, Trash2, X, Download, Upload } from 'lucide-react';
 import { apiFetch } from '../api';
 import { TableSkeleton } from '../components/Skeleton';
 import { useLanguage } from '../context/LanguageContext';
@@ -25,10 +25,21 @@ export const HRLeave: React.FC = () => {
   const [adjustReason, setAdjustReason] = useState('');
 
   const [showHolidayModal, setShowHolidayModal] = useState(false);
+  const [holidayYear, setHolidayYear] = useState<string>(String(new Date().getFullYear()));
   const [holidayName, setHolidayName] = useState('');
   const [holidayDate, setHolidayDate] = useState('');
   const [holidayType, setHolidayType] = useState('national');
   const [holidayDeduct, setHolidayDeduct] = useState(false);
+
+  // ICS Import modal
+  const [showIcsModal, setShowIcsModal] = useState(false);
+  const [icsUrl, setIcsUrl] = useState(
+    'https://calendar.google.com/calendar/ical/en.indonesian%23holiday%40group.v.calendar.google.com/public/basic.ics'
+  );
+  const [icsContent, setIcsContent] = useState('');
+  const [icsYear, setIcsYear] = useState<string>(String(new Date().getFullYear()));
+  const [icsPreview, setIcsPreview] = useState<Array<{ date: string; name: string; type: string; exists?: boolean; selected: boolean }>>([]);
+  const [icsLoading, setIcsLoading] = useState(false);
 
   const [showTypeModal, setShowTypeModal] = useState(false);
   const [editingTypeId, setEditingTypeId] = useState<string | null>(null);
@@ -45,12 +56,12 @@ export const HRLeave: React.FC = () => {
 
   const [msg, setMsg] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
 
-  const loadData = async () => {
+  const loadData = async (targetYear = holidayYear) => {
     setLoading(true);
     try {
       const [reqRes, holRes, balRes, ltRes] = await Promise.all([
         apiFetch('/leave/requests'),
-        apiFetch('/leave/holidays?year=2026'),
+        apiFetch(`/leave/holidays?year=${encodeURIComponent(targetYear)}`),
         apiFetch('/reports/leave-balances'),
         apiFetch('/leave/types?includeInactive=1'),
       ]);
@@ -143,6 +154,76 @@ export const HRLeave: React.FC = () => {
     } catch (err: any) {
       setMsg({ type: 'error', text: err.message });
     }
+  };
+
+  const handleDeleteHoliday = async (id: string, name: string) => {
+    if (!window.confirm(tr(`Hapus hari libur "${name}"?`, `Delete holiday "${name}"?`))) return;
+    try {
+      const res = await apiFetch(`/leave/holidays/${id}`, { method: 'DELETE' });
+      setMsg({ type: 'success', text: res.message });
+      loadData();
+    } catch (err: any) {
+      setMsg({ type: 'error', text: err.message });
+    }
+  };
+
+  const handlePreviewIcs = async (e?: React.FormEvent) => {
+    if (e) e.preventDefault();
+    setIcsLoading(true);
+    setMsg(null);
+    try {
+      const res = await apiFetch<any>('/leave/holidays/import-ics', {
+        method: 'POST',
+        body: JSON.stringify({
+          url: icsContent ? undefined : icsUrl.trim(),
+          ics_content: icsContent || undefined,
+          year: icsYear === 'all' ? undefined : Number(icsYear),
+          preview: true,
+        }),
+      });
+      setIcsPreview(
+        (res.events || []).map((ev: any) => ({
+          ...ev,
+          selected: !ev.exists,
+        }))
+      );
+    } catch (err: any) {
+      setMsg({ type: 'error', text: err.message });
+    } finally {
+      setIcsLoading(false);
+    }
+  };
+
+  const handleImportIcs = async () => {
+    const selectedItems = icsPreview.filter((ev) => ev.selected);
+    if (selectedItems.length === 0) return;
+    setIcsLoading(true);
+    try {
+      const res = await apiFetch<any>('/leave/holidays/import-ics', {
+        method: 'POST',
+        body: JSON.stringify({
+          ics_content: 'BEGIN:VCALENDAR\nEND:VCALENDAR',
+          items: selectedItems.map(({ date, name, type }) => ({ date, name, type })),
+        }),
+      });
+      setMsg({ type: 'success', text: res.message });
+      setShowIcsModal(false);
+      setIcsPreview([]);
+      setIcsContent('');
+      loadData();
+    } catch (err: any) {
+      setMsg({ type: 'error', text: err.message });
+    } finally {
+      setIcsLoading(false);
+    }
+  };
+
+  const handleIcsFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    const text = await file.text();
+    setIcsContent(text);
+    e.target.value = '';
   };
 
   const openCreateTypeModal = () => {
@@ -239,13 +320,44 @@ export const HRLeave: React.FC = () => {
         </div>
 
         {activeTab === 'holidays' && (
-          <button
-            onClick={() => setShowHolidayModal(true)}
-            className="flex items-center gap-1.5 px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-xs font-bold shadow-md transition cursor-pointer"
-          >
-            <Plus size={16} />
-            <span>{tr('Tambah Hari Libur', 'Add Holiday')}</span>
-          </button>
+          <div className="flex flex-wrap items-center gap-2">
+            <select
+              value={holidayYear}
+              onChange={(e) => {
+                setHolidayYear(e.target.value);
+                setIcsYear(e.target.value);
+                loadData(e.target.value);
+              }}
+              className="px-3 py-2 bg-white border border-slate-200 rounded-xl text-xs font-bold text-slate-700"
+            >
+              {[2025, 2026, 2027, 2028].map((yr) => (
+                <option key={yr} value={String(yr)}>
+                  {yr}
+                </option>
+              ))}
+            </select>
+            {isOwnerAdmin && (
+              <button
+                type="button"
+                onClick={() => {
+                  setIcsYear(holidayYear);
+                  setIcsPreview([]);
+                  setShowIcsModal(true);
+                }}
+                className="flex items-center gap-1.5 px-3.5 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-bold shadow-sm transition cursor-pointer"
+              >
+                <Download size={15} />
+                <span>{tr('Impor ICS', 'Import ICS')}</span>
+              </button>
+            )}
+            <button
+              onClick={() => setShowHolidayModal(true)}
+              className="flex items-center gap-1.5 px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-xs font-bold shadow-md transition cursor-pointer"
+            >
+              <Plus size={16} />
+              <span>{tr('Tambah Hari Libur', 'Add Holiday')}</span>
+            </button>
+          </div>
         )}
 
         {activeTab === 'types' && isOwnerAdmin && (
@@ -385,10 +497,11 @@ export const HRLeave: React.FC = () => {
                   <th className="py-3 px-4 font-bold">{tr('Nama Hari Libur', 'Holiday Name')}</th>
                   <th className="py-3 px-4 font-bold">{tr('Kategori', 'Category')}</th>
                   <th className="py-3 px-4 font-bold">{tr('Potong Cuti Tahunan?', 'Deduct Annual Leave?')}</th>
+                  {isOwnerAdmin && <th className="py-3 px-4 font-bold text-right">{tr('Aksi', 'Action')}</th>}
                 </tr>
               </thead>
               {loading ? (
-                <TableSkeleton rows={6} columns={4} />
+                <TableSkeleton rows={6} columns={isOwnerAdmin ? 5 : 4} />
               ) : (
               <tbody className="divide-y divide-slate-100">
                 {holidays.map((h) => (
@@ -409,11 +522,23 @@ export const HRLeave: React.FC = () => {
                         <span className="text-slate-400">{tr('Tidak', 'No')}</span>
                       )}
                     </td>
+                    {isOwnerAdmin && (
+                      <td className="py-3 px-4 text-right">
+                        <button
+                          type="button"
+                          onClick={() => handleDeleteHoliday(h.id, h.name)}
+                          className="p-1.5 rounded-lg text-rose-500 hover:bg-rose-50 cursor-pointer"
+                          title={tr('Hapus', 'Delete')}
+                        >
+                          <Trash2 size={14} />
+                        </button>
+                      </td>
+                    )}
                   </tr>
                 ))}
                 {!holidays.length && (
                   <tr>
-                    <td colSpan={4} className="py-10 text-center text-xs text-slate-400">
+                    <td colSpan={isOwnerAdmin ? 5 : 4} className="py-10 text-center text-xs text-slate-400">
                       {tr('Belum ada hari libur pada tahun ini.', 'No holidays for this year yet.')}
                     </td>
                   </tr>
@@ -798,6 +923,169 @@ export const HRLeave: React.FC = () => {
                 </button>
               </div>
             </form>
+          </div>
+        </div>
+      )}
+
+      {/* ICS IMPORT MODAL */}
+      {showIcsModal && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 backdrop-blur-xs p-4">
+          <div className="bg-white rounded-3xl w-full max-w-lg max-h-[88vh] flex flex-col p-6 shadow-2xl border border-slate-100">
+            <div className="flex items-center justify-between border-b border-slate-100 pb-3 mb-4">
+              <h3 className="text-base font-bold text-slate-900">
+                {tr('Impor Hari Libur dari ICS', 'Import Holidays from ICS')}
+              </h3>
+              <button
+                type="button"
+                onClick={() => setShowIcsModal(false)}
+                className="text-slate-400 hover:text-slate-600"
+              >
+                <X size={18} />
+              </button>
+            </div>
+
+            <div className="space-y-3 overflow-y-auto pr-1 text-xs">
+              <form onSubmit={handlePreviewIcs} className="space-y-3">
+                <div>
+                  <label className="block font-semibold text-slate-700 mb-1">
+                    {tr('URL Kalender ICS (Google Calendar / iCal)', 'ICS Calendar URL (Google Calendar / iCal)')}
+                  </label>
+                  <input
+                    type="text"
+                    value={icsUrl}
+                    onChange={(e) => {
+                      setIcsUrl(e.target.value);
+                      setIcsContent('');
+                    }}
+                    placeholder="https://calendar.google.com/calendar/ical/.../basic.ics"
+                    className="w-full p-2.5 border border-slate-300 rounded-xl font-mono text-[11px]"
+                  />
+                  <div className="mt-1.5 flex flex-wrap items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setIcsUrl('https://calendar.google.com/calendar/ical/en.indonesian%23holiday%40group.v.calendar.google.com/public/basic.ics');
+                        setIcsContent('');
+                      }}
+                      className="text-[11px] font-semibold text-blue-600 hover:underline cursor-pointer"
+                    >
+                      {tr('Preset: Libur Nasional Indonesia (Google)', 'Preset: Indonesia Holidays (Google)')}
+                    </button>
+                    <label className="inline-flex items-center gap-1 text-[11px] font-semibold text-emerald-700 hover:underline cursor-pointer">
+                      <Upload size={12} />
+                      <span>{tr('Atau unggah file .ics', 'Or upload .ics file')}</span>
+                      <input type="file" accept=".ics,text/calendar" onChange={handleIcsFile} className="hidden" />
+                    </label>
+                    {icsContent && (
+                      <span className="text-[10px] font-semibold text-emerald-600">
+                        {tr('File .ics dimuat', '.ics file loaded')}
+                      </span>
+                    )}
+                  </div>
+                </div>
+
+                <div className="flex items-end gap-2">
+                  <div className="w-32">
+                    <label className="block font-semibold text-slate-700 mb-1">
+                      {tr('Filter Tahun', 'Filter Year')}
+                    </label>
+                    <select
+                      value={icsYear}
+                      onChange={(e) => setIcsYear(e.target.value)}
+                      className="w-full p-2.5 border border-slate-300 rounded-xl bg-white"
+                    >
+                      <option value="2025">2025</option>
+                      <option value="2026">2026</option>
+                      <option value="2027">2027</option>
+                      <option value="2028">2028</option>
+                      <option value="all">{tr('Semua Tahun', 'All Years')}</option>
+                    </select>
+                  </div>
+                  <button
+                    type="submit"
+                    disabled={icsLoading || (!icsUrl.trim() && !icsContent)}
+                    className="flex-1 py-2.5 px-4 bg-slate-900 hover:bg-slate-800 text-white font-bold rounded-xl disabled:opacity-50 cursor-pointer"
+                  >
+                    {icsLoading ? tr('Mengambil...', 'Fetching...') : tr('Ambil & Pratinjau', 'Fetch & Preview')}
+                  </button>
+                </div>
+              </form>
+
+              {icsPreview.length > 0 && (
+                <div className="space-y-2 border-t border-slate-100 pt-3">
+                  <div className="flex items-center justify-between">
+                    <span className="font-bold text-slate-700">
+                      {tr(`Ditemukan ${icsPreview.length} hari libur`, `Found ${icsPreview.length} holidays`)}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setIcsPreview((prev) =>
+                          prev.map((ev) => ({ ...ev, selected: !ev.exists && !prev.every((p) => p.exists || p.selected) }))
+                        )
+                      }
+                      className="text-[11px] font-semibold text-blue-600 hover:underline cursor-pointer"
+                    >
+                      {tr('Pilih semua baru', 'Toggle all new')}
+                    </button>
+                  </div>
+                  <div className="max-h-56 overflow-y-auto divide-y divide-slate-100 rounded-xl border border-slate-200">
+                    {icsPreview.map((ev, idx) => (
+                      <label
+                        key={`${ev.date}-${idx}`}
+                        className={`flex items-center gap-2.5 px-3 py-2 cursor-pointer ${
+                          ev.exists ? 'bg-slate-50 opacity-60' : 'hover:bg-slate-50'
+                        }`}
+                      >
+                        <input
+                          type="checkbox"
+                          checked={ev.selected}
+                          disabled={ev.exists}
+                          onChange={(e) =>
+                            setIcsPreview((prev) =>
+                              prev.map((item, i) => (i === idx ? { ...item, selected: e.target.checked } : item))
+                            )
+                          }
+                          className="rounded text-blue-600"
+                        />
+                        <span className="font-mono text-[11px] font-bold text-slate-700 w-24 shrink-0">
+                          {ev.date}
+                        </span>
+                        <span className="flex-1 font-medium text-slate-900 truncate">{ev.name}</span>
+                        {ev.exists && (
+                          <span className="text-[10px] font-semibold text-slate-400">
+                            {tr('Sudah ada', 'Exists')}
+                          </span>
+                        )}
+                      </label>
+                    ))}
+                  </div>
+                </div>
+              )}
+            </div>
+
+            <div className="flex justify-end gap-2 border-t border-slate-100 pt-4 mt-4">
+              <button
+                type="button"
+                onClick={() => setShowIcsModal(false)}
+                className="px-4 py-2 text-slate-600 font-semibold rounded-xl hover:bg-slate-100 text-xs"
+              >
+                {tr('Tutup', 'Close')}
+              </button>
+              {icsPreview.some((ev) => ev.selected) && (
+                <button
+                  type="button"
+                  disabled={icsLoading}
+                  onClick={handleImportIcs}
+                  className="px-5 py-2 bg-emerald-600 hover:bg-emerald-700 text-white font-bold rounded-xl shadow-md text-xs disabled:opacity-50 cursor-pointer"
+                >
+                  {tr(
+                    `Impor ${icsPreview.filter((ev) => ev.selected).length} Hari Libur`,
+                    `Import ${icsPreview.filter((ev) => ev.selected).length} Holidays`
+                  )}
+                </button>
+              )}
+            </div>
           </div>
         </div>
       )}

@@ -179,6 +179,210 @@ leaveRoutes.post('/holidays', requireRole(['owner_admin']), async (c) => {
   return c.json({ message: 'Hari libur berhasil ditambahkan', holidayId: id });
 });
 
+function unescapeIcsText(raw: string): string {
+  return raw
+    .replace(/\\n/gi, ' ')
+    .replace(/\\,/g, ',')
+    .replace(/\\;/g, ';')
+    .replace(/\\\\/g, '\\')
+    .trim();
+}
+
+function parseIcsDate(raw: string): string | null {
+  const val = raw.trim();
+  const m = val.match(/^(\d{4})(\d{2})(\d{2})/);
+  if (!m) return null;
+  return `${m[1]}-${m[2]}-${m[3]}`;
+}
+
+export function parseIcsHolidays(
+  icsText: string,
+  filterYear?: number
+): Array<{ date: string; name: string; type: 'national' | 'cuti_bersama' }> {
+  // Unfold RFC 5545 continuation lines
+  const unfolded = icsText.replace(/\r?\n[ \t]/g, '');
+  const lines = unfolded.split(/\r?\n/);
+
+  const events: Array<{ date: string; name: string; type: 'national' | 'cuti_bersama' }> = [];
+  let inEvent = false;
+  let summary = '';
+  let dtStart = '';
+  let dtEnd = '';
+  let isAllDay = false;
+
+  const pushEvent = () => {
+    if (!summary || !dtStart) return;
+    const startISO = parseIcsDate(dtStart);
+    if (!startISO) return;
+
+    const endISO = dtEnd ? parseIcsDate(dtEnd) : null;
+    const dates: string[] = [startISO];
+
+    if (endISO && endISO > startISO) {
+      const startMs = Date.parse(`${startISO}T00:00:00Z`);
+      const endMs = Date.parse(`${endISO}T00:00:00Z`);
+      const dayMs = 86_400_000;
+      const spanDays = Math.min(14, Math.round((endMs - startMs) / dayMs));
+      const limit = isAllDay ? spanDays : Math.max(1, spanDays);
+      for (let i = 1; i < limit; i++) {
+        dates.push(new Date(startMs + i * dayMs).toISOString().slice(0, 10));
+      }
+    }
+
+    const type: 'national' | 'cuti_bersama' = /cuti\s*bersama|collective\s*leave/i.test(summary)
+      ? 'cuti_bersama'
+      : 'national';
+
+    for (const d of dates) {
+      const yr = parseInt(d.slice(0, 4), 10);
+      if (filterYear && yr !== filterYear) continue;
+      events.push({ date: d, name: summary, type });
+    }
+  };
+
+  for (const line of lines) {
+    const trimmed = line.trim();
+    if (trimmed === 'BEGIN:VEVENT') {
+      inEvent = true;
+      summary = '';
+      dtStart = '';
+      dtEnd = '';
+      isAllDay = false;
+      continue;
+    }
+    if (trimmed === 'END:VEVENT') {
+      if (inEvent) pushEvent();
+      inEvent = false;
+      continue;
+    }
+    if (!inEvent) continue;
+
+    const colonIdx = line.indexOf(':');
+    if (colonIdx === -1) continue;
+    const keyPart = line.slice(0, colonIdx).toUpperCase();
+    const valPart = line.slice(colonIdx + 1);
+    const propName = keyPart.split(';')[0];
+
+    if (propName === 'SUMMARY') {
+      summary = unescapeIcsText(valPart);
+    } else if (propName === 'DTSTART') {
+      dtStart = valPart.trim();
+      if (keyPart.includes('VALUE=DATE') || /^\d{8}$/.test(dtStart)) {
+        isAllDay = true;
+      }
+    } else if (propName === 'DTEND') {
+      dtEnd = valPart.trim();
+    }
+  }
+
+  // Sort by date ascending and deduplicate exact (date, name)
+  const seen = new Set<string>();
+  return events
+    .sort((a, b) => a.date.localeCompare(b.date))
+    .filter((ev) => {
+      const k = `${ev.date}|${ev.name.toLowerCase()}`;
+      if (seen.has(k)) return false;
+      seen.add(k);
+      return true;
+    });
+}
+
+leaveRoutes.post('/holidays/import-ics', requireRole(['owner_admin']), async (c) => {
+  const body = await c.req.json().catch(() => ({} as any));
+  const rawUrl = typeof body.url === 'string' ? body.url.trim() : '';
+  const rawContent = typeof body.ics_content === 'string' ? body.ics_content : '';
+  const filterYear = body.year ? parseInt(String(body.year), 10) : undefined;
+  const preview = Boolean(body.preview);
+  const deductLeave = body.is_cuti_bersama_deducts_leave ? 1 : 0;
+
+  let icsText = rawContent;
+  if (!icsText && rawUrl) {
+    const normalizedUrl = rawUrl.replace(/^webcal:\/\//i, 'https://');
+    if (!/^https?:\/\//i.test(normalizedUrl)) {
+      return c.json({ error: 'URL ICS harus menggunakan http://, https://, atau webcal://' }, 400);
+    }
+    try {
+      const resp = await fetch(normalizedUrl, {
+        headers: { Accept: 'text/calendar, text/plain, */*' },
+      });
+      if (!resp.ok) {
+        return c.json({ error: `Gagal mengunduh file ICS (HTTP ${resp.status})` }, 400);
+      }
+      icsText = await resp.text();
+    } catch (err: any) {
+      return c.json({ error: `Gagal mengambil URL ICS: ${err?.message || 'Network error'}` }, 400);
+    }
+  }
+
+  if (!icsText || !icsText.includes('BEGIN:VCALENDAR')) {
+    return c.json({ error: 'Konten ICS tidak valid (tidak ditemukan BEGIN:VCALENDAR).' }, 400);
+  }
+
+  const parsed = Array.isArray(body.items) && body.items.length > 0
+    ? body.items
+        .filter((it: any) => it?.date && it?.name)
+        .map((it: any) => ({
+          date: String(it.date).slice(0, 10),
+          name: String(it.name).trim(),
+          type: it.type === 'cuti_bersama' ? 'cuti_bersama' : 'national',
+        }))
+    : parseIcsHolidays(icsText, filterYear);
+
+  const existingRows = await c.env.DB.prepare(`SELECT date, name FROM holidays`).all<any>();
+  const existingKeys = new Set(
+    (existingRows.results || []).map((r: any) => `${r.date}|${String(r.name || '').toLowerCase()}`)
+  );
+  const existingDates = new Set((existingRows.results || []).map((r: any) => r.date));
+
+  if (preview) {
+    return c.json({
+      totalParsed: parsed.length,
+      events: parsed.map((ev: any) => ({
+        ...ev,
+        exists: existingKeys.has(`${ev.date}|${ev.name.toLowerCase()}`) || existingDates.has(ev.date),
+      })),
+    });
+  }
+
+  let importedCount = 0;
+  let skippedCount = 0;
+  const baseTs = Date.now();
+  let idx = 0;
+
+  for (const ev of parsed) {
+    const key = `${ev.date}|${ev.name.toLowerCase()}`;
+    if (existingKeys.has(key) || existingDates.has(ev.date)) {
+      skippedCount += 1;
+      continue;
+    }
+    const yr = parseInt(ev.date.slice(0, 4), 10);
+    const id = `hol-${baseTs}-${idx++}`;
+    await c.env.DB.prepare(
+      `INSERT INTO holidays (id, tenant_id, name, date, type, branch_id, year, is_cuti_bersama_deducts_leave)
+       VALUES (?, 'default', ?, ?, ?, NULL, ?, ?)`
+    )
+      .bind(id, ev.name, ev.date, ev.type, yr, ev.type === 'cuti_bersama' ? deductLeave : 0)
+      .run();
+    existingKeys.add(key);
+    existingDates.add(ev.date);
+    importedCount += 1;
+  }
+
+  return c.json({
+    message: `${importedCount} hari libur diimpor${skippedCount > 0 ? ` (${skippedCount} duplikat dilewati)` : ''}.`,
+    importedCount,
+    skippedCount,
+  });
+});
+
+leaveRoutes.delete('/holidays/:id', requireRole(['owner_admin']), async (c) => {
+  const id = c.req.param('id');
+  const existing = await c.env.DB.prepare(`SELECT id FROM holidays WHERE id = ?`).bind(id).first();
+  if (!existing) return c.json({ error: 'Hari libur tidak ditemukan' }, 404);
+  await c.env.DB.prepare(`DELETE FROM holidays WHERE id = ?`).bind(id).run();
+  return c.json({ message: 'Hari libur dihapus' });
+});
+
 // 3. Employee Leave Balances
 leaveRoutes.get('/balances', async (c) => {
   const user = c.get('user');
