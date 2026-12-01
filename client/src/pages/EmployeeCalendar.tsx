@@ -348,14 +348,6 @@ export const EmployeeCalendar: React.FC = () => {
             {/* Legend */}
             <div className="flex flex-wrap items-center justify-center gap-x-4 gap-y-1 border-t border-slate-100 pt-2.5 text-[10px] text-slate-500">
               <span className="inline-flex items-center gap-1">
-                <span className="h-2 w-2 rounded-full bg-emerald-600" />
-                {tr('Hadir', 'Present')}
-              </span>
-              <span className="inline-flex items-center gap-1">
-                <span className="h-2 w-2 rounded-full bg-amber-600" />
-                {tr('Terlambat', 'Late')}
-              </span>
-              <span className="inline-flex items-center gap-1">
                 <span className="h-2 w-2 rounded-full bg-sky-600" />
                 {tr('Cuti', 'Leave')}
               </span>
@@ -372,28 +364,6 @@ export const EmployeeCalendar: React.FC = () => {
             </div>
           </div>
 
-          {/* Monthly Summary Strip */}
-          <div className={`grid gap-2 ${isModuleEnabled('tasks') ? 'grid-cols-4' : 'grid-cols-3'}`}>
-            <div className="rounded-2xl border border-emerald-200/80 bg-emerald-50/50 p-2.5 text-center">
-              <p className="text-[9px] font-bold uppercase text-emerald-700">{tr('Hadir', 'Present')}</p>
-              <p className="mt-0.5 text-base font-bold text-emerald-900">{monthStats.present}</p>
-            </div>
-            <div className="rounded-2xl border border-amber-200/80 bg-amber-50/50 p-2.5 text-center">
-              <p className="text-[9px] font-bold uppercase text-amber-700">{tr('Terlambat', 'Late')}</p>
-              <p className="mt-0.5 text-base font-bold text-amber-900">{monthStats.late}</p>
-            </div>
-            <div className="rounded-2xl border border-rose-200/80 bg-rose-50/50 p-2.5 text-center">
-              <p className="text-[9px] font-bold uppercase text-rose-700">{tr('Libur', 'Holidays')}</p>
-              <p className="mt-0.5 text-base font-bold text-rose-900">{monthStats.holidays}</p>
-            </div>
-            {isModuleEnabled('tasks') && (
-              <div className="rounded-2xl border border-violet-200/80 bg-violet-50/50 p-2.5 text-center">
-                <p className="text-[9px] font-bold uppercase text-violet-700">{tr('Deadline', 'Tasks')}</p>
-                <p className="mt-0.5 text-base font-bold text-violet-900">{monthStats.openTasks}</p>
-              </div>
-            )}
-          </div>
-
           {/* Selected Day Detail Card */}
           <div className="rounded-2xl border border-slate-200/80 bg-white p-4 shadow-2xs space-y-3">
             <div className="flex items-center justify-between gap-2">
@@ -404,13 +374,9 @@ export const EmployeeCalendar: React.FC = () => {
                     ? 'bg-rose-100 text-rose-700'
                     : selectedLeave
                       ? 'bg-sky-100 text-sky-700'
-                      : selectedRecord?.status === 'late'
-                        ? 'bg-amber-100 text-amber-800'
-                        : selectedRecord?.status === 'present'
-                          ? 'bg-emerald-100 text-emerald-800'
-                          : isSelectedWeekend
-                            ? 'bg-slate-100 text-slate-600'
-                            : 'bg-slate-100 text-slate-700'
+                      : isSelectedWeekend
+                        ? 'bg-slate-100 text-slate-600'
+                        : 'bg-slate-100 text-slate-700'
                 }`}
               >
                 {selectedHoliday
@@ -419,13 +385,9 @@ export const EmployeeCalendar: React.FC = () => {
                     ? selectedLeave.status === 'approved'
                       ? tr('Cuti Disetujui', 'Approved Leave')
                       : tr('Cuti Menunggu', 'Pending Leave')
-                    : selectedRecord?.status === 'late'
-                      ? tr('Terlambat', 'Late')
-                      : selectedRecord?.status === 'present'
-                        ? tr('Hadir', 'Present')
-                        : isSelectedWeekend
-                          ? tr('Akhir Pekan', 'Weekend')
-                          : tr('Hari Kerja', 'Workday')}
+                    : isSelectedWeekend
+                      ? tr('Akhir Pekan', 'Weekend')
+                      : tr('Hari Kerja', 'Workday')}
               </span>
             </div>
 
@@ -500,76 +462,17 @@ export const EmployeeCalendar: React.FC = () => {
               </div>
             )}
 
-            {selectedRecord ? (
-              <div className="grid grid-cols-3 gap-2 rounded-xl bg-slate-50 p-3 text-center">
-                <div>
-                  <p className="text-[10px] font-semibold uppercase text-slate-400">
-                    {tr('Masuk', 'Clock In')}
-                  </p>
-                  <p className="mt-0.5 font-mono text-xs font-bold text-slate-900">
-                    {selectedRecord.clock_in_time || '--:--'}
-                  </p>
-                </div>
-                <div>
-                  <p className="text-[10px] font-semibold uppercase text-slate-400">
-                    {tr('Pulang', 'Clock Out')}
-                  </p>
-                  <p className="mt-0.5 font-mono text-xs font-bold text-slate-900">
-                    {selectedRecord.clock_out_time || '--:--'}
-                  </p>
-                </div>
-                <div>
-                  <p className="text-[10px] font-semibold uppercase text-slate-400">
-                    {tr('Durasi', 'Duration')}
-                  </p>
-                  <p className="mt-0.5 text-xs font-bold text-slate-900">
-                    {formatDuration(selectedRecord.actual_work_minutes)}
-                  </p>
-                </div>
-                {Number(selectedRecord.late_minutes || 0) > 0 && (
-                  <div className="col-span-3 border-t border-slate-200 pt-2 text-[11px] font-semibold text-amber-700">
-                    {tr(
-                      `Terlambat ${selectedRecord.late_minutes} menit`,
-                      `Late by ${selectedRecord.late_minutes} minutes`
-                    )}
-                  </div>
-                )}
-              </div>
-            ) : !selectedHoliday && !selectedLeave && selectedTasks.length === 0 ? (
+            {!selectedHoliday && !selectedLeave && selectedTasks.length === 0 && (
               <div className="flex items-center gap-2 rounded-xl bg-slate-50 px-3 py-2.5 text-xs text-slate-500">
                 <Clock size={14} className="shrink-0 text-slate-400" />
                 <span>
                   {isSelectedWeekend
-                    ? tr('Hari libur akhir pekan — tidak ada jadwal kerja.', 'Weekend off — no scheduled shift.')
-                    : selectedDay > todayISO
-                      ? tr('Belum ada catatan absensi untuk tanggal ini.', 'No attendance recorded for this date yet.')
-                      : tr('Tidak ada catatan absensi pada tanggal ini.', 'No attendance record on this date.')}
+                    ? tr('Hari libur akhir pekan.', 'Weekend off.')
+                    : tr('Tidak ada agenda atau deadline pada tanggal ini.', 'No events or deadlines on this date.')}
                 </span>
               </div>
-            ) : null}
+            )}
           </div>
-
-          {/* Holidays This Month */}
-          {monthHolidays.length > 0 && (
-            <div className="rounded-2xl border border-slate-200/80 bg-white p-4 shadow-2xs space-y-2">
-              <h4 className="text-[11px] font-bold uppercase tracking-wide text-slate-500">
-                {tr('Hari Libur Bulan Ini', 'Holidays This Month')}
-              </h4>
-              <div className="space-y-1.5">
-                {monthHolidays.map((h) => (
-                  <button
-                    key={h.id}
-                    type="button"
-                    onClick={() => setSelectedDay(h.date)}
-                    className="flex w-full items-center justify-between rounded-xl bg-rose-50/60 px-3 py-2 text-left text-xs hover:bg-rose-50 cursor-pointer"
-                  >
-                    <span className="font-semibold text-slate-900">{h.name}</span>
-                    <span className="font-mono text-[11px] text-rose-700">{formatDate(h.date)}</span>
-                  </button>
-                ))}
-              </div>
-            </div>
-          )}
 
           {/* Task Deadlines This Month */}
           {isModuleEnabled('tasks') && monthTasks.length > 0 && (
