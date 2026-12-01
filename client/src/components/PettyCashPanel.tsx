@@ -23,6 +23,7 @@ import { generatePettyCashPdf } from '../utils/pettyCashPdf';
 import { MobileDatePicker } from './pickers/MobileDatePicker';
 import { MobileSelect } from './pickers/MobileSelect';
 import { CameraModal } from './CameraModal';
+import { EssFab } from './EssSubpageShell';
 import { ListSkeleton } from './Skeleton';
 import { useLockBodyScroll } from '../hooks/useLockBodyScroll';
 import { fileToDownscaledDataUrl } from '../utils/image';
@@ -443,44 +444,6 @@ export const PettyCashPanel: React.FC<PettyCashPanelProps> = ({ onFormOpenChange
 
   return (
     <div className="order-2 space-y-3">
-      {!showForm && (
-      <div className="flex items-center justify-between rounded-2xl border border-slate-200/80 bg-white px-4 py-3 shadow-2xs">
-        <div className="flex items-center gap-2">
-          <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-emerald-50 text-emerald-700">
-            <Wallet size={16} />
-          </span>
-          <div>
-            <h3 className="text-xs font-bold uppercase text-slate-900">{tr('Petty Cash', 'Petty Cash')}</h3>
-            <p className="text-[10px] text-slate-500">
-              {tr('Dana kecil untuk kebutuhan operasional', 'Small float for operational expenses')}
-            </p>
-          </div>
-        </div>
-        <div className="flex items-center gap-1.5">
-          <button
-            type="button"
-            onClick={() => load(true)}
-            disabled={refreshing}
-            className="rounded-lg p-2 text-slate-500 hover:bg-slate-100 disabled:opacity-50"
-            aria-label={tr('Muat ulang', 'Refresh')}
-          >
-            <RefreshCw size={14} className={refreshing ? 'animate-spin' : ''} />
-          </button>
-          <button
-            type="button"
-            onClick={() => {
-              setMsg(null);
-              setShowForm(true);
-            }}
-            className="inline-flex items-center gap-1 rounded-xl bg-slate-900 px-3 py-2 text-[11px] font-bold text-white hover:bg-slate-800"
-          >
-            <Plus size={13} />
-            {tr('Ajukan', 'Request')}
-          </button>
-        </div>
-      </div>
-      )}
-
       {!showForm && balanceSummary && (
         <div className="grid grid-cols-3 gap-2 rounded-2xl border border-slate-200/80 bg-white p-3 shadow-2xs">
           <div className="rounded-xl bg-blue-50/70 p-2.5">
@@ -1260,6 +1223,16 @@ export const PettyCashPanel: React.FC<PettyCashPanelProps> = ({ onFormOpenChange
         title={tr('Ambil Foto Nota / Struk', 'Take Receipt Photo')}
         facingMode="environment"
       />
+
+      {!showForm && !openId && (
+        <EssFab
+          onClick={() => {
+            setMsg(null);
+            setShowForm(true);
+          }}
+          label={tr('Ajukan', 'New')}
+        />
+      )}
     </div>
   );
 };

@@ -929,38 +929,6 @@ export const EmployeeRequests: React.FC = () => {
           </div>
         )}
 
-        {view === 'reimbursement' && (
-          <p className="text-[10px] text-slate-400">
-            {tr('Periode:', 'Period:')} {formatDate(claimPeriodStart)} – {formatDate(claimPeriodEnd)}
-          </p>
-        )}
-
-        {view === 'reimbursement' && (
-            <div className="flex flex-wrap items-center gap-2">
-              <button
-                type="button"
-                disabled={downloading || history.length === 0}
-                onClick={handleDownloadExcel}
-                className="flex items-center gap-1.5 bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-300 px-3 py-1.5 rounded-xl text-xs font-bold transition cursor-pointer disabled:opacity-50"
-                title={tr('Unduh Claim Sheet Excel sesuai template resmi', 'Download the Excel Claim Sheet using the official template')}
-              >
-                <FileSpreadsheet size={14} className="text-emerald-600 shrink-0" />
-                <span>{tr('Claim Excel (.xlsx)', 'Claim Excel (.xlsx)')}</span>
-              </button>
-
-              <button
-                type="button"
-                disabled={downloading || history.filter((h) => h.status === 'approved').length === 0}
-                onClick={handleDownloadPdf}
-                className="flex items-center gap-1.5 bg-blue-50 hover:bg-blue-100 text-blue-800 border border-blue-300 px-3 py-1.5 rounded-xl text-xs font-bold transition cursor-pointer disabled:opacity-50"
-                title={tr('Gabungkan seluruh bukti struk yang disetujui ke dalam satu file PDF', 'Combine all approved receipt proofs into a single PDF file')}
-              >
-                <FileDown size={14} className="text-blue-600 shrink-0" />
-                <span>{tr('Struk PDF (Combined)', 'Receipt PDF (Combined)')}</span>
-              </button>
-            </div>
-          )}
-
         {loading ? (
           <div className="space-y-2.5">
             {[0, 1, 2].map((index) => (
