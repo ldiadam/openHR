@@ -24,6 +24,7 @@ import { MobileDatePicker } from './pickers/MobileDatePicker';
 import { MobileSelect } from './pickers/MobileSelect';
 import { CameraModal } from './CameraModal';
 import { EssFab } from './EssSubpageShell';
+import { PettyCashHistory } from './PettyCashHistory';
 import { ListSkeleton } from './Skeleton';
 import { useLockBodyScroll } from '../hooks/useLockBodyScroll';
 import { fileToDownscaledDataUrl } from '../utils/image';
@@ -1163,23 +1164,7 @@ export const PettyCashPanel: React.FC<PettyCashPanelProps> = ({ onFormOpenChange
                     </button>
                   )}
 
-                  {detail.history.length > 0 && (
-                    <section className="space-y-2 border-t border-slate-100 pt-3">
-                      <h4 className="text-[10px] font-bold uppercase tracking-wide text-slate-500">
-                        {tr('Riwayat', 'History')}
-                      </h4>
-                      <div className="space-y-1.5">
-                        {detail.history.map((item: any) => (
-                          <div key={item.id} className="flex items-start justify-between gap-2 text-[10px]">
-                            <span className="font-medium text-slate-700">
-                              {item.action.replace(/^PETTY_CASH_/, '').replace(/_/g, ' ').toLowerCase()}
-                            </span>
-                            <span className="shrink-0 text-slate-400">{formatDate(item.created_at)}</span>
-                          </div>
-                        ))}
-                      </div>
-                    </section>
-                  )}
+                  <PettyCashHistory history={detail.history} />
                 </>
               )}
             </div>
