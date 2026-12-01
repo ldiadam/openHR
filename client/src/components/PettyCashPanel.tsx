@@ -226,6 +226,7 @@ export const PettyCashPanel: React.FC<PettyCashPanelProps> = ({ onFormOpenChange
 
   const addExpense = async (event: React.FormEvent) => {
     event.preventDefault();
+    if (saving) return;
     setMsg(null);
     if (!description.trim()) {
       setMsg({ type: 'error', text: tr('Deskripsi pengeluaran wajib diisi.', 'Expense description is required.') });
@@ -435,6 +436,9 @@ export const PettyCashPanel: React.FC<PettyCashPanelProps> = ({ onFormOpenChange
   );
 
   const hasExpenses = Boolean(detail?.expenses?.length);
+  const canEditInPanel =
+    Boolean(detail?.rights?.canEditExpenses) &&
+    ['approved', 'report_rejected'].includes(String(detail?.request?.status || ''));
 
   return (
     <div className="order-2 space-y-3">
@@ -907,7 +911,7 @@ export const PettyCashPanel: React.FC<PettyCashPanelProps> = ({ onFormOpenChange
                                     <p className="text-[11px] font-bold text-slate-900">
                                       {formatCurrency(Number(expense.amount))}
                                     </p>
-                                    {detail.rights.canEditExpenses && (
+                                    {canEditInPanel && (
                                       <div className="mt-1 flex items-center justify-end gap-2">
                                         <button
                                           type="button"
@@ -955,7 +959,7 @@ export const PettyCashPanel: React.FC<PettyCashPanelProps> = ({ onFormOpenChange
                                             />
                                           )}
                                         </button>
-                                        {detail.rights.canEditExpenses && (
+                                        {canEditInPanel && (
                                           <button
                                             type="button"
                                             onClick={() => deleteReceipt(expense.id, receipt.id)}
@@ -977,7 +981,7 @@ export const PettyCashPanel: React.FC<PettyCashPanelProps> = ({ onFormOpenChange
                     )}
                   </section>
 
-                  {detail.rights.canEditExpenses && (
+                  {canEditInPanel && (
                     <form
                       onSubmit={addExpense}
                       className="space-y-2.5 rounded-2xl border border-slate-200 bg-slate-50/70 p-3"
