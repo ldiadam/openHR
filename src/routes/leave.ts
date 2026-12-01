@@ -229,7 +229,7 @@ export function parseIcsHolidays(
       }
     }
 
-    const type: 'national' | 'cuti_bersama' = /cuti\s*bersama|collective\s*leave/i.test(summary)
+    const type: 'national' | 'cuti_bersama' = /cuti\s*bersama|collective\s*leave|joint\s*holiday/i.test(summary)
       ? 'cuti_bersama'
       : 'national';
 
@@ -373,6 +373,36 @@ leaveRoutes.post('/holidays/import-ics', requireRole(['owner_admin']), async (c)
     importedCount,
     skippedCount,
   });
+});
+
+leaveRoutes.put('/holidays/:id', requireRole(['owner_admin']), async (c) => {
+  const id = c.req.param('id');
+  const existing = await c.env.DB.prepare(`SELECT * FROM holidays WHERE id = ?`).bind(id).first<any>();
+  if (!existing) return c.json({ error: 'Hari libur tidak ditemukan' }, 404);
+
+  const body = await c.req.json().catch(() => ({} as any));
+  const name = body.name != null ? String(body.name).trim() : existing.name;
+  const date = body.date != null ? String(body.date).slice(0, 10) : existing.date;
+  const type = body.type != null ? String(body.type) : existing.type;
+  const deduct =
+    body.is_cuti_bersama_deducts_leave !== undefined
+      ? body.is_cuti_bersama_deducts_leave
+        ? 1
+        : 0
+      : Number(existing.is_cuti_bersama_deducts_leave || 0);
+
+  if (!name || !date || !type) {
+    return c.json({ error: 'Nama, tanggal, dan jenis libur wajib diisi' }, 400);
+  }
+
+  const year = parseInt(date.substring(0, 4), 10);
+  await c.env.DB.prepare(
+    `UPDATE holidays SET name = ?, date = ?, type = ?, year = ?, is_cuti_bersama_deducts_leave = ? WHERE id = ?`
+  )
+    .bind(name, date, type, year, deduct, id)
+    .run();
+
+  return c.json({ message: 'Hari libur diperbarui' });
 });
 
 leaveRoutes.delete('/holidays/:id', requireRole(['owner_admin']), async (c) => {

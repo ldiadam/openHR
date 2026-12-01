@@ -25,6 +25,7 @@ export const HRLeave: React.FC = () => {
   const [adjustReason, setAdjustReason] = useState('');
 
   const [showHolidayModal, setShowHolidayModal] = useState(false);
+  const [editingHolidayId, setEditingHolidayId] = useState<string | null>(null);
   const [holidayYear, setHolidayYear] = useState<string>(String(new Date().getFullYear()));
   const [holidayName, setHolidayName] = useState('');
   const [holidayDate, setHolidayDate] = useState('');
@@ -134,11 +135,31 @@ export const HRLeave: React.FC = () => {
     }
   };
 
+  const openCreateHolidayModal = () => {
+    setEditingHolidayId(null);
+    setHolidayName('');
+    setHolidayDate('');
+    setHolidayType('national');
+    setHolidayDeduct(false);
+    setShowHolidayModal(true);
+  };
+
+  const openEditHolidayModal = (h: any) => {
+    setEditingHolidayId(h.id);
+    setHolidayName(h.name || '');
+    setHolidayDate(String(h.date || '').slice(0, 10));
+    setHolidayType(h.type || 'national');
+    setHolidayDeduct(h.is_cuti_bersama_deducts_leave === 1);
+    setShowHolidayModal(true);
+  };
+
   const handleAddHoliday = async (e: React.FormEvent) => {
     e.preventDefault();
     try {
-      const res = await apiFetch('/leave/holidays', {
-        method: 'POST',
+      const endpoint = editingHolidayId ? `/leave/holidays/${editingHolidayId}` : '/leave/holidays';
+      const method = editingHolidayId ? 'PUT' : 'POST';
+      const res = await apiFetch(endpoint, {
+        method,
         body: JSON.stringify({
           name: holidayName,
           date: holidayDate,
@@ -148,6 +169,7 @@ export const HRLeave: React.FC = () => {
       });
       setMsg({ type: 'success', text: res.message });
       setShowHolidayModal(false);
+      setEditingHolidayId(null);
       setHolidayName('');
       setHolidayDate('');
       loadData();
@@ -351,7 +373,7 @@ export const HRLeave: React.FC = () => {
               </button>
             )}
             <button
-              onClick={() => setShowHolidayModal(true)}
+              onClick={openCreateHolidayModal}
               className="flex items-center gap-1.5 px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-xs font-bold shadow-md transition cursor-pointer"
             >
               <Plus size={16} />
@@ -523,15 +545,25 @@ export const HRLeave: React.FC = () => {
                       )}
                     </td>
                     {isOwnerAdmin && (
-                      <td className="py-3 px-4 text-right">
-                        <button
-                          type="button"
-                          onClick={() => handleDeleteHoliday(h.id, h.name)}
-                          className="p-1.5 rounded-lg text-rose-500 hover:bg-rose-50 cursor-pointer"
-                          title={tr('Hapus', 'Delete')}
-                        >
-                          <Trash2 size={14} />
-                        </button>
+                      <td className="py-3 px-4 text-right whitespace-nowrap">
+                        <div className="inline-flex items-center gap-1">
+                          <button
+                            type="button"
+                            onClick={() => openEditHolidayModal(h)}
+                            className="p-1.5 rounded-lg text-slate-500 hover:bg-slate-100 cursor-pointer"
+                            title={tr('Edit', 'Edit')}
+                          >
+                            <Edit size={14} />
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => handleDeleteHoliday(h.id, h.name)}
+                            className="p-1.5 rounded-lg text-rose-500 hover:bg-rose-50 cursor-pointer"
+                            title={tr('Hapus', 'Delete')}
+                          >
+                            <Trash2 size={14} />
+                          </button>
+                        </div>
                       </td>
                     )}
                   </tr>
@@ -856,7 +888,11 @@ export const HRLeave: React.FC = () => {
           }}
         >
           <div className="bg-white rounded-3xl max-w-sm w-full p-6 shadow-2xl space-y-4">
-            <h3 className="font-bold text-base text-slate-900">{tr('Tambah Hari Libur Perusahaan / Nasional', 'Add Company / National Holiday')}</h3>
+            <h3 className="font-bold text-base text-slate-900">
+              {editingHolidayId
+                ? tr('Edit Hari Libur', 'Edit Holiday')
+                : tr('Tambah Hari Libur Perusahaan / Nasional', 'Add Company / National Holiday')}
+            </h3>
             <form onSubmit={handleAddHoliday} className="space-y-3 text-xs">
               <div>
                 <label className="block text-slate-700 font-medium mb-1">{tr('Nama Hari Libur *', 'Holiday Name *')}</label>
@@ -919,7 +955,7 @@ export const HRLeave: React.FC = () => {
                   type="submit"
                   className="px-5 py-2 bg-blue-600 text-white font-bold rounded-xl shadow-md text-xs hover:bg-blue-700"
                 >
-                  {tr('Tambah Libur', 'Add Holiday')}
+                  {editingHolidayId ? tr('Simpan Perubahan', 'Save Changes') : tr('Tambah Libur', 'Add Holiday')}
                 </button>
               </div>
             </form>
