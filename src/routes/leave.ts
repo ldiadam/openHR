@@ -150,6 +150,10 @@ leaveRoutes.get('/holidays', async (c) => {
   return c.json({ year, holidays: holidays.results || [] });
 });
 
+function isJointHolidayName(name: string): boolean {
+  return /\bjoin(?:t)?\b|cuti\s*bersama|collective\s*leave/i.test(name);
+}
+
 leaveRoutes.post('/holidays', requireRole(['owner_admin']), async (c) => {
   const body = await c.req.json();
   const { name, date, type, branch_id, is_cuti_bersama_deducts_leave } = body;
@@ -157,6 +161,17 @@ leaveRoutes.post('/holidays', requireRole(['owner_admin']), async (c) => {
   if (!name || !date || !type) {
     return c.json({ error: 'Nama, tanggal, dan jenis libur wajib diisi' }, 400);
   }
+
+  const autoJoint = isJointHolidayName(String(name));
+  const resolvedType = autoJoint && type === 'national' ? 'cuti_bersama' : type;
+  const resolvedDeduct =
+    is_cuti_bersama_deducts_leave !== undefined
+      ? is_cuti_bersama_deducts_leave
+        ? 1
+        : 0
+      : autoJoint
+        ? 1
+        : 0;
 
   const year = parseInt(date.substring(0, 4), 10);
   const id = `hol-${Date.now()}`;
@@ -169,10 +184,10 @@ leaveRoutes.post('/holidays', requireRole(['owner_admin']), async (c) => {
       id,
       name,
       date,
-      type,
+      resolvedType,
       branch_id || null,
       year,
-      is_cuti_bersama_deducts_leave ? 1 : 0
+      resolvedDeduct
     )
     .run();
 
@@ -229,7 +244,7 @@ export function parseIcsHolidays(
       }
     }
 
-    const type: 'national' | 'cuti_bersama' = /cuti\s*bersama|collective\s*leave|joint\s*holiday/i.test(summary)
+    const type: 'national' | 'cuti_bersama' = isJointHolidayName(summary)
       ? 'cuti_bersama'
       : 'national';
 
@@ -293,7 +308,7 @@ leaveRoutes.post('/holidays/import-ics', requireRole(['owner_admin']), async (c)
   const rawContent = typeof body.ics_content === 'string' ? body.ics_content : '';
   const filterYear = body.year ? parseInt(String(body.year), 10) : undefined;
   const preview = Boolean(body.preview);
-  const deductLeave = body.is_cuti_bersama_deducts_leave ? 1 : 0;
+  const deductLeave = body.is_cuti_bersama_deducts_leave === false ? 0 : 1;
 
   let icsText = rawContent;
   if (!icsText && rawUrl) {
@@ -321,11 +336,15 @@ leaveRoutes.post('/holidays/import-ics', requireRole(['owner_admin']), async (c)
   const parsed = Array.isArray(body.items) && body.items.length > 0
     ? body.items
         .filter((it: any) => it?.date && it?.name)
-        .map((it: any) => ({
-          date: String(it.date).slice(0, 10),
-          name: String(it.name).trim(),
-          type: it.type === 'cuti_bersama' ? 'cuti_bersama' : 'national',
-        }))
+        .map((it: any) => {
+          const cleanName = String(it.name).trim();
+          const autoJoint = isJointHolidayName(cleanName);
+          return {
+            date: String(it.date).slice(0, 10),
+            name: cleanName,
+            type: it.type === 'cuti_bersama' || autoJoint ? 'cuti_bersama' : 'national',
+          };
+        })
     : parseIcsHolidays(icsText, filterYear);
 
   const existingRows = await c.env.DB.prepare(`SELECT date, name FROM holidays`).all<any>();

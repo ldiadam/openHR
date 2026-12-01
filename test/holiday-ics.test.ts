@@ -102,6 +102,13 @@ describe('Holiday ICS Parser & Import API', () => {
     const listJson = (await listRes.json()) as any;
     const xmas = listJson.holidays.find((h: any) => h.date === '2026-08-18');
     assert.ok(xmas);
+    assert.equal(xmas.type, 'national');
+    assert.equal(xmas.is_cuti_bersama_deducts_leave, 0);
+
+    const jointHol = listJson.holidays.find((h: any) => h.date === '2026-11-10');
+    assert.ok(jointHol);
+    assert.equal(jointHol.type, 'cuti_bersama');
+    assert.equal(jointHol.is_cuti_bersama_deducts_leave, 1);
 
     const delRes = await app.fetch(
       new Request(`http://localhost/api/leave/holidays/${xmas.id}`, {

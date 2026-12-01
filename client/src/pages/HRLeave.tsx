@@ -900,7 +900,14 @@ export const HRLeave: React.FC = () => {
                   type="text"
                   required
                   value={holidayName}
-                  onChange={(e) => setHolidayName(e.target.value)}
+                  onChange={(e) => {
+                    const val = e.target.value;
+                    setHolidayName(val);
+                    if (/\bjoin(?:t)?\b|cuti\s*bersama|collective\s*leave/i.test(val)) {
+                      setHolidayType('cuti_bersama');
+                      setHolidayDeduct(true);
+                    }
+                  }}
                   placeholder={tr('HUT Perusahaan...', 'Company anniversary...')}
                   className="w-full p-2.5 border border-slate-300 rounded-xl"
                 />
