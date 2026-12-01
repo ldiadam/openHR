@@ -130,5 +130,67 @@ describe('Holiday ICS Parser & Import API', () => {
     assert.ok(pubIcsText.includes('BEGIN:VCALENDAR'));
     assert.ok(pubIcsText.includes('SUMMARY:Cuti Bersama Perusahaan'));
     assert.ok(!pubIcsText.includes('attendance'));
+
+    // Invalid token must be rejected
+    const badTokenRes = await app.fetch(
+      new Request('http://localhost/api/public/holidays.ics?token=invalid.token'),
+      env as any
+    );
+    assert.equal(badTokenRes.status, 403);
+
+    // Personalized ICS feed includes user's own TMS tasks & holidays, excludes other users' tasks & attendance
+    const emp3Token = await signJwt(
+      { userId: 'usr-emp3', tenantId: 'default', employeeId: 'emp-003', email: 'agus@company.id', name: 'Agus', role: 'employee' },
+      SECRET
+    );
+    await app.fetch(
+      new Request('http://localhost/api/tasks', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${adminToken}` },
+        body: JSON.stringify({
+          title: 'Agus Personal Task',
+          assignee_id: 'emp-003',
+          priority: 'high',
+          category: 'operations',
+          due_at: '2026-12-10 17:00',
+        }),
+      }),
+      env as any
+    );
+    await app.fetch(
+      new Request('http://localhost/api/tasks', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${adminToken}` },
+        body: JSON.stringify({
+          title: 'Other Employee Secret Task',
+          assignee_id: 'emp-002',
+          priority: 'normal',
+          category: 'operations',
+          due_at: '2026-12-10 17:00',
+        }),
+      }),
+      env as any
+    );
+
+    const calTokRes = await app.fetch(
+      new Request('http://localhost/api/auth/calendar-token', {
+        headers: { Authorization: `Bearer ${emp3Token}` },
+      }),
+      env as any
+    );
+    assert.equal(calTokRes.status, 200);
+    const { token: calToken } = (await calTokRes.json()) as any;
+    assert.ok(calToken);
+
+    const personalIcsRes = await app.fetch(
+      new Request(`http://localhost/api/public/holidays.ics?year=2026&token=${encodeURIComponent(calToken)}`),
+      env as any
+    );
+    assert.equal(personalIcsRes.status, 200);
+    const personalIcsText = await personalIcsRes.text();
+    assert.ok(personalIcsText.includes('SUMMARY:Cuti Bersama Perusahaan'));
+    assert.ok(personalIcsText.includes('Agus Personal Task'));
+    assert.ok(!personalIcsText.includes('Other Employee Secret Task'));
+    assert.ok(!personalIcsText.includes('Clock In'));
   });
 });

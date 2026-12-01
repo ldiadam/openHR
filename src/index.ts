@@ -34,6 +34,7 @@ import { timesheetRoutes } from './routes/timesheets';
 import { travelRoutes } from './routes/travel';
 import { getFile, normalizeStoredImage } from './services/storage';
 import { verifyPettyCashToken } from './services/petty-cash-workflow';
+import { verifyCalendarIcsToken } from './utils/calendarIcsToken';
 import { verifyBadgeToken } from './utils/id-card-token';
 import { requireModule } from './middleware/modules';
 import { hasPurelymailConfig, parseModulesConfig } from '../shared/modules';
@@ -107,13 +108,22 @@ function nextDayCompact(dateISO: string): string {
   return new Date(ms + 86_400_000).toISOString().slice(0, 10).replace(/-/g, '');
 }
 
-// Public Company & National Holidays ICS Subscription Feed (no attendance or employee PII)
+// Public Company & Personalized ICS Subscription Feed (holidays + personal TMS tasks & leave when token provided; never attendance)
 app.get('/api/public/holidays.ics', async (c) => {
   const yearParam = c.req.query('year');
   const filterYear = yearParam && /^\d{4}$/.test(yearParam) ? parseInt(yearParam, 10) : null;
+  const tokenParam = c.req.query('token');
+
+  let tokenUser: { uid: string; eid: string | null; r: string; tid: string } | null = null;
+  if (tokenParam) {
+    tokenUser = await verifyCalendarIcsToken(c.env.JWT_SECRET, tokenParam);
+    if (!tokenUser) {
+      return c.text('Invalid calendar subscription token', 403);
+    }
+  }
 
   const [comp, holidaysRes] = await Promise.all([
-    c.env.DB.prepare(`SELECT name FROM companies LIMIT 1`).first<{ name: string }>().catch(() => null),
+    c.env.DB.prepare(`SELECT name, modules_json FROM companies LIMIT 1`).first<any>().catch(() => null),
     filterYear
       ? c.env.DB.prepare(
           `SELECT id, name, date, type, is_cuti_bersama_deducts_leave FROM holidays WHERE year = ? ORDER BY date ASC`
@@ -125,14 +135,15 @@ app.get('/api/public/holidays.ics', async (c) => {
         ).all<any>(),
   ]);
 
+  const modules = parseModulesConfig(comp?.modules_json);
   const companyName = (comp?.name && String(comp.name).trim()) || 'Company';
-  const calName = `${companyName} - Holidays`;
+  const calName = tokenUser ? `${companyName} - My Work Calendar` : `${companyName} - Holidays`;
   const dtStamp = new Date().toISOString().replace(/[-:]/g, '').replace(/\.\d+Z$/, 'Z');
 
   const lines: string[] = [
     'BEGIN:VCALENDAR',
     'VERSION:2.0',
-    'PRODID:-//openHR//Company Holidays//EN',
+    'PRODID:-//openHR//Company Calendar//EN',
     'CALSCALE:GREGORIAN',
     'METHOD:PUBLISH',
     `X-WR-CALNAME:${escapeIcsValue(calName)}`,
@@ -155,7 +166,7 @@ app.get('/api/public/holidays.ics', async (c) => {
 
     lines.push(
       'BEGIN:VEVENT',
-      `UID:${String(h.id || `${startCompact}`)}@openhr`,
+      `UID:hol-${String(h.id || startCompact)}@openhr`,
       `DTSTAMP:${dtStamp}`,
       `DTSTART;VALUE=DATE:${startCompact}`,
       `DTEND;VALUE=DATE:${endCompact}`,
@@ -166,14 +177,116 @@ app.get('/api/public/holidays.ics', async (c) => {
     );
   }
 
+  if (tokenUser?.eid) {
+    // Include personalized approved/pending leave (if leave module enabled)
+    if (modules.leave) {
+      try {
+        const leaveRows = await c.env.DB.prepare(
+          `SELECT l.id, l.start_date, l.end_date, l.status, l.reason,
+                  lt.name_en, lt.name_id
+           FROM leave_requests l
+           LEFT JOIN leave_types lt ON l.leave_type_id = lt.id
+           WHERE l.employee_id = ? AND l.status IN ('approved', 'pending')`
+        )
+          .bind(tokenUser.eid)
+          .all<any>();
+
+        for (const lv of leaveRows.results || []) {
+          const startISO = String(lv.start_date || '').slice(0, 10);
+          const endISO = String(lv.end_date || startISO).slice(0, 10);
+          if (!/^\d{4}-\d{2}-\d{2}$/.test(startISO)) continue;
+          const startCompact = startISO.replace(/-/g, '');
+          const endCompact = nextDayCompact(endISO);
+          const leaveName = lv.name_en || lv.name_id || 'Leave';
+          lines.push(
+            'BEGIN:VEVENT',
+            `UID:leave-${String(lv.id)}@openhr`,
+            `DTSTAMP:${dtStamp}`,
+            `DTSTART;VALUE=DATE:${startCompact}`,
+            `DTEND;VALUE=DATE:${endCompact}`,
+            `SUMMARY:${escapeIcsValue(`Leave: ${leaveName} (${lv.status})`)}`,
+            `DESCRIPTION:${escapeIcsValue(lv.reason ? String(lv.reason) : leaveName)}`,
+            'TRANSP:OPAQUE',
+            'END:VEVENT'
+          );
+        }
+      } catch {
+        // ignore if leave tables unavailable
+      }
+    }
+
+    // Include personalized TMS task deadlines for this specific user (if tasks module enabled)
+    if (modules.tasks) {
+      try {
+        const taskRows = await c.env.DB.prepare(
+          `SELECT id, reference_no, title, description, status, priority, category, due_at,
+                  assignor_id, assignee_id, watchers_json
+           FROM tasks
+           ORDER BY due_at ASC`
+        ).all<any>();
+
+        for (const t of taskRows.results || []) {
+          let watchers: string[] = [];
+          try {
+            watchers = t.watchers_json ? JSON.parse(t.watchers_json) : [];
+          } catch {
+            watchers = [];
+          }
+          const isForUser =
+            t.assignee_id === tokenUser.eid ||
+            t.assignor_id === tokenUser.eid ||
+            (Array.isArray(watchers) && watchers.includes(tokenUser.eid));
+          if (!isForUser) continue;
+
+          const dueStr = String(t.due_at || '').trim();
+          const dateISO = dueStr.slice(0, 10);
+          if (!/^\d{4}-\d{2}-\d{2}$/.test(dateISO)) continue;
+          if (filterYear && parseInt(dateISO.slice(0, 4), 10) !== filterYear) continue;
+
+          const timeMatch = dueStr.match(/^\d{4}-\d{2}-\d{2}[ T](\d{2}):(\d{2})/);
+          const compactDate = dateISO.replace(/-/g, '');
+          const summaryText = `[TMS${t.reference_no ? ` ${t.reference_no}` : ''}] ${t.title}`;
+          const descParts = [
+            `Status: ${t.status}`,
+            t.priority ? `Priority: ${t.priority}` : '',
+            t.description ? String(t.description) : '',
+          ].filter(Boolean);
+
+          lines.push('BEGIN:VEVENT', `UID:tms-${String(t.id)}@openhr`, `DTSTAMP:${dtStamp}`);
+          if (timeMatch) {
+            const hh = timeMatch[1];
+            const mm = timeMatch[2];
+            lines.push(
+              `DTSTART;TZID=Asia/Jakarta:${compactDate}T${hh}${mm}00`,
+              `DTEND;TZID=Asia/Jakarta:${compactDate}T${hh}${mm}00`
+            );
+          } else {
+            lines.push(
+              `DTSTART;VALUE=DATE:${compactDate}`,
+              `DTEND;VALUE=DATE:${nextDayCompact(dateISO)}`
+            );
+          }
+          lines.push(
+            `SUMMARY:${escapeIcsValue(summaryText)}`,
+            `DESCRIPTION:${escapeIcsValue(descParts.join('\\n'))}`,
+            'TRANSP:OPAQUE',
+            'END:VEVENT'
+          );
+        }
+      } catch {
+        // ignore if tasks table unavailable
+      }
+    }
+  }
+
   lines.push('END:VCALENDAR', '');
 
   return new Response(lines.join('\r\n'), {
     status: 200,
     headers: {
       'Content-Type': 'text/calendar; charset=utf-8',
-      'Content-Disposition': 'inline; filename="company-holidays.ics"',
-      'Cache-Control': 'public, max-age=3600',
+      'Content-Disposition': `inline; filename="${tokenUser ? 'my-work-calendar.ics' : 'company-holidays.ics'}"`,
+      'Cache-Control': tokenUser ? 'private, max-age=300' : 'public, max-age=3600',
     },
   });
 });

@@ -10,6 +10,7 @@ import {
 } from '../middleware/auth';
 import { sendEmailInBackground } from '../services/smtp';
 import { getPasswordResetEmail } from '../services/email-templates';
+import { signCalendarIcsToken } from '../utils/calendarIcsToken';
 import { getEmployeeLevelContext } from '../services/employee-levels';
 import {
   buildOtpAuthUri,
@@ -356,6 +357,18 @@ authRoutes.get('/me', authMiddleware, async (c) => {
 
   const lvlCtx = await getEmployeeLevelContext(c.env.DB, jwtUser);
   return c.json({ user: { ...user, level: lvlCtx.level } });
+});
+
+// 2b. Personalized Calendar ICS Subscription Token
+authRoutes.get('/calendar-token', authMiddleware, async (c) => {
+  const jwtUser = c.get('user');
+  const token = await signCalendarIcsToken(c.env.JWT_SECRET, {
+    uid: jwtUser.userId,
+    eid: jwtUser.employeeId || null,
+    r: jwtUser.role,
+    tid: jwtUser.tenantId || 'default',
+  });
+  return c.json({ token });
 });
 
 // 3. Request Password Reset

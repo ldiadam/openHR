@@ -14,7 +14,7 @@ import {
   Rss,
 } from 'lucide-react';
 import { apiFetchCached } from '../utils/offlineCache';
-import { getLocalDateString } from '../api';
+import { apiFetch, getLocalDateString } from '../api';
 import { useLanguage } from '../context/LanguageContext';
 import { useCompany } from '../context/CompanyContext';
 import { PageSkeleton } from '../components/Skeleton';
@@ -45,8 +45,11 @@ export const EmployeeCalendar: React.FC = () => {
   const [tasks, setTasks] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   const [copiedIcs, setCopiedIcs] = useState(false);
+  const [calToken, setCalToken] = useState<string>('');
 
-  const subscribeHttpUrl = `${window.location.origin}/api/public/holidays.ics`;
+  const subscribeHttpUrl = calToken
+    ? `${window.location.origin}/api/public/holidays.ics?token=${encodeURIComponent(calToken)}`
+    : `${window.location.origin}/api/public/holidays.ics`;
   const subscribeWebcalUrl = subscribeHttpUrl.replace(/^https?:\/\//i, 'webcal://');
 
   const copySubscribeUrl = () => {
@@ -56,6 +59,14 @@ export const EmployeeCalendar: React.FC = () => {
   };
 
   const activeYear = activeMonth.slice(0, 4);
+
+  useEffect(() => {
+    apiFetch<{ token?: string }>('/auth/calendar-token')
+      .then((res) => {
+        if (res?.token) setCalToken(res.token);
+      })
+      .catch(() => {});
+  }, []);
 
   useEffect(() => {
     let cancelled = false;
@@ -439,7 +450,7 @@ export const EmployeeCalendar: React.FC = () => {
                         <div className="min-w-0">
                           <p className="font-bold text-slate-900 truncate">{task.title}</p>
                           <p className="text-[10px] text-slate-500 truncate">
-                            {task.reference_code ? `${task.reference_code} · ` : ''}
+                            {task.reference_no ? `${task.reference_no} · ` : ''}
                             {dueTime ? `${tr('Batas', 'Due')} ${dueTime}` : ''}
                             {task.assignee_name ? ` · ${task.assignee_name}` : ''}
                           </p>
@@ -495,7 +506,7 @@ export const EmployeeCalendar: React.FC = () => {
                       <div className="min-w-0">
                         <p className="font-semibold text-slate-900 truncate">{t.title}</p>
                         <p className="text-[10px] text-slate-500 truncate">
-                          {t.reference_code ? `${t.reference_code} · ` : ''}
+                          {t.reference_no ? `${t.reference_no} · ` : ''}
                           {t.status}
                         </p>
                       </div>
@@ -518,13 +529,13 @@ export const EmployeeCalendar: React.FC = () => {
             <div className="flex items-center gap-2">
               <Rss size={14} className="text-blue-600 shrink-0" />
               <h4 className="text-xs font-bold text-slate-900">
-                {tr('Langganan Kalender Libur (.ics)', 'Subscribe to Holidays (.ics)')}
+                {tr('Langganan Kalender Pribadi (.ics)', 'Subscribe to My Calendar (.ics)')}
               </h4>
             </div>
             <p className="text-[11px] text-slate-500">
               {tr(
-                'Sinkronkan hari libur nasional & perusahaan ke Google Calendar, Apple Calendar, atau Outlook.',
-                'Sync national & company holidays to Google Calendar, Apple Calendar, or Outlook.'
+                'Sinkronkan hari libur & deadline tugas (TMS) pribadi Anda ke Google Calendar, Apple Calendar, atau Outlook.',
+                'Sync company holidays & your personal TMS task deadlines to Google Calendar, Apple Calendar, or Outlook.'
               )}
             </p>
             <div className="flex items-center gap-2">
