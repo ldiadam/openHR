@@ -15,9 +15,12 @@ import {
   Trash2,
   X,
   AlertTriangle,
+  FileDown,
 } from 'lucide-react';
 import { apiFetch } from '../api';
 import { useLanguage } from '../context/LanguageContext';
+import { useCompany } from '../context/CompanyContext';
+import { generateOfficeExpenseReportPdf } from '../utils/officeExpensePdf';
 
 const CATEGORY_OPTIONS = [
   { value: 'rent', id: 'Sewa Kantor', en: 'Office Rent' },
@@ -75,6 +78,8 @@ function formatRupiah(amount: number): string {
 
 export const OfficeExpensesPage: React.FC = () => {
   const { tr } = useLanguage();
+  const { companyName, logoUrl, modules } = useCompany();
+  const [downloadingPdf, setDownloadingPdf] = useState(false);
 
   const [tab, setTab] = useState<'monthly' | 'plans'>('monthly');
   const [month, setMonth] = useState<string>(currentMonthISO());
@@ -449,6 +454,35 @@ export const OfficeExpensesPage: React.FC = () => {
     URL.revokeObjectURL(url);
   };
 
+  const downloadPdfReport = async () => {
+    setDownloadingPdf(true);
+    try {
+      const blob = await generateOfficeExpenseReportPdf({
+        companyName,
+        logoUrl,
+        month,
+        entries,
+        summary,
+        templateLabels: {
+          currencySymbol: modules.template_currency_symbol,
+          preparedBy: modules.template_prepared_by,
+          checkedBy: modules.template_checked_by,
+          approvedBy: modules.template_approved_by,
+        },
+      });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `office-expense-report-${month}.pdf`;
+      a.click();
+      URL.revokeObjectURL(url);
+    } catch (err: any) {
+      setMsg({ type: 'error', text: err.message || tr('Gagal membuat laporan PDF.', 'Failed to generate PDF report.') });
+    } finally {
+      setDownloadingPdf(false);
+    }
+  };
+
   return (
     <div className="space-y-5">
       {/* Header */}
@@ -552,14 +586,25 @@ export const OfficeExpensesPage: React.FC = () => {
                 {tr('Tambah Pengeluaran', 'Add Expense')}
               </button>
               {entries.length > 0 && (
-                <button
-                  type="button"
-                  onClick={exportCsv}
-                  className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 cursor-pointer"
-                >
-                  <Download size={13} />
-                  CSV
-                </button>
+                <>
+                  <button
+                    type="button"
+                    onClick={downloadPdfReport}
+                    disabled={downloadingPdf}
+                    className="inline-flex items-center gap-1.5 rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs font-semibold text-emerald-700 hover:bg-emerald-100 disabled:opacity-50 cursor-pointer"
+                  >
+                    <FileDown size={13} />
+                    {downloadingPdf ? tr('Menyiapkan...', 'Preparing...') : tr('Laporan PDF', 'PDF Report')}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={exportCsv}
+                    className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 cursor-pointer"
+                  >
+                    <Download size={13} />
+                    CSV
+                  </button>
+                </>
               )}
             </div>
           </div>
