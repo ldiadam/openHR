@@ -202,7 +202,7 @@ export const EmployeeProfile: React.FC = () => {
     <div className="max-w-md mx-auto pb-8">
       {/* Curved Colored Profile Hero */}
       <div
-        className="px-6 pt-8 pb-12 rounded-b-[32px] relative overflow-hidden text-center shadow-sm"
+        className="sticky top-0 z-30 px-6 pt-6 pb-6 rounded-b-[32px] overflow-hidden text-center shadow-sm"
         style={{ background: palette.gradient, color: palette.onPrimary, viewTransitionName: 'ess-hero' }}
       >
         {/* Subtle decorative circles */}
@@ -282,7 +282,7 @@ export const EmployeeProfile: React.FC = () => {
       </div>
 
       {/* Grouped White Action Menu */}
-      <div className="-mt-6 px-4 relative z-20 space-y-3">
+      <div className="mt-4 px-4 relative z-20 space-y-3">
         {loading ? (
           <PageSkeleton rows={4} />
         ) : (

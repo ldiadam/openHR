@@ -606,7 +606,7 @@ export const EmployeeHome: React.FC = () => {
     <div className="max-w-md mx-auto pb-8">
       {/* Colored Hero Header */}
       <div
-        className="px-5 pt-6 pb-16 rounded-b-[28px] relative overflow-hidden shadow-sm"
+        className="sticky top-0 z-30 px-5 pt-5 pb-5 rounded-b-[28px] overflow-hidden shadow-sm"
         style={{ background: palette.gradient, color: palette.onPrimary, viewTransitionName: 'ess-hero' }}
       >
         {/* Subtle decorative circles */}
@@ -662,8 +662,8 @@ export const EmployeeHome: React.FC = () => {
         </div>
       </div>
 
-      {/* Overlapping Today Attendance Card (with Live GPS Map Background) */}
-      <div className="-mt-11 px-4 relative z-20">
+      {/* Today Attendance Card (with Live GPS Map Background) */}
+      <div className="mt-4 px-4 relative z-20">
         <div className="relative overflow-hidden bg-white rounded-3xl border border-slate-100 shadow-[0_10px_30px_rgba(15,23,42,0.08)] p-4">
           {coords && isOnline && (
             <div className="absolute inset-0 z-0 pointer-events-none">

@@ -16,7 +16,7 @@ import { apiFetch, getToken } from '../api';
 import { useAuth } from '../context/AuthContext';
 import { useLanguage } from '../context/LanguageContext';
 import { PageSkeleton } from '../components/Skeleton';
-import { EssSubpageShell } from '../components/EssSubpageShell';
+import { EssSubpageShell, EssFab } from '../components/EssSubpageShell';
 
 const BADGES = [
   { id: 'team_player', idLabel: 'Team Player', enLabel: 'Team Player' },
@@ -46,6 +46,7 @@ export const FeedPage: React.FC = () => {
   const [isPinned, setIsPinned] = useState(false);
   const [imageBase64, setImageBase64] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
+  const [showComposer, setShowComposer] = useState(false);
   const [commentText, setCommentText] = useState<Record<string, string>>({});
   const [error, setError] = useState<string | null>(null);
   const token = getToken();
@@ -97,6 +98,7 @@ export const FeedPage: React.FC = () => {
       setKudosRecipientId('');
       setImageBase64(null);
       setIsPinned(false);
+      setShowComposer(false);
       await loadData();
     } catch (err: any) {
       setError(err?.message || tr('Gagal mengirim postingan.', 'Failed to post.'));
@@ -158,29 +160,49 @@ export const FeedPage: React.FC = () => {
       </div>
       )}
 
-      {/* Composer */}
-      <form onSubmit={handleCreatePost} className="bg-white rounded-2xl border border-slate-200 p-4 sm:p-5 shadow-xs space-y-4">
-        <div className="flex flex-wrap gap-2">
-          <button
-            type="button"
-            onClick={() => setPostType('post')}
-            className={`px-3.5 py-1.5 rounded-full text-xs font-semibold transition cursor-pointer ${
-              postType === 'post' ? 'bg-slate-900 text-white' : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
-            }`}
+      {/* Composer Modal */}
+      {showComposer && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 backdrop-blur-xs p-4"
+          onClick={(e) => {
+            if (e.target === e.currentTarget) setShowComposer(false);
+          }}
+        >
+          <form
+            onSubmit={handleCreatePost}
+            className="w-full max-w-lg bg-white rounded-2xl border border-slate-200 p-4 sm:p-5 shadow-2xl space-y-4"
           >
-            {tr('Update Biasa', 'General Update')}
-          </button>
-          <button
-            type="button"
-            onClick={() => setPostType('kudos')}
-            className={`px-3.5 py-1.5 rounded-full text-xs font-semibold flex items-center gap-1.5 transition cursor-pointer ${
-              postType === 'kudos' ? 'bg-amber-500 text-white' : 'bg-amber-50 text-amber-700 hover:bg-amber-100'
-            }`}
-          >
-            <Award size={14} />
-            {tr('Kirim Kudos', 'Send Kudos')}
-          </button>
-        </div>
+            <div className="flex items-center justify-between border-b border-slate-100 pb-3">
+              <div className="flex flex-wrap gap-2">
+                <button
+                  type="button"
+                  onClick={() => setPostType('post')}
+                  className={`px-3.5 py-1.5 rounded-full text-xs font-semibold transition cursor-pointer ${
+                    postType === 'post' ? 'bg-slate-900 text-white' : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
+                  }`}
+                >
+                  {tr('Update Biasa', 'General Update')}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setPostType('kudos')}
+                  className={`px-3.5 py-1.5 rounded-full text-xs font-semibold flex items-center gap-1.5 transition cursor-pointer ${
+                    postType === 'kudos' ? 'bg-amber-500 text-white' : 'bg-amber-50 text-amber-700 hover:bg-amber-100'
+                  }`}
+                >
+                  <Award size={14} />
+                  {tr('Kirim Kudos', 'Send Kudos')}
+                </button>
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowComposer(false)}
+                className="rounded-lg p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-600 cursor-pointer"
+                aria-label={tr('Tutup', 'Close')}
+              >
+                <X size={18} />
+              </button>
+            </div>
 
         {postType === 'kudos' && (
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 p-3 rounded-xl bg-amber-50/70 border border-amber-200/80">
@@ -278,6 +300,8 @@ export const FeedPage: React.FC = () => {
           </button>
         </div>
       </form>
+        </div>
+      )}
 
       {/* Feed stream */}
       <div className="space-y-4">
@@ -419,6 +443,15 @@ export const FeedPage: React.FC = () => {
         )}
       </div>
     </div>
+    )}
+    {!showComposer && (
+      <EssFab
+        onClick={() => {
+          setError(null);
+          setShowComposer(true);
+        }}
+        label={tr('Buat Post', 'New Post')}
+      />
     )}
     </EssSubpageShell>
   );
