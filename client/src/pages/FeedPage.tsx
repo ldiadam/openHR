@@ -51,6 +51,11 @@ export const FeedPage: React.FC = () => {
   const [error, setError] = useState<string | null>(null);
   const token = getToken();
 
+  const loadFeed = async () => {
+    const feedRes = await apiFetch('/feed');
+    setPosts(feedRes.posts || []);
+  };
+
   const loadData = async () => {
     setLoading(true);
     try {
@@ -99,7 +104,7 @@ export const FeedPage: React.FC = () => {
       setImageBase64(null);
       setIsPinned(false);
       setShowComposer(false);
-      await loadData();
+      await loadFeed();
     } catch (err: any) {
       setError(err?.message || tr('Gagal mengirim postingan.', 'Failed to post.'));
     } finally {
@@ -108,11 +113,24 @@ export const FeedPage: React.FC = () => {
   };
 
   const handleReact = async (postId: string, reaction: string) => {
-    await apiFetch(`/feed/${postId}/react`, {
+    const res = await apiFetch(`/feed/${postId}/react`, {
       method: 'POST',
       body: JSON.stringify({ reaction }),
     });
-    await loadData();
+    setPosts((prev) =>
+      prev.map((p) =>
+        p.id === postId
+          ? {
+              ...p,
+              reaction_counts: res.reaction_counts ?? p.reaction_counts,
+              reaction_users: res.reaction_users ?? p.reaction_users,
+              reactors: res.reactors ?? p.reactors,
+              total_reactions: res.total_reactions ?? p.total_reactions,
+              my_reaction: res.my_reaction !== undefined ? res.my_reaction : p.my_reaction,
+            }
+          : p
+      )
+    );
   };
 
   const handleComment = async (postId: string) => {
@@ -123,12 +141,12 @@ export const FeedPage: React.FC = () => {
       body: JSON.stringify({ content: msg }),
     });
     setCommentText((prev) => ({ ...prev, [postId]: '' }));
-    await loadData();
+    await loadFeed();
   };
 
   const handleDelete = async (postId: string) => {
     await apiFetch(`/feed/${postId}`, { method: 'DELETE' });
-    await loadData();
+    await loadFeed();
   };
 
   const mediaUrl = (path?: string | null) => {

@@ -8,6 +8,28 @@ export const feedRoutes = new Hono<{ Bindings: Bindings; Variables: AuthContext 
 
 feedRoutes.use('*', authMiddleware);
 
+function summarizePostReactions(postReacts: any[], userId: string) {
+  const reaction_counts: Record<string, number> = {};
+  const reaction_users: Record<string, string[]> = {};
+  const reactors: Array<{ name: string; reaction: string }> = [];
+  let my_reaction: string | null = null;
+  for (const r of postReacts) {
+    reaction_counts[r.reaction] = (reaction_counts[r.reaction] || 0) + 1;
+    if (!reaction_users[r.reaction]) reaction_users[r.reaction] = [];
+    const name = String(r.user_name || 'User');
+    reaction_users[r.reaction].push(name);
+    reactors.push({ name, reaction: r.reaction });
+    if (r.user_id === userId) my_reaction = r.reaction;
+  }
+  return {
+    reaction_counts,
+    reaction_users,
+    reactors,
+    total_reactions: postReacts.length,
+    my_reaction,
+  };
+}
+
 function decodeBase64Image(raw: string): { bytes: Uint8Array; contentType: string } | null {
   const trimmed = raw.trim();
   if (!trimmed) return null;
@@ -63,18 +85,7 @@ feedRoutes.get('/', async (c) => {
 
   const posts = (postsRes.results || []).map((p: any) => {
     const postReacts = reactions.filter((r: any) => r.post_id === p.id);
-    const counts: Record<string, number> = {};
-    const reactionUsers: Record<string, string[]> = {};
-    const reactors: Array<{ name: string; reaction: string }> = [];
-    let myReaction: string | null = null;
-    for (const r of postReacts) {
-      counts[r.reaction] = (counts[r.reaction] || 0) + 1;
-      if (!reactionUsers[r.reaction]) reactionUsers[r.reaction] = [];
-      const name = String(r.user_name || 'User');
-      reactionUsers[r.reaction].push(name);
-      reactors.push({ name, reaction: r.reaction });
-      if (r.user_id === user.userId) myReaction = r.reaction;
-    }
+    const reactionSummary = summarizePostReactions(postReacts, user.userId);
     const postComments = comments
       .filter((cm: any) => cm.post_id === p.id)
       .map((cm: any) => ({
@@ -86,11 +97,7 @@ feedRoutes.get('/', async (c) => {
       author_photo_url: p.author_photo_key ? `/api/employees/${p.author_employee_id}/photo` : null,
       kudos_recipient_photo_url: p.kudos_recipient_photo_key ? `/api/employees/${p.kudos_recipient_id}/photo` : null,
       image_url: p.image_key ? `/api/feed/${p.id}/image` : null,
-      reaction_counts: counts,
-      reaction_users: reactionUsers,
-      reactors,
-      total_reactions: postReacts.length,
-      my_reaction: myReaction,
+      ...reactionSummary,
       comments: postComments,
     };
   });
@@ -153,19 +160,33 @@ feedRoutes.post('/:id/react', async (c) => {
     .bind(postId, user.userId)
     .first<any>();
 
+  let active = true;
+  let nextReaction: string | null = reaction;
+
   if (existing && existing.reaction === reaction) {
     await c.env.DB.prepare(`DELETE FROM social_reactions WHERE id = ?`).bind(existing.id).run();
-    return c.json({ active: false, reaction: null });
-  }
-  if (existing) {
+    active = false;
+    nextReaction = null;
+  } else if (existing) {
     await c.env.DB.prepare(`UPDATE social_reactions SET reaction = ? WHERE id = ?`).bind(reaction, existing.id).run();
-    return c.json({ active: true, reaction });
+  } else {
+    await c.env.DB.prepare(`INSERT INTO social_reactions (id, post_id, user_id, reaction) VALUES (?, ?, ?, ?)`)
+      .bind(makeId('react'), postId, user.userId, reaction)
+      .run();
   }
 
-  await c.env.DB.prepare(`INSERT INTO social_reactions (id, post_id, user_id, reaction) VALUES (?, ?, ?, ?)`)
-    .bind(makeId('react'), postId, user.userId, reaction)
-    .run();
-  return c.json({ active: true, reaction });
+  const reactsRes = await c.env.DB.prepare(
+    `SELECT sr.post_id, sr.user_id, sr.reaction, COALESCE(e.full_name, u.email, 'User') as user_name
+     FROM social_reactions sr
+     LEFT JOIN users u ON sr.user_id = u.id
+     LEFT JOIN employees e ON u.employee_id = e.id
+     WHERE sr.post_id = ?`
+  )
+    .bind(postId)
+    .all<any>();
+
+  const reactionSummary = summarizePostReactions(reactsRes.results || [], user.userId);
+  return c.json({ active, reaction: nextReaction, ...reactionSummary });
 });
 
 feedRoutes.post('/:id/comments', async (c) => {
