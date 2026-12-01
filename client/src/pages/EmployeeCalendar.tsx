@@ -32,8 +32,6 @@ export const EmployeeCalendar: React.FC = () => {
     };
   }, [activeMonth]);
 
-  if (loading && records.length === 0) return <PageSkeleton cards={2} rows={5} />;
-
   const baseDate = new Date(`${selectedDay}T00:00:00`);
   const dayOfWeek = baseDate.getDay();
   const weekDays = Array.from({ length: 7 }, (_, idx) => {
@@ -65,7 +63,7 @@ export const EmployeeCalendar: React.FC = () => {
     <div className="max-w-md mx-auto pb-8">
       {/* Colored Hero Header */}
       <div
-        className="px-4 pt-5 pb-5 rounded-b-[28px] md:rounded-3xl shadow-sm"
+        className="sticky top-0 z-30 px-4 pt-5 pb-5 rounded-b-[28px] shadow-sm"
         style={{ background: palette.gradient, color: palette.onPrimary, viewTransitionName: 'ess-hero' }}
       >
         <div className="flex items-center justify-between gap-2">
@@ -80,9 +78,6 @@ export const EmployeeCalendar: React.FC = () => {
             </Link>
             <div className="min-w-0">
               <h2 className="text-base font-bold truncate">{tr('Kalender Kerja', 'Work Calendar')}</h2>
-              <p className="text-[11px] opacity-85 truncate">
-                {tr('Jadwal shift & hari kerja mingguan', 'Weekly work shift & day-off schedule')}
-              </p>
             </div>
           </div>
           <span className="w-9 h-9 rounded-full bg-white/15 flex items-center justify-center shrink-0">

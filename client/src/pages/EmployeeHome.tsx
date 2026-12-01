@@ -36,6 +36,16 @@ import {
   IsoProfileIcon,
   IsoTasksIcon,
   IsoWalletIcon,
+  IsoTravelIcon,
+  IsoHelpdeskIcon,
+  IsoTimesheetIcon,
+  IsoTrainingIcon,
+  IsoSurveyIcon,
+  IsoBenefitIcon,
+  IsoFeedIcon,
+  IsoDirectoryIcon,
+  IsoAssetsIcon,
+  IsoPerformanceIcon,
 } from '../components/IsometricIcons';
 import {
   apiFetch,
@@ -48,7 +58,29 @@ import {
 import { CameraModal } from '../components/CameraModal';
 import { LocationMap } from '../components/LocationMap';
 import { haversineMeters } from '../utils/geo';
-import { apiFetchCached } from '../utils/offlineCache';
+import { apiFetchCached, readCachedEntry, readCachedGet } from '../utils/offlineCache';
+
+const GPS_CACHE_KEY = 'openhr_last_gps';
+const GPS_CACHE_TTL_MS = 2 * 60 * 1000;
+const DASHBOARD_CACHE_TTL_MS = 60 * 1000;
+
+function readCachedGps(): { lat: number; lng: number; accuracy: number; at: number } | null {
+  try {
+    const raw = sessionStorage.getItem(GPS_CACHE_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw);
+    if (
+      typeof parsed?.lat === 'number' &&
+      typeof parsed?.lng === 'number' &&
+      Date.now() - Number(parsed?.at || 0) < GPS_CACHE_TTL_MS
+    ) {
+      return parsed;
+    }
+    return null;
+  } catch {
+    return null;
+  }
+}
 
 export const EmployeeHome: React.FC = () => {
   const { user } = useAuth();
@@ -56,11 +88,29 @@ export const EmployeeHome: React.FC = () => {
   const { palette, isModuleEnabled } = useCompany();
   const [showMap, setShowMap] = useState(false);
 
+  const todayStrInit = getLocalDateString();
+  const cachedTodayInit = readCachedGet<any>(`/attendance/today?date=${todayStrInit}`);
+  const cachedMyRecordInit = (cachedTodayInit?.records || []).find((r: any) => r.employee_id === user?.employeeId) || null;
+  const cachedBranchInit = readCachedGet<any>('/attendance/branch')?.branch || null;
+  const cachedAttConfigInit = readCachedGet<any>('/settings/attendance') || {
+    require_selfie: false,
+    require_location: true,
+  };
+  const cachedAnnInit = isModuleEnabled('announcements')
+    ? readCachedGet<any>('/announcements')?.announcements || []
+    : [];
+  const cachedEmpInit = user?.employeeId
+    ? readCachedGet<any>(`/employees/${user.employeeId}`)?.employee?.photo_url || null
+    : null;
+  const cachedGpsInit = readCachedGps();
+
   const [currentTime, setCurrentTime] = useState(new Date());
-  const [todayAttendance, setTodayAttendance] = useState<any>(null);
-  const [loading, setLoading] = useState(true);
+  const [todayAttendance, setTodayAttendance] = useState<any>(cachedMyRecordInit);
+  const [loading, setLoading] = useState(!cachedTodayInit);
   const [submitting, setSubmitting] = useState(false);
-  const [clockAction, setClockAction] = useState<'in' | 'out'>('in');
+  const [clockAction, setClockAction] = useState<'in' | 'out'>(
+    cachedMyRecordInit?.clock_in_time && !cachedMyRecordInit?.clock_out_time ? 'out' : 'in'
+  );
   const [cameraOpen, setCameraOpen] = useState(false);
   const [geofenceDialog, setGeofenceDialog] = useState<null | {
     action: 'in' | 'out';
@@ -96,21 +146,29 @@ export const EmployeeHome: React.FC = () => {
   const offlineBarVisible = !isOnline || pendingSync > 0;
 
   // GPS & Attendance Policy Settings
-  const [coords, setCoords] = useState<{ lat: number; lng: number } | null>(null);
-  const [accuracy, setAccuracy] = useState<number | undefined>(undefined);
-  const [office, setOffice] = useState<any>(null);
-  const [locationStatus, setLocationStatus] = useState<string>(tr('Mendeteksi GPS...', 'Detecting GPS...'));
+  const [coords, setCoords] = useState<{ lat: number; lng: number } | null>(
+    cachedGpsInit ? { lat: cachedGpsInit.lat, lng: cachedGpsInit.lng } : null
+  );
+  const [accuracy, setAccuracy] = useState<number | undefined>(cachedGpsInit?.accuracy);
+  const [office, setOffice] = useState<any>(cachedBranchInit);
+  const [locationStatus, setLocationStatus] = useState<string>(
+    cachedGpsInit
+      ? tr(
+          `GPS Terkunci (Akurasi: ±${Math.round(cachedGpsInit.accuracy || 0)}m)`,
+          `GPS Locked (Accuracy: ±${Math.round(cachedGpsInit.accuracy || 0)}m)`
+        )
+      : tr('Mendeteksi GPS...', 'Detecting GPS...')
+  );
   const [gpsBlocked, setGpsBlocked] = useState(false);
   const [detectingGps, setDetectingGps] = useState(false);
-  const [attendanceConfig, setAttendanceConfig] = useState<{ require_selfie: boolean; require_location: boolean }>({
-    require_selfie: false,
-    require_location: true,
-  });
+  const [attendanceConfig, setAttendanceConfig] = useState<{ require_selfie: boolean; require_location: boolean }>(
+    cachedAttConfigInit
+  );
 
   const [feedback, setFeedback] = useState<{ type: 'success' | 'error'; message: string } | null>(null);
-  const [announcements, setAnnouncements] = useState<any[]>([]);
+  const [announcements, setAnnouncements] = useState<any[]>(cachedAnnInit);
   const [selectedAnnouncement, setSelectedAnnouncement] = useState<any | null>(null);
-  const [profilePhotoUrl, setProfilePhotoUrl] = useState<string | null>(null);
+  const [profilePhotoUrl, setProfilePhotoUrl] = useState<string | null>(cachedEmpInit);
 
   // Clock ticker
   useEffect(() => {
@@ -126,9 +184,15 @@ export const EmployeeHome: React.FC = () => {
   }, [feedback]);
 
   // Fetch initial data & config
-  const loadDashboardData = async () => {
+  const loadDashboardData = async (force = false) => {
     try {
       const todayStr = getLocalDateString();
+      const cachedEntry = !force ? readCachedEntry<any>(`/attendance/today?date=${todayStr}`) : null;
+      if (cachedEntry && Date.now() - cachedEntry.at < DASHBOARD_CACHE_TTL_MS) {
+        setLoading(false);
+        return;
+      }
+
       const [todayRes, attConfig, branchRes, annRes, empRes] = await Promise.all([
         apiFetchCached(`/attendance/today?date=${todayStr}`),
         apiFetchCached('/settings/attendance').catch(() => ({ require_selfie: false, require_location: true })),
@@ -161,7 +225,24 @@ export const EmployeeHome: React.FC = () => {
     }
   };
 
-  const detectLocation = () => {
+  const detectLocation = (force = false) => {
+    if (!force) {
+      const cached = readCachedGps();
+      if (cached) {
+        setCoords({ lat: cached.lat, lng: cached.lng });
+        setAccuracy(cached.accuracy);
+        setLocationStatus(
+          tr(
+            `GPS Terkunci (Akurasi: ±${Math.round(cached.accuracy || 0)}m)`,
+            `GPS Locked (Accuracy: ±${Math.round(cached.accuracy || 0)}m)`
+          )
+        );
+        setGpsBlocked(false);
+        setDetectingGps(false);
+        return;
+      }
+    }
+
     setDetectingGps(true);
     setGpsBlocked(false);
     setLocationStatus(tr('Mendeteksi sinyal GPS presisi...', 'Detecting precise GPS signal...'));
@@ -176,12 +257,21 @@ export const EmployeeHome: React.FC = () => {
 
     navigator.geolocation.getCurrentPosition(
       (pos) => {
-        setCoords({ lat: pos.coords.latitude, lng: pos.coords.longitude });
-        setAccuracy(pos.coords.accuracy);
+        const fix = {
+          lat: pos.coords.latitude,
+          lng: pos.coords.longitude,
+          accuracy: pos.coords.accuracy,
+          at: Date.now(),
+        };
+        try {
+          sessionStorage.setItem(GPS_CACHE_KEY, JSON.stringify(fix));
+        } catch {}
+        setCoords({ lat: fix.lat, lng: fix.lng });
+        setAccuracy(fix.accuracy);
         setLocationStatus(
           tr(
-            `GPS Terkunci (Akurasi: ±${Math.round(pos.coords.accuracy)}m)`,
-            `GPS Locked (Accuracy: ±${Math.round(pos.coords.accuracy)}m)`
+            `GPS Terkunci (Akurasi: ±${Math.round(fix.accuracy)}m)`,
+            `GPS Locked (Accuracy: ±${Math.round(fix.accuracy)}m)`
           )
         );
         setGpsBlocked(false);
@@ -196,13 +286,13 @@ export const EmployeeHome: React.FC = () => {
         setLocationStatus(tr('Akses GPS Diblokir / Nonaktif', 'GPS Access Blocked / Disabled'));
         setDetectingGps(false);
       },
-      { enableHighAccuracy: true, timeout: 12000, maximumAge: 0 }
+      { enableHighAccuracy: true, timeout: 12000, maximumAge: force ? 0 : GPS_CACHE_TTL_MS }
     );
   };
 
   useEffect(() => {
-    loadDashboardData();
-    detectLocation();
+    loadDashboardData(false);
+    detectLocation(false);
   }, [user]);
 
   // Execute Clock In / Out
@@ -215,13 +305,13 @@ export const EmployeeHome: React.FC = () => {
           'GPS access is blocked or not active yet. You must allow location access in your browser to clock in.'
         ),
       });
-      detectLocation();
+      detectLocation(true);
       return;
     }
 
-    if (!geofenceReason && office) {
+    if (!geofenceReason && office && Number(office.radius_meters ?? 100) > 0) {
       const distance = haversineMeters(coords.lat, coords.lng, office.latitude, office.longitude);
-      if (distance > (office.radius_meters || 100)) {
+      if (distance > Number(office.radius_meters ?? 100)) {
         setGeofenceDialog({ action, photo: photoBase64, distance, reason: '' });
         return;
       }
@@ -281,7 +371,7 @@ export const EmployeeHome: React.FC = () => {
             : ''
         }`,
       });
-      loadDashboardData();
+      loadDashboardData(true);
     } catch (err: any) {
       if (err?.code === 'OUT_OF_GEOFENCE' && !geofenceReason) {
         setGeofenceDialog({
@@ -310,7 +400,7 @@ export const EmployeeHome: React.FC = () => {
     if (dayComplete) return;
     if (navigator.vibrate) navigator.vibrate(20);
     if (!coords) {
-      detectLocation();
+      detectLocation(true);
       return;
     }
 
@@ -337,14 +427,16 @@ export const EmployeeHome: React.FC = () => {
     month: 'short',
   });
 
+  const isRemoteBranch = office != null && office.radius_meters != null && Number(office.radius_meters) === 0;
   const distanceToOffice =
-    coords && office
+    coords && office && !isRemoteBranch
       ? haversineMeters(coords.lat, coords.lng, office.latitude, office.longitude)
       : null;
-  const withinOffice =
-    distanceToOffice != null && office
-      ? distanceToOffice <= (office.radius_meters || 100)
-      : null;
+  const withinOffice = isRemoteBranch
+    ? true
+    : distanceToOffice != null && office
+    ? distanceToOffice <= Number(office.radius_meters ?? 100)
+    : null;
   const dayComplete = Boolean(todayAttendance?.clock_in_time && todayAttendance?.clock_out_time);
 
   const lateMinutes = Number(todayAttendance?.late_minutes || 0);
@@ -460,6 +552,48 @@ export const EmployeeHome: React.FC = () => {
       show: isModuleEnabled('tasks'),
     },
     {
+      label: tr('SPPD', 'Travel'),
+      to: '/app/travel',
+      icon: IsoTravelIcon,
+      bg: 'bg-sky-50/70',
+      show: isModuleEnabled('travel'),
+    },
+    {
+      label: tr('Helpdesk', 'Helpdesk'),
+      to: '/app/helpdesk',
+      icon: IsoHelpdeskIcon,
+      bg: 'bg-indigo-50/70',
+      show: isModuleEnabled('helpdesk'),
+    },
+    {
+      label: tr('Timesheet', 'Timesheets'),
+      to: '/app/timesheets',
+      icon: IsoTimesheetIcon,
+      bg: 'bg-violet-50/70',
+      show: isModuleEnabled('timesheets'),
+    },
+    {
+      label: tr('Survei', 'Surveys'),
+      to: '/app/surveys',
+      icon: IsoSurveyIcon,
+      bg: 'bg-amber-50/70',
+      show: isModuleEnabled('surveys'),
+    },
+    {
+      label: tr('Feed', 'Feed'),
+      to: '/app/feed',
+      icon: IsoFeedIcon,
+      bg: 'bg-sky-50/70',
+      show: isModuleEnabled('feed'),
+    },
+    {
+      label: tr('Direktori', 'Directory'),
+      to: '/app/directory',
+      icon: IsoDirectoryIcon,
+      bg: 'bg-teal-50/70',
+      show: isModuleEnabled('directory'),
+    },
+    {
       label: tr('Profil', 'Profile'),
       to: '/app/profile',
       icon: IsoProfileIcon,
@@ -472,7 +606,7 @@ export const EmployeeHome: React.FC = () => {
     <div className="max-w-md mx-auto pb-8">
       {/* Colored Hero Header */}
       <div
-        className="px-5 pt-6 pb-16 rounded-b-[28px] md:rounded-3xl relative overflow-hidden shadow-sm"
+        className="px-5 pt-6 pb-16 rounded-b-[28px] relative overflow-hidden shadow-sm"
         style={{ background: palette.gradient, color: palette.onPrimary, viewTransitionName: 'ess-hero' }}
       >
         {/* Subtle decorative circles */}
@@ -515,8 +649,8 @@ export const EmployeeHome: React.FC = () => {
             <button
               type="button"
               onClick={() => {
-                loadDashboardData();
-                detectLocation();
+                loadDashboardData(true);
+                detectLocation(true);
               }}
               className="w-10 h-10 rounded-full bg-white/15 hover:bg-white/25 flex items-center justify-center transition cursor-pointer"
               aria-label={tr('Muat ulang', 'Refresh')}
@@ -640,7 +774,7 @@ export const EmployeeHome: React.FC = () => {
             ) : (
               <button
                 type="button"
-                onClick={detectLocation}
+                onClick={() => detectLocation(true)}
                 className={`inline-flex items-center gap-1.5 rounded-full px-3.5 py-1 text-[11px] font-semibold cursor-pointer ${
                   !coords
                     ? gpsBlocked
@@ -655,6 +789,8 @@ export const EmployeeHome: React.FC = () => {
                 <span>
                   {!coords
                     ? locationStatus
+                    : isRemoteBranch
+                    ? tr('Online Workforce (WFA)', 'Online Workforce (WFA)')
                     : office && distanceToOffice != null
                     ? withinOffice
                       ? tr(`Dalam radius kantor (±${Math.round(distanceToOffice)}m)`, `Inside office (±${Math.round(distanceToOffice)}m)`)
@@ -932,8 +1068,8 @@ export const EmployeeHome: React.FC = () => {
         )}
         facingMode="user"
         attendanceTime={`${currentTime.toLocaleDateString('en-GB')} ${timeString}`}
-        distanceMeters={distanceToOffice}
-        isOutsideOffice={withinOffice === false}
+        distanceMeters={isRemoteBranch ? null : distanceToOffice}
+        isOutsideOffice={isRemoteBranch ? false : withinOffice === false}
         officeName={office?.name}
         coordsText={coords ? `${coords.lat.toFixed(5)}, ${coords.lng.toFixed(5)} (±${Math.round(accuracy || 0)}m)` : undefined}
       />

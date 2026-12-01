@@ -38,6 +38,8 @@ import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -67,6 +69,7 @@ fun ProfileScreen(
     sessionStore: SessionStore,
     onHeroHeightChanged: (Int) -> Unit = {},
     onHeroScrollChanged: (Int) -> Unit = {},
+    onNavigateToSection: (String) -> Unit = {},
     onBackToHome: () -> Unit = {}
 ) {
     val context = LocalContext.current
@@ -89,6 +92,8 @@ fun ProfileScreen(
     var showProfilePhotoCamera by remember { mutableStateOf(false) }
     var uploadingPhoto by remember { mutableStateOf(false) }
     var showIdCard by remember { mutableStateOf(false) }
+    var showAuthenticatorSheet by remember { mutableStateOf(false) }
+    var showChangePasswordSheet by remember { mutableStateOf(false) }
     val companyName by sessionStore.companyNameFlow.collectAsState()
     val companyLogoUrl by sessionStore.companyLogoUrlFlow.collectAsState()
     val baseUrl by sessionStore.baseUrlFlow.collectAsState()
@@ -518,6 +523,24 @@ fun ProfileScreen(
                         }
                         HorizontalDivider(color = palette.cardBorder)
 
+                        // 4b. Catatan & Fasilitas Saya (Read-only Personal HR Records)
+                        val modules by sessionStore.modulesFlow.collectAsState()
+                        listOfNotNull(
+                            if (modules.benefits) "BENEFITS" to tr(lang, "Benefit & Plafon", "My Benefits") else null,
+                            if (modules.training) "TRAINING" to tr(lang, "Pelatihan & Sertifikasi", "My Training") else null,
+                            "ASSETS" to tr(lang, "Aset Saya", "My Assets"),
+                            if (modules.disciplinary) "DISCIPLINARY" to tr(lang, "Riwayat SP", "Disciplinary Records") else null
+                        ).forEach { (sectionKey, label) ->
+                            ProfileMenuRow(
+                                icon = Icons.Default.Shield,
+                                title = label,
+                                subtitle = tr(lang, "Lihat catatan pribadi", "View personal record"),
+                                expanded = false,
+                                onClick = { onNavigateToSection(sectionKey) }
+                            )
+                            HorizontalDivider(color = palette.cardBorder)
+                        }
+
                         // 5. Preferensi & Keamanan
                         ProfileMenuRow(
                             icon = Icons.Default.Tune,
@@ -688,6 +711,26 @@ fun ProfileScreen(
                         }
                         HorizontalDivider(color = palette.cardBorder)
 
+                        // 5c. Authenticator Bawaan (2FA)
+                        ProfileMenuRow(
+                            icon = Icons.Default.VerifiedUser,
+                            title = tr(lang, "Authenticator Bawaan (2FA)", "Built-in Authenticator (2FA)"),
+                            subtitle = tr(lang, "Kode OTP & keamanan akun", "TOTP codes & account security"),
+                            expanded = false,
+                            onClick = { showAuthenticatorSheet = true }
+                        )
+                        HorizontalDivider(color = palette.cardBorder)
+
+                        // 5d. Ubah Kata Sandi
+                        ProfileMenuRow(
+                            icon = Icons.Default.Lock,
+                            title = tr(lang, "Ubah Password", "Change Password"),
+                            subtitle = tr(lang, "Perbarui kata sandi akun", "Update account password"),
+                            expanded = false,
+                            onClick = { showChangePasswordSheet = true }
+                        )
+                        HorizontalDivider(color = palette.cardBorder)
+
                         // 6. Keluar
                         Row(
                             modifier = Modifier
@@ -719,6 +762,147 @@ fun ProfileScreen(
                 }
 
                 Spacer(modifier = Modifier.height(12.dp))
+                }
+            }
+        }
+    }
+
+    if (showAuthenticatorSheet) {
+        id.openhr.ess.ui.components.AuthenticatorBottomSheet(
+            repository = repository,
+            sessionStore = sessionStore,
+            onDismiss = { showAuthenticatorSheet = false }
+        )
+    }
+
+    if (showChangePasswordSheet) {
+        val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+        var currentPassword by remember { mutableStateOf("") }
+        var newPassword by remember { mutableStateOf("") }
+        var confirmPassword by remember { mutableStateOf("") }
+        var showCurrent by remember { mutableStateOf(false) }
+        var showNew by remember { mutableStateOf(false) }
+        var savingPassword by remember { mutableStateOf(false) }
+        var passwordError by remember { mutableStateOf<String?>(null) }
+
+        ModalBottomSheet(
+            onDismissRequest = { showChangePasswordSheet = false },
+            sheetState = sheetState,
+            containerColor = palette.card,
+            contentColor = palette.textPrimary,
+            shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .navigationBarsPadding()
+                    .imePadding()
+                    .verticalScroll(rememberScrollState())
+                    .padding(horizontal = 20.dp)
+                    .padding(bottom = 24.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                Text(
+                    tr(lang, "Ubah Kata Sandi", "Change Password"),
+                    fontWeight = FontWeight.ExtraBold,
+                    fontSize = 18.sp,
+                    color = palette.textPrimary
+                )
+
+                if (!passwordError.isNullOrBlank()) {
+                    FeedbackBanner(
+                        message = passwordError!!,
+                        isError = true,
+                        onDismiss = { passwordError = null }
+                    )
+                }
+
+                OutlinedTextField(
+                    value = currentPassword,
+                    onValueChange = { currentPassword = it },
+                    label = { Text(tr(lang, "Kata Sandi Saat Ini", "Current Password")) },
+                    singleLine = true,
+                    visualTransformation = if (showCurrent) VisualTransformation.None else PasswordVisualTransformation(),
+                    trailingIcon = {
+                        IconButton(onClick = { showCurrent = !showCurrent }) {
+                            Icon(
+                                if (showCurrent) Icons.Default.VisibilityOff else Icons.Default.Visibility,
+                                contentDescription = null
+                            )
+                        }
+                    },
+                    shape = RoundedCornerShape(14.dp),
+                    modifier = Modifier.fillMaxWidth()
+                )
+
+                OutlinedTextField(
+                    value = newPassword,
+                    onValueChange = { newPassword = it },
+                    label = { Text(tr(lang, "Kata Sandi Baru (min. 6 karakter)", "New Password (min. 6 chars)")) },
+                    singleLine = true,
+                    visualTransformation = if (showNew) VisualTransformation.None else PasswordVisualTransformation(),
+                    trailingIcon = {
+                        IconButton(onClick = { showNew = !showNew }) {
+                            Icon(
+                                if (showNew) Icons.Default.VisibilityOff else Icons.Default.Visibility,
+                                contentDescription = null
+                            )
+                        }
+                    },
+                    shape = RoundedCornerShape(14.dp),
+                    modifier = Modifier.fillMaxWidth()
+                )
+
+                OutlinedTextField(
+                    value = confirmPassword,
+                    onValueChange = { confirmPassword = it },
+                    label = { Text(tr(lang, "Konfirmasi Kata Sandi Baru", "Confirm New Password")) },
+                    singleLine = true,
+                    visualTransformation = if (showNew) VisualTransformation.None else PasswordVisualTransformation(),
+                    shape = RoundedCornerShape(14.dp),
+                    modifier = Modifier.fillMaxWidth()
+                )
+
+                Button(
+                    onClick = {
+                        passwordError = null
+                        if (currentPassword.isBlank()) {
+                            passwordError = tr(lang, "Masukkan kata sandi saat ini.", "Enter your current password.")
+                            return@Button
+                        }
+                        if (newPassword.length < 6) {
+                            passwordError = tr(lang, "Kata sandi baru minimal 6 karakter.", "New password must be at least 6 characters.")
+                            return@Button
+                        }
+                        if (newPassword != confirmPassword) {
+                            passwordError = tr(lang, "Konfirmasi kata sandi tidak cocok.", "New passwords do not match.")
+                            return@Button
+                        }
+                        savingPassword = true
+                        scope.launch {
+                            repository.changePassword(currentPassword, newPassword)
+                                .onSuccess { msg ->
+                                    feedback = msg to false
+                                    showChangePasswordSheet = false
+                                }
+                                .onFailure { err ->
+                                    passwordError = err.message ?: tr(lang, "Gagal memperbarui kata sandi.", "Failed to update password.")
+                                }
+                            savingPassword = false
+                        }
+                    },
+                    enabled = !savingPassword,
+                    shape = RoundedCornerShape(999.dp),
+                    colors = ButtonDefaults.buttonColors(containerColor = palette.accent),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(48.dp)
+                ) {
+                    if (savingPassword) {
+                        CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp, color = Color.White)
+                    } else {
+                        Text(tr(lang, "Simpan Kata Sandi Baru", "Update Password"), fontWeight = FontWeight.Bold)
+                    }
                 }
             }
         }

@@ -1,18 +1,24 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { Clock3, Plus, FolderKanban, Check, X, Trash2 } from 'lucide-react';
 import { apiFetch, getLocalDateString } from '../api';
 import { useAuth } from '../context/AuthContext';
+import { useCompany } from '../context/CompanyContext';
 import { useLanguage } from '../context/LanguageContext';
+import { EssSubpageShell } from '../components/EssSubpageShell';
 import { PageSkeleton } from '../components/Skeleton';
 
 export const TimesheetsPage: React.FC = () => {
   const { isOwnerAdmin, isManager, isFinance } = useAuth();
+  const { palette } = useCompany();
   const { tr } = useLanguage();
-  const canManage = isOwnerAdmin || isManager || isFinance;
+  const isEss = window.location.pathname.startsWith('/app/');
+  const canManage = !isEss && (isOwnerAdmin || isManager || isFinance);
 
   const [projects, setProjects] = useState<any[]>([]);
   const [entries, setEntries] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
+  const [essTab, setEssTab] = useState<'entries' | 'projects'>('entries');
+  const [showLogModal, setShowLogModal] = useState(false);
 
   const [showProjModal, setShowProjModal] = useState(false);
   const [pCode, setPCode] = useState('');
@@ -76,8 +82,15 @@ export const TimesheetsPage: React.FC = () => {
       }),
     });
     setDescription('');
+    setShowLogModal(false);
     await loadData();
   };
+
+  const totals = useMemo(() => {
+    const totalHours = entries.reduce((sum, en) => sum + Number(en.hours || 0), 0);
+    const billableHours = entries.reduce((sum, en) => sum + (en.billable === 1 ? Number(en.hours || 0) : 0), 0);
+    return { totalHours, billableHours };
+  }, [entries]);
 
   const reviewEntry = async (id: string, status: 'approved' | 'rejected') => {
     await apiFetch(`/timesheets/entries/${id}/review`, {
@@ -92,10 +105,245 @@ export const TimesheetsPage: React.FC = () => {
     await loadData();
   };
 
-  if (loading && entries.length === 0 && projects.length === 0) return <PageSkeleton />;
-
   return (
+    <EssSubpageShell
+      title={tr('Timesheet Proyek', 'Project Timesheets')}
+      fab={
+        isEss
+          ? {
+              onClick: () => setShowLogModal(true),
+              label: tr('Catat Jam', 'Log Time'),
+            }
+          : undefined
+      }
+    >
+    {loading && entries.length === 0 && projects.length === 0 ? (
+      <PageSkeleton />
+    ) : isEss ? (
+      <div className="space-y-4">
+        {/* Compact Summary */}
+        <div className="grid grid-cols-2 gap-2.5">
+          <div className="rounded-2xl border border-slate-200 bg-white p-3.5 shadow-xs">
+            <p className="text-[11px] font-medium text-slate-500">{tr('Total Jam', 'Total Hours')}</p>
+            <p className="mt-1 text-lg font-black text-slate-900 tabular-nums">{totals.totalHours}h</p>
+          </div>
+          <div className="rounded-2xl border border-slate-200 bg-white p-3.5 shadow-xs">
+            <p className="text-[11px] font-medium text-slate-500">{tr('Jam Billable', 'Billable Hours')}</p>
+            <p className="mt-1 text-lg font-black text-emerald-700 tabular-nums">{totals.billableHours}h</p>
+          </div>
+        </div>
+
+        {/* Segmented Tabs */}
+        <div className="grid grid-cols-2 rounded-2xl bg-slate-100 p-1 text-xs font-bold">
+          <button
+            type="button"
+            onClick={() => setEssTab('entries')}
+            className={`rounded-xl py-2 transition cursor-pointer ${
+              essTab === 'entries' ? 'bg-white text-slate-900 shadow-xs' : 'text-slate-500'
+            }`}
+          >
+            {tr('Riwayat', 'Entries')} ({entries.length})
+          </button>
+          <button
+            type="button"
+            onClick={() => setEssTab('projects')}
+            className={`rounded-xl py-2 transition cursor-pointer ${
+              essTab === 'projects' ? 'bg-white text-slate-900 shadow-xs' : 'text-slate-500'
+            }`}
+          >
+            {tr('Proyek', 'Projects')} ({projects.length})
+          </button>
+        </div>
+
+        {essTab === 'projects' ? (
+          <div className="space-y-2.5">
+            {projects.length === 0 ? (
+              <div className="rounded-2xl border border-dashed border-slate-200 bg-white p-8 text-center text-xs text-slate-400">
+                {tr('Belum ada proyek timesheet.', 'No timesheet projects yet.')}
+              </div>
+            ) : (
+              projects.map((p) => {
+                const pct = p.budget_hours > 0 ? Math.min(100, Math.round((p.logged_hours / p.budget_hours) * 100)) : 0;
+                return (
+                  <div key={p.id} className="rounded-2xl border border-slate-200 bg-white p-4 shadow-xs space-y-2">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="inline-flex items-center gap-1.5 text-[11px] font-mono font-bold text-violet-700 bg-violet-50 px-2.5 py-0.5 rounded-full">
+                        <FolderKanban size={11} /> {p.code}
+                      </span>
+                      <span className="text-[11px] font-semibold text-slate-500 truncate">{p.client_name || 'Internal'}</span>
+                    </div>
+                    <h3 className="font-bold text-slate-900 text-sm">{p.name}</h3>
+                    <div className="text-xs text-slate-600 flex justify-between items-center">
+                      <span className="tabular-nums">
+                        {p.logged_hours}h {p.budget_hours > 0 ? `/ ${p.budget_hours}h` : ''}
+                      </span>
+                      <span className="font-semibold text-emerald-700">
+                        Rp {Number(p.billable_amount || 0).toLocaleString('id-ID')}
+                      </span>
+                    </div>
+                    {p.budget_hours > 0 && (
+                      <div className="h-1.5 rounded-full bg-slate-100 overflow-hidden">
+                        <div className="h-full bg-violet-500 rounded-full" style={{ width: `${pct}%` }} />
+                      </div>
+                    )}
+                  </div>
+                );
+              })
+            )}
+          </div>
+        ) : (
+          <div className="space-y-2.5">
+            {entries.length === 0 ? (
+              <div className="rounded-2xl border border-dashed border-slate-200 bg-white p-8 text-center text-xs text-slate-400">
+                {tr('Belum ada entri timesheet. Ketuk + Catat Jam untuk mulai.', 'No timesheet entries yet. Tap + Log Time to add one.')}
+              </div>
+            ) : (
+              entries.map((en) => (
+                <div key={en.id} className="rounded-2xl border border-slate-200 bg-white p-3.5 shadow-xs space-y-2">
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="min-w-0">
+                      <div className="flex items-center gap-1.5">
+                        <span className="font-mono text-[11px] font-bold text-violet-700">{en.project_code}</span>
+                        <span className="text-xs font-bold text-slate-900 truncate">{en.project_name}</span>
+                      </div>
+                      <p className="mt-0.5 text-xs text-slate-600 line-clamp-2">
+                        {en.description || tr('Tanpa catatan aktivitas', 'No activity notes')}
+                      </p>
+                    </div>
+                    <span
+                      className={`shrink-0 rounded-full px-2 py-0.5 text-[10px] font-bold uppercase ${
+                        en.status === 'approved'
+                          ? 'bg-emerald-50 text-emerald-700'
+                          : en.status === 'rejected'
+                            ? 'bg-rose-50 text-rose-700'
+                            : 'bg-amber-50 text-amber-700'
+                      }`}
+                    >
+                      {en.status}
+                    </span>
+                  </div>
+                  <div className="flex items-center justify-between pt-1 border-t border-slate-100 text-[11px] text-slate-500">
+                    <div className="flex items-center gap-2">
+                      <span className="font-mono">{en.work_date}</span>
+                      <span>·</span>
+                      <span className="font-bold text-slate-800">{en.hours}h</span>
+                      {en.billable === 1 && (
+                        <span className="rounded bg-emerald-50 px-1.5 py-0.5 text-[10px] font-semibold text-emerald-700">
+                          Billable
+                        </span>
+                      )}
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => deleteEntry(en.id)}
+                      className="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 cursor-pointer"
+                      aria-label={tr('Hapus', 'Delete')}
+                    >
+                      <Trash2 size={14} />
+                    </button>
+                  </div>
+                </div>
+              ))
+            )}
+          </div>
+        )}
+
+        {/* Mobile Log Time Bottom Sheet */}
+        {showLogModal && (
+          <div
+            className="fixed inset-0 z-50 bg-slate-900/50 flex items-end sm:items-center justify-center p-0 sm:p-4"
+            onClick={(e) => {
+              if (e.target === e.currentTarget) setShowLogModal(false);
+            }}
+          >
+            <div className="bg-white w-full max-w-md rounded-t-3xl sm:rounded-3xl shadow-xl overflow-hidden">
+              <div className="flex items-center justify-between px-5 py-4 border-b border-slate-100">
+                <h3 className="text-sm font-bold text-slate-900">{tr('Catat Jam Kerja', 'Log Project Hours')}</h3>
+                <button
+                  type="button"
+                  onClick={() => setShowLogModal(false)}
+                  className="p-1 rounded-full text-slate-400 hover:bg-slate-100 cursor-pointer"
+                >
+                  <X size={18} />
+                </button>
+              </div>
+              <form onSubmit={handleLogEntry} className="p-5 space-y-3.5">
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700 mb-1">{tr('Proyek', 'Project')}</label>
+                  <select
+                    required
+                    value={projectId}
+                    onChange={(e) => setProjectId(e.target.value)}
+                    className="w-full rounded-xl border border-slate-200 px-3 py-2.5 text-sm bg-white"
+                  >
+                    <option value="">{tr('-- Pilih Proyek --', '-- Select Project --')}</option>
+                    {projects.map((p) => (
+                      <option key={p.id} value={p.id}>
+                        [{p.code}] {p.name}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+                <div className="grid grid-cols-2 gap-3">
+                  <div>
+                    <label className="block text-xs font-semibold text-slate-700 mb-1">{tr('Tanggal', 'Date')}</label>
+                    <input
+                      type="date"
+                      required
+                      value={workDate}
+                      onChange={(e) => setWorkDate(e.target.value)}
+                      className="w-full rounded-xl border border-slate-200 px-3 py-2.5 text-sm"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-xs font-semibold text-slate-700 mb-1">{tr('Jam Kerja', 'Hours')}</label>
+                    <input
+                      type="number"
+                      step="0.25"
+                      min="0.25"
+                      max="24"
+                      required
+                      value={hours}
+                      onChange={(e) => setHours(e.target.value)}
+                      className="w-full rounded-xl border border-slate-200 px-3 py-2.5 text-sm"
+                    />
+                  </div>
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700 mb-1">{tr('Aktivitas / Catatan', 'Task / Notes')}</label>
+                  <textarea
+                    rows={2}
+                    value={description}
+                    onChange={(e) => setDescription(e.target.value)}
+                    placeholder={tr('Pekerjaan yang diselesaikan...', 'Work completed...')}
+                    className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm"
+                  />
+                </div>
+                <label className="flex items-center justify-between rounded-xl border border-slate-200 px-3.5 py-2.5 text-xs font-semibold text-slate-700">
+                  <span>{tr('Jam Billable (Ditagihkan ke Klien)', 'Billable Hours')}</span>
+                  <input
+                    type="checkbox"
+                    checked={billable}
+                    onChange={(e) => setBillable(e.target.checked)}
+                    className="h-4 w-4 rounded"
+                  />
+                </label>
+                <button
+                  type="submit"
+                  disabled={!projectId}
+                  style={{ background: palette.gradient, color: palette.onPrimary }}
+                  className="w-full rounded-full py-3 text-xs font-bold shadow-sm disabled:opacity-50 cursor-pointer"
+                >
+                  {tr('Simpan Timesheet', 'Save Entry')}
+                </button>
+              </form>
+            </div>
+          </div>
+        )}
+      </div>
+    ) : (
     <div className="max-w-6xl mx-auto space-y-6 pb-20 md:pb-8">
+      {!window.location.pathname.startsWith('/app/') && (
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h1 className="text-2xl font-bold text-slate-900 flex items-center gap-2">
@@ -120,6 +368,7 @@ export const TimesheetsPage: React.FC = () => {
           </button>
         )}
       </div>
+      )}
 
       {/* Project Summary Cards */}
       <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
@@ -353,5 +602,7 @@ export const TimesheetsPage: React.FC = () => {
         </div>
       )}
     </div>
+    )}
+    </EssSubpageShell>
   );
 };

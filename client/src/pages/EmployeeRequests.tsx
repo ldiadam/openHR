@@ -25,6 +25,7 @@ import { useAuth } from '../context/AuthContext';
 import { CameraModal } from '../components/CameraModal';
 import { PettyCashPanel } from '../components/PettyCashPanel';
 import { MobileDatePicker } from '../components/pickers/MobileDatePicker';
+import { EssFab } from '../components/EssSubpageShell';
 import { MobileTimePicker } from '../components/pickers/MobileTimePicker';
 import { MobileSelect } from '../components/pickers/MobileSelect';
 import { MobileMonthPicker } from '../components/pickers/MobileMonthPicker';
@@ -412,7 +413,7 @@ export const EmployeeRequests: React.FC = () => {
     <div className="max-w-md mx-auto pb-8">
       {/* Colored Hero Header */}
       <div
-        className="px-4 pt-5 pb-6 rounded-b-[28px] md:rounded-3xl shadow-sm"
+        className="sticky top-0 z-30 px-4 pt-5 pb-6 rounded-b-[28px] shadow-sm"
         style={{ background: palette.gradient, color: palette.onPrimary, viewTransitionName: 'ess-hero' }}
       >
         <div className="flex items-center justify-between gap-2">
@@ -436,27 +437,8 @@ export const EmployeeRequests: React.FC = () => {
               <h2 className="text-base font-bold truncate">
                 {currentCard.title}
               </h2>
-              <p className="text-[11px] opacity-85 truncate">
-                {showForm
-                  ? tr('Form pengajuan baru', 'New request form')
-                  : currentCard.description}
-              </p>
             </div>
           </div>
-
-          {view !== 'petty' && !showForm && (
-            <button
-              type="button"
-              onClick={() => {
-                setMsg(null);
-                setShowForm(true);
-              }}
-              className="inline-flex items-center gap-1 rounded-full bg-white/20 hover:bg-white/30 px-3 py-1.5 text-xs font-bold shrink-0 cursor-pointer"
-            >
-              <Plus size={14} />
-              <span>{tr('Ajukan', 'New')}</span>
-            </button>
-          )}
         </div>
 
         {/* Screen 5: Annual Leave Balance Hero */}
@@ -896,18 +878,6 @@ export const EmployeeRequests: React.FC = () => {
                 : tr(`${filteredHistory.length} dari ${history.length} pengajuan`, `${filteredHistory.length} of ${history.length} requests`)}
             </p>
           </div>
-
-          <button
-            type="button"
-            onClick={() => {
-              setMsg(null);
-              setShowForm(true);
-            }}
-            className="flex shrink-0 items-center justify-center gap-1.5 rounded-xl bg-slate-900 px-3 py-2 text-xs font-bold text-white transition hover:bg-slate-800 cursor-pointer"
-          >
-            <Plus size={14} />
-            <span>{tr('Buat Pengajuan', 'New Request')}</span>
-          </button>
         </div>
 
         <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-1">
@@ -1125,6 +1095,15 @@ export const EmployeeRequests: React.FC = () => {
         title={tr('Ambil Foto Nota / Struk', 'Take Receipt / Invoice Photo')}
         facingMode="environment"
       />
+      {view !== 'petty' && !showForm && (
+        <EssFab
+          onClick={() => {
+            setMsg(null);
+            setShowForm(true);
+          }}
+          label={tr('Ajukan', 'New')}
+        />
+      )}
     </div>
   );
 };

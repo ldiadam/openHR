@@ -28,6 +28,7 @@ import { useLanguage } from '../context/LanguageContext';
 import { MobileSelect } from '../components/pickers/MobileSelect';
 import { MobileDatePicker } from '../components/pickers/MobileDatePicker';
 import { ClassicTmsView } from '../components/tasks/ClassicTmsView';
+import { EssSubpageShell } from '../components/EssSubpageShell';
 
 type TaskTab = 'inbox' | 'assigned' | 'approvals' | 'results' | 'all';
 type ActionTab = 'action' | 'handover' | 'reschedule' | 'close';
@@ -81,6 +82,7 @@ export const TasksPage: React.FC = () => {
       return 'classic';
     }
   });
+  const effectiveViewMode = isEssRoute ? 'modern' : viewMode;
   const [tasks, setTasks] = useState<any[]>([]);
   const [counts, setCounts] = useState({ inbox: 0, assigned: 0, approvals: 0, results: 0, overdue: 0, total: 0 });
   const [employees, setEmployees] = useState<any[]>([]);
@@ -190,14 +192,14 @@ export const TasksPage: React.FC = () => {
   }, [tab, priorityFilter, categoryFilter]);
 
   useEffect(() => {
-    if (viewMode === 'modern') {
+    if (effectiveViewMode === 'modern') {
       if (taskId) {
         openDetail(taskId);
       } else {
         setDetail(null);
       }
     }
-  }, [taskId, viewMode]);
+  }, [taskId, effectiveViewMode]);
 
   const openDetail = async (taskId: string) => {
     setDetailLoading(true);
@@ -424,42 +426,21 @@ export const TasksPage: React.FC = () => {
   );
 
   return (
-    <div className={isEssRoute ? 'max-w-md mx-auto pb-8 space-y-4' : 'mx-auto max-w-6xl space-y-4'}>
-      {isEssRoute ? (
-        <div
-          className="px-4 pt-5 pb-5 rounded-b-3xl md:rounded-3xl shadow-sm"
-          style={{ background: palette.gradient, color: palette.onPrimary, viewTransitionName: 'ess-hero' }}
-        >
-          <div className="flex items-center justify-between gap-2">
-            <div className="flex items-center gap-2.5 min-w-0">
-              <button
-                type="button"
-                onClick={() => navigate('/app', { viewTransition: true })}
-                className="w-9 h-9 rounded-full bg-white/15 hover:bg-white/25 flex items-center justify-center shrink-0 cursor-pointer"
-                aria-label={tr('Kembali', 'Back')}
-              >
-                <ArrowLeft size={18} />
-              </button>
-              <div className="min-w-0">
-                <h2 className="text-base font-bold truncate">{tr('Tugas (TMS)', 'Tasks (TMS)')}</h2>
-                <p className="text-[11px] opacity-85 truncate">
-                  {tr('Daftar tugas, progres & persetujuan', 'Task inbox, progress & approvals')}
-                </p>
-              </div>
-            </div>
-            <button
-              type="button"
-              onClick={() => setShowCreate(true)}
-              className="w-9 h-9 rounded-full bg-white/15 hover:bg-white/25 flex items-center justify-center shrink-0 cursor-pointer"
-              title={tr('Buat Tugas Baru', 'New Task')}
-            >
-              <Plus size={18} />
-            </button>
-          </div>
-        </div>
-      ) : null}
+    <EssSubpageShell
+      title={tr('Tugas (TMS)', 'Tasks (TMS)')}
+      fab={
+        isEssRoute && !detail && !showCreate
+          ? {
+              onClick: () => setShowCreate(true),
+              label: tr('Tugas Baru', 'New Task'),
+            }
+          : undefined
+      }
+    >
+    <div className={isEssRoute ? 'space-y-3.5' : 'mx-auto max-w-6xl space-y-4'}>
       {/* Header */}
-      <div className={`${isEssRoute ? 'px-4' : ''} flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between`}>
+      {!isEssRoute && (
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div>
           <h1 className="flex items-center gap-2 text-lg font-black text-slate-900">
             <CheckSquare size={20} className="text-blue-600" />
@@ -503,7 +484,7 @@ export const TasksPage: React.FC = () => {
               {tr('Klasik TMS', 'Classic TMS')}
             </button>
           </div>
-          {viewMode === 'modern' && (
+          {!isEssRoute && viewMode === 'modern' && (
             <button
               type="button"
               onClick={() => setShowCreate(true)}
@@ -515,6 +496,7 @@ export const TasksPage: React.FC = () => {
           )}
         </div>
       </div>
+      )}
 
       {notice && (
         <div
@@ -528,7 +510,7 @@ export const TasksPage: React.FC = () => {
         </div>
       )}
 
-      {viewMode === 'classic' ? (
+      {effectiveViewMode === 'classic' ? (
         <ClassicTmsView
           tasks={tasks}
           loading={loading}
@@ -552,6 +534,46 @@ export const TasksPage: React.FC = () => {
         <>
 
       {/* Tabs + Overdue summary */}
+      {isEssRoute ? (
+        <div className="space-y-2">
+          <div className="flex gap-1.5 overflow-x-auto no-scrollbar pb-0.5">
+            {[
+              { id: 'inbox' as const, label: tr('Masuk', 'Inbox'), count: counts.inbox },
+              { id: 'assigned' as const, label: tr('Diberikan', 'Assigned'), count: counts.assigned },
+              { id: 'approvals' as const, label: tr('Persetujuan', 'Approvals'), count: counts.approvals },
+              { id: 'all' as const, label: tr('Semua', 'All'), count: counts.total },
+            ].map((item) => {
+              const active = tab === item.id;
+              return (
+                <button
+                  key={item.id}
+                  type="button"
+                  onClick={() => setTab(item.id)}
+                  style={active ? { background: palette.gradient, color: palette.onPrimary } : undefined}
+                  className={`shrink-0 inline-flex items-center gap-1.5 rounded-full px-3.5 py-2 text-xs font-bold transition cursor-pointer ${
+                    active ? 'shadow-xs' : 'bg-white border border-slate-200 text-slate-600'
+                  }`}
+                >
+                  <span>{item.label}</span>
+                  <span
+                    className={`rounded-full px-1.5 py-0.5 text-[10px] font-black ${
+                      active ? 'bg-white/20 text-white' : 'bg-slate-100 text-slate-700'
+                    }`}
+                  >
+                    {item.count}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+          {counts.overdue > 0 && (
+            <div className="inline-flex items-center gap-1.5 rounded-full bg-rose-50 border border-rose-200 px-3 py-1 text-[11px] font-bold text-rose-700">
+              <AlertTriangle size={12} />
+              {counts.overdue} {tr('tugas terlambat', 'overdue tasks')}
+            </div>
+          )}
+        </div>
+      ) : (
       <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-slate-200 bg-white p-2">
         <div className="flex flex-wrap gap-1">
           {[
@@ -592,23 +614,24 @@ export const TasksPage: React.FC = () => {
           </div>
         )}
       </div>
+      )}
 
       {/* Filters */}
-      <div className="grid grid-cols-1 gap-2 sm:grid-cols-4">
-        <div className="relative sm:col-span-2">
+      <div className={isEssRoute ? 'grid grid-cols-2 gap-2' : 'grid grid-cols-1 gap-2 sm:grid-cols-4'}>
+        <div className={isEssRoute ? 'relative col-span-2' : 'relative sm:col-span-2'}>
           <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
           <input
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             onKeyDown={(e) => e.key === 'Enter' && loadTasks()}
-            placeholder={tr('Cari nomor referensi, judul, nama, atau detail...', 'Search ref no, title, person, or reference...')}
-            className="w-full rounded-xl border border-slate-200 bg-white py-2 pl-9 pr-3 text-xs focus:border-blue-500 focus:outline-none"
+            placeholder={tr('Cari referensi, judul, atau nama...', 'Search ref no, title, or person...')}
+            className="w-full rounded-xl border border-slate-200 bg-white py-2.5 pl-9 pr-3 text-xs focus:border-blue-500 focus:outline-none"
           />
         </div>
         <select
           value={priorityFilter}
           onChange={(e) => setPriorityFilter(e.target.value)}
-          className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-medium text-slate-700"
+          className="rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-xs font-medium text-slate-700"
         >
           <option value="">{tr('Semua Prioritas', 'All Priorities')}</option>
           <option value="urgent">Urgent</option>
@@ -620,7 +643,7 @@ export const TasksPage: React.FC = () => {
           <select
             value={categoryFilter}
             onChange={(e) => setCategoryFilter(e.target.value)}
-            className="flex-1 rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-medium text-slate-700"
+            className="flex-1 min-w-0 rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-xs font-medium text-slate-700"
           >
             <option value="">{tr('Semua Kategori', 'All Categories')}</option>
             <option value="general">General</option>
@@ -630,14 +653,16 @@ export const TasksPage: React.FC = () => {
             <option value="hr">HR</option>
             <option value="safety">Safety / Compliance</option>
           </select>
-          <button
-            type="button"
-            onClick={loadTasks}
-            className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-slate-600 hover:bg-slate-50"
-            title={tr('Muat ulang', 'Refresh')}
-          >
-            <RefreshCw size={14} />
-          </button>
+          {!isEssRoute && (
+            <button
+              type="button"
+              onClick={loadTasks}
+              className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-slate-600 hover:bg-slate-50"
+              title={tr('Muat ulang', 'Refresh')}
+            >
+              <RefreshCw size={14} />
+            </button>
+          )}
         </div>
       </div>
 
@@ -667,6 +692,46 @@ export const TasksPage: React.FC = () => {
             const isOverdue =
               task.status !== 'approved' && task.status !== 'rejected' && task.due_at && task.due_at < nowCmp;
             const metaEntries = Object.entries(task.reference_meta || {}).filter(([, v]) => Boolean(v));
+            if (isEssRoute) {
+              return (
+                <div
+                  key={task.id}
+                  onClick={() => navigate(`${basePath}/${task.id}`)}
+                  className="cursor-pointer rounded-2xl border border-slate-200 bg-white p-3.5 shadow-xs active:scale-[0.99] transition space-y-2"
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="flex items-center gap-1.5 min-w-0">
+                      <span className="font-mono text-[11px] font-bold text-slate-500 truncate">{task.reference_no}</span>
+                      <span
+                        className={`rounded-full border px-2 py-0.5 text-[10px] font-bold uppercase ${
+                          PRIORITY_BADGE[task.priority] || PRIORITY_BADGE.medium
+                        }`}
+                      >
+                        {task.priority}
+                      </span>
+                    </div>
+                    <span className={`shrink-0 rounded-full border px-2 py-0.5 text-[10px] font-bold ${st.cls}`}>
+                      {tr(st.id, st.en)}
+                    </span>
+                  </div>
+                  <div>
+                    <h3 className="text-sm font-bold text-slate-900 line-clamp-2">{task.title}</h3>
+                    {task.description && (
+                      <p className="mt-0.5 line-clamp-1 text-xs text-slate-500">{task.description}</p>
+                    )}
+                  </div>
+                  <div className="flex items-center justify-between gap-2 pt-2 border-t border-slate-100 text-[11px] text-slate-500">
+                    <span className="font-semibold text-slate-700 truncate">
+                      {task.assignee_name || '-'}
+                    </span>
+                    <div className={`shrink-0 inline-flex items-center gap-1 ${isOverdue ? 'font-bold text-rose-600' : ''}`}>
+                      <Clock size={11} />
+                      <span>{task.due_at}</span>
+                    </div>
+                  </div>
+                </div>
+              );
+            }
             return (
               <div
                 key={task.id}
@@ -1331,5 +1396,6 @@ export const TasksPage: React.FC = () => {
         </>
       )}
     </div>
+    </EssSubpageShell>
   );
 };

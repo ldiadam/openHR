@@ -12,6 +12,24 @@ interface OpenHrApi {
     @POST("api/auth/login")
     suspend fun login(@Body request: LoginRequest): LoginResponse
 
+    @POST("api/auth/login/2fa")
+    suspend fun verify2faLogin(@Body request: Verify2faLoginRequest): LoginResponse
+
+    @GET("api/auth/2fa/status")
+    suspend fun get2faStatus(): TwoFactorStatusResponse
+
+    @POST("api/auth/2fa/setup")
+    suspend fun setup2fa(): TwoFactorSetupResponse
+
+    @POST("api/auth/2fa/verify-setup")
+    suspend fun verifySetup2fa(@Body body: TwoFactorVerifySetupBody): TwoFactorVerifySetupResponse
+
+    @POST("api/auth/2fa/disable")
+    suspend fun disable2fa(@Body body: TwoFactorDisableBody): SimpleMessageResponse
+
+    @POST("api/auth/change-password")
+    suspend fun changePassword(@Body request: ChangePasswordRequest): SimpleMessageResponse
+
     @POST("api/auth/logout")
     suspend fun logout(@Body request: LogoutRequest): SimpleMessageResponse
 
@@ -286,4 +304,61 @@ interface OpenHrApi {
 
     @GET("api/hr/signing-requests")
     suspend fun getSigningRequests(): SigningRequestsResponse
+
+    // Business Travel (SPPD)
+    @GET("api/travel")
+    suspend fun getTravelRequests(): TravelListResponse
+
+    @POST("api/travel")
+    suspend fun createTravelRequest(@Body body: CreateTravelBody): SimpleMessageResponse
+
+    @GET("api/travel/{id}/expenses")
+    suspend fun getTravelExpenses(@Path("id") id: String): TravelExpensesResponse
+
+    @POST("api/travel/{id}/expenses")
+    suspend fun addTravelExpense(@Path("id") id: String, @Body body: AddTravelExpenseBody): SimpleMessageResponse
+
+    // Helpdesk & Tickets
+    @GET("api/tickets")
+    suspend fun getTickets(): TicketsResponse
+
+    @POST("api/tickets")
+    suspend fun createTicket(@Body body: CreateTicketBody): SimpleMessageResponse
+
+    @GET("api/tickets/{id}")
+    suspend fun getTicketDetail(@Path("id") id: String): TicketDetailResponse
+
+    @POST("api/tickets/{id}/reply")
+    suspend fun replyTicket(@Path("id") id: String, @Body body: TicketReplyBody): SimpleMessageResponse
+
+    // Surveys & Polls
+    @GET("api/surveys")
+    suspend fun getSurveys(): SurveysResponse
+
+    @POST("api/surveys/{id}/respond")
+    suspend fun respondSurvey(@Path("id") id: String, @Body body: SurveyRespondBody): SimpleMessageResponse
+
+    // Social Feed & Kudos
+    @GET("api/feed")
+    suspend fun getFeed(): FeedResponse
+
+    @POST("api/feed")
+    suspend fun createFeedPost(@Body body: CreateFeedPostBody): SimpleMessageResponse
+
+    @POST("api/feed/{id}/react")
+    suspend fun reactFeedPost(@Path("id") id: String, @Body body: FeedReactBody): SimpleMessageResponse
+
+    // Employee Directory
+    @GET("api/employees/directory")
+    suspend fun getDirectory(): DirectoryResponse
+
+    // Personal HR Records
+    @GET("api/benefits/plans")
+    suspend fun getBenefitPlans(): BenefitPlansResponse
+
+    @GET("api/training")
+    suspend fun getTrainings(): TrainingListResponse
+
+    @GET("api/disciplinary")
+    suspend fun getDisciplinary(): DisciplinaryListResponse
 }

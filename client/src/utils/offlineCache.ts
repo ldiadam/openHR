@@ -17,15 +17,20 @@ function keyFor(endpoint: string): string {
   return `${CACHE_PREFIX}${currentUserKey()}:${endpoint}`;
 }
 
-export function readCachedGet<T = any>(endpoint: string): T | null {
+export function readCachedEntry<T = any>(endpoint: string): { data: T; at: number } | null {
   try {
     const raw = localStorage.getItem(keyFor(endpoint));
     if (!raw) return null;
     const parsed = JSON.parse(raw);
-    return (parsed?.data as T) ?? null;
+    if (!parsed || parsed.data === undefined) return null;
+    return { data: parsed.data as T, at: Number(parsed.at || 0) };
   } catch {
     return null;
   }
+}
+
+export function readCachedGet<T = any>(endpoint: string): T | null {
+  return readCachedEntry<T>(endpoint)?.data ?? null;
 }
 
 export function writeCachedGet(endpoint: string, data: unknown) {

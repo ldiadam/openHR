@@ -284,14 +284,14 @@ attendanceRoutes.post('/clock', async (c) => {
   // Geofence calculation
   let distanceMeters = 0;
   let geofenceStatus = 'in_geofence';
-  if (emp.branch_lat && emp.branch_lng && latitude && longitude) {
+  if (Number(emp.branch_radius ?? 150) > 0 && emp.branch_lat && emp.branch_lng && latitude && longitude) {
     distanceMeters = calculateDistanceMeters(
       parseFloat(latitude),
       parseFloat(longitude),
       emp.branch_lat,
       emp.branch_lng
     );
-    if (distanceMeters > (emp.branch_radius || 150)) {
+    if (distanceMeters > Number(emp.branch_radius ?? 150)) {
       geofenceStatus = 'out_of_geofence';
     }
   }

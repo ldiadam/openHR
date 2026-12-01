@@ -3,12 +3,14 @@ import { Award, Plus, Target, Star, Pencil, Trash2, X, FileDown, Eye, Search } f
 import { jsPDF } from 'jspdf';
 import { apiFetch } from '../api';
 import { useAuth } from '../context/AuthContext';
+import { EssSubpageShell } from '../components/EssSubpageShell';
 import { useLanguage } from '../context/LanguageContext';
 
 export const PerformancePage: React.FC = () => {
   const { user } = useAuth();
   const { tr } = useLanguage();
-  const canManage = user?.role === 'owner_admin' || user?.role === 'manager';
+  const isEss = window.location.pathname.startsWith('/app/');
+  const canManage = !isEss && (user?.role === 'owner_admin' || user?.role === 'manager');
 
   const [cycles, setCycles] = useState<any[]>([]);
   const [goals, setGoals] = useState<any[]>([]);
@@ -342,7 +344,21 @@ export const PerformancePage: React.FC = () => {
   });
 
   return (
+    <EssSubpageShell
+      title={tr('Kinerja & KPI', 'Performance & KPI')}
+      subtitle={tr('Target, evaluasi & penilaian', 'Goals, reviews & appraisals')}
+      backTo={new URLSearchParams(window.location.search).get('from') === 'profile' ? '/app/profile' : '/app'}
+      fab={
+        isEss && cycles.length > 0
+          ? {
+              onClick: openNewGoal,
+              label: tr('Tambah KPI', 'Add Goal'),
+            }
+          : undefined
+      }
+    >
     <div className="mx-auto max-w-6xl space-y-4">
+      {!window.location.pathname.startsWith('/app/') && (
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div>
           <h1 className="flex items-center gap-2 text-lg font-black text-slate-900">
@@ -366,6 +382,7 @@ export const PerformancePage: React.FC = () => {
           )}
         </div>
       </div>
+      )}
 
       {/* KPI Strip */}
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
@@ -397,12 +414,20 @@ export const PerformancePage: React.FC = () => {
         </div>
       )}
 
-      <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
-        <div className="flex gap-1 rounded-2xl border border-slate-200 bg-white p-1.5 text-xs font-bold w-fit">
-          <button type="button" onClick={() => setTab('reviews')} className={`rounded-xl px-3 py-1.5 ${tab === 'reviews' ? 'bg-slate-900 text-white' : 'text-slate-600'}`}>
+      <div className={isEss ? 'space-y-2.5' : 'flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between'}>
+        <div className={isEss ? 'grid grid-cols-2 rounded-2xl bg-slate-100 p-1 text-xs font-bold' : 'flex gap-1 rounded-2xl border border-slate-200 bg-white p-1.5 text-xs font-bold w-fit'}>
+          <button
+            type="button"
+            onClick={() => setTab('reviews')}
+            className={isEss ? `rounded-xl py-2 transition ${tab === 'reviews' ? 'bg-white text-slate-900 shadow-xs' : 'text-slate-500'}` : `rounded-xl px-3 py-1.5 ${tab === 'reviews' ? 'bg-slate-900 text-white' : 'text-slate-600'}`}
+          >
             {tr('Penilaian', 'Reviews')} ({reviews.length})
           </button>
-          <button type="button" onClick={() => setTab('goals')} className={`rounded-xl px-3 py-1.5 ${tab === 'goals' ? 'bg-slate-900 text-white' : 'text-slate-600'}`}>
+          <button
+            type="button"
+            onClick={() => setTab('goals')}
+            className={isEss ? `rounded-xl py-2 transition ${tab === 'goals' ? 'bg-white text-slate-900 shadow-xs' : 'text-slate-500'}` : `rounded-xl px-3 py-1.5 ${tab === 'goals' ? 'bg-slate-900 text-white' : 'text-slate-600'}`}
+          >
             {tr('Target KPI', 'KPI Goals')} ({goals.length})
           </button>
           {canManage && (
@@ -413,18 +438,22 @@ export const PerformancePage: React.FC = () => {
         </div>
 
         {tab !== 'cycles' && (
-          <div className="flex flex-wrap items-center gap-2">
+          <div className={isEss ? 'grid grid-cols-1 gap-2' : 'flex flex-wrap items-center gap-2'}>
             <div className="relative">
-              <Search size={13} className="absolute left-3 top-2.5 text-slate-400" />
+              <Search size={13} className={isEss ? 'absolute left-3 top-1/2 -translate-y-1/2 text-slate-400' : 'absolute left-3 top-2.5 text-slate-400'} />
               <input
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
                 placeholder={tr('Cari karyawan / KPI...', 'Search employee / KPI...')}
-                className="rounded-xl border border-slate-200 bg-white py-1.5 pl-8 pr-3 text-xs"
+                className={isEss ? 'w-full rounded-xl border border-slate-200 bg-white py-2.5 pl-8 pr-3 text-xs' : 'rounded-xl border border-slate-200 bg-white py-1.5 pl-8 pr-3 text-xs'}
               />
             </div>
             {tab === 'reviews' && (
-              <select value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)} className="rounded-xl border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-700">
+              <select
+                value={statusFilter}
+                onChange={(e) => setStatusFilter(e.target.value)}
+                className={isEss ? 'w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-xs font-semibold text-slate-700' : 'rounded-xl border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-700'}
+              >
                 <option value="all">{tr('Semua Status', 'All Status')}</option>
                 <option value="pending_self">Pending Self</option>
                 <option value="pending_manager">Pending Manager</option>
@@ -767,5 +796,6 @@ export const PerformancePage: React.FC = () => {
         </div>
       )}
     </div>
+    </EssSubpageShell>
   );
 };

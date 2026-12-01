@@ -3,12 +3,14 @@ import { LifeBuoy, Plus, Send, X, Clock } from 'lucide-react';
 import { apiFetch } from '../api';
 import { useAuth } from '../context/AuthContext';
 import { useLanguage } from '../context/LanguageContext';
+import { EssHeroActionButton, EssSubpageShell } from '../components/EssSubpageShell';
 import { PageSkeleton } from '../components/Skeleton';
 
 export const HelpdeskPage: React.FC = () => {
   const { isOwnerAdmin, isManager, isFinance } = useAuth();
   const { tr } = useLanguage();
-  const isStaff = isOwnerAdmin || isManager || isFinance;
+  const isEss = window.location.pathname.startsWith('/app/');
+  const isStaff = !isEss && (isOwnerAdmin || isManager || isFinance);
 
   const [tickets, setTickets] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
@@ -83,8 +85,6 @@ export const HelpdeskPage: React.FC = () => {
     await Promise.all([loadDetail(selectedId), loadTickets()]);
   };
 
-  if (loading && tickets.length === 0) return <PageSkeleton />;
-
   const statusBadge = (s: string) => {
     if (s === 'resolved' || s === 'closed') return 'bg-emerald-50 text-emerald-700';
     if (s === 'in_progress') return 'bg-blue-50 text-blue-700';
@@ -93,7 +93,15 @@ export const HelpdeskPage: React.FC = () => {
   };
 
   return (
+    <EssSubpageShell
+      title={tr('Helpdesk & Tiket', 'Helpdesk & Tickets')}
+      fab={{ onClick: () => setShowNew(true), label: tr('Tiket Baru', 'New Ticket') }}
+    >
+    {loading && tickets.length === 0 ? (
+      <PageSkeleton />
+    ) : (
     <div className="max-w-6xl mx-auto space-y-6 pb-20 md:pb-8">
+      {!isEss && (
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h1 className="text-2xl font-bold text-slate-900 flex items-center gap-2">
@@ -116,9 +124,11 @@ export const HelpdeskPage: React.FC = () => {
           {tr('Buat Tiket Baru', 'Open Ticket')}
         </button>
       </div>
+      )}
 
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
+      <div className={isEss ? 'space-y-3' : 'grid grid-cols-1 lg:grid-cols-12 gap-5'}>
         {/* Ticket List */}
+        {(!isEss || !detail) && (
         <div className="lg:col-span-5 bg-white rounded-2xl border border-slate-200 overflow-hidden shadow-xs">
           <div className="px-4 py-3 border-b border-slate-100 text-xs font-bold uppercase tracking-wider text-slate-500">
             {tr('Daftar Tiket', 'Tickets')} ({tickets.length})
@@ -154,9 +164,23 @@ export const HelpdeskPage: React.FC = () => {
             )}
           </div>
         </div>
+        )}
 
         {/* Thread Detail */}
-        <div className="lg:col-span-7 bg-white rounded-2xl border border-slate-200 flex flex-col min-h-[420px] shadow-xs">
+        {(!isEss || detail) && (
+        <div className="lg:col-span-7 bg-white rounded-2xl border border-slate-200 flex flex-col min-h-[360px] shadow-xs">
+          {isEss && detail && (
+            <button
+              type="button"
+              onClick={() => {
+                setDetail(null);
+                setSelectedId(null);
+              }}
+              className="px-4 py-2.5 border-b border-slate-100 text-left text-xs font-bold text-sky-700 hover:bg-slate-50 cursor-pointer"
+            >
+              {tr('← Kembali ke Daftar Tiket', '← Back to Tickets')}
+            </button>
+          )}
           {!detail ? (
             <div className="flex-1 flex items-center justify-center p-8 text-sm text-slate-400">
               {tr('Pilih tiket di sebelah kiri untuk melihat percakapan.', 'Select a ticket to view the conversation.')}
@@ -253,6 +277,7 @@ export const HelpdeskPage: React.FC = () => {
             </>
           )}
         </div>
+        )}
       </div>
 
       {/* New Ticket Modal */}
@@ -336,5 +361,7 @@ export const HelpdeskPage: React.FC = () => {
         </div>
       )}
     </div>
+    )}
+    </EssSubpageShell>
   );
 };

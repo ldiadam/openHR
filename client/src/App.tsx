@@ -10,12 +10,12 @@ import { LoadingScreen } from './components/LoadingScreen';
 import { Login } from './pages/Login';
 import { ResetPassword } from './pages/ResetPassword';
 
-const EmployeeHome = React.lazy(() => import('./pages/EmployeeHome').then((m) => ({ default: m.EmployeeHome })));
-const EmployeeAttendance = React.lazy(() => import('./pages/EmployeeAttendance').then((m) => ({ default: m.EmployeeAttendance })));
-const EmployeeCalendar = React.lazy(() => import('./pages/EmployeeCalendar').then((m) => ({ default: m.EmployeeCalendar })));
-const EmployeeRequests = React.lazy(() => import('./pages/EmployeeRequests').then((m) => ({ default: m.EmployeeRequests })));
-const EmployeePayslips = React.lazy(() => import('./pages/EmployeePayslips').then((m) => ({ default: m.EmployeePayslips })));
-const EmployeeProfile = React.lazy(() => import('./pages/EmployeeProfile').then((m) => ({ default: m.EmployeeProfile })));
+import { EmployeeHome } from './pages/EmployeeHome';
+import { EmployeeAttendance } from './pages/EmployeeAttendance';
+import { EmployeeCalendar } from './pages/EmployeeCalendar';
+import { EmployeeRequests } from './pages/EmployeeRequests';
+import { EmployeePayslips } from './pages/EmployeePayslips';
+import { EmployeeProfile } from './pages/EmployeeProfile';
 const HRDashboard = React.lazy(() => import('./pages/HRDashboard').then((m) => ({ default: m.HRDashboard })));
 const HREmployees = React.lazy(() => import('./pages/HREmployees').then((m) => ({ default: m.HREmployees })));
 const HREmployeeDetail = React.lazy(() => import('./pages/HREmployeeDetail').then((m) => ({ default: m.HREmployeeDetail })));

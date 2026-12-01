@@ -65,6 +65,8 @@ fun LoginScreen(
     var showQrScanner by remember { mutableStateOf(false) }
     var loading by remember { mutableStateOf(false) }
     var feedback by remember { mutableStateOf<Pair<String, Boolean>?>(null) }
+    var pendingChallengeToken by remember { mutableStateOf<String?>(null) }
+    var twoFaCode by remember { mutableStateOf("") }
 
     val imageLoader = remember(apiClient.okHttpClient) {
         ImageLoader.Builder(context).okHttpClient(apiClient.okHttpClient).build()
@@ -83,7 +85,15 @@ fun LoginScreen(
             feedback = null
             loading = true
             repository.login(targetEmail, targetPassword)
-                .onSuccess { onLoggedIn() }
+                .onSuccess { outcome ->
+                    when (outcome) {
+                        is EssRepository.LoginOutcome.Authenticated -> onLoggedIn()
+                        is EssRepository.LoginOutcome.Requires2fa -> {
+                            twoFaCode = ""
+                            pendingChallengeToken = outcome.challengeToken
+                        }
+                    }
+                }
                 .onFailure { err ->
                     feedback = (err.message ?: tr(lang, "Login gagal", "Login failed")) to true
                 }
@@ -387,6 +397,79 @@ fun LoginScreen(
                                 "Failed to reach server: ${err.message}"
                             ) to true
                         }
+                }
+            }
+        )
+    }
+
+    pendingChallengeToken?.let { challenge ->
+        val localOpenHrEntry = remember(challenge) {
+            id.openhr.ess.util.AuthenticatorVault(context).loadAccounts().firstOrNull { it.isOpenHr }
+        }
+        AlertDialog(
+            onDismissRequest = { pendingChallengeToken = null },
+            containerColor = palette.card,
+            title = {
+                Text(
+                    tr(lang, "Verifikasi 2FA", "2FA Verification"),
+                    fontWeight = FontWeight.Bold,
+                    color = palette.textPrimary
+                )
+            },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text(
+                        tr(
+                            lang,
+                            "Masukkan kode 6 digit dari Authenticator atau kode cadangan Anda.",
+                            "Enter the 6-digit code from your Authenticator or a backup code."
+                        ),
+                        fontSize = 12.sp,
+                        color = palette.textSecondary
+                    )
+                    OutlinedTextField(
+                        value = twoFaCode,
+                        onValueChange = { twoFaCode = it },
+                        label = { Text(tr(lang, "Kode Authenticator", "Authenticator Code")) },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    if (localOpenHrEntry != null) {
+                        OutlinedButton(
+                            onClick = {
+                                twoFaCode = id.openhr.ess.util.TotpGenerator.generateCode(localOpenHrEntry.secret)
+                            },
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Text(tr(lang, "Isi Otomatis dari Authenticator", "Auto-fill from Built-in Authenticator"), fontSize = 12.sp)
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                Button(
+                    enabled = !loading && twoFaCode.isNotBlank(),
+                    onClick = {
+                        scope.launch {
+                            loading = true
+                            repository.verify2faLogin(challenge, twoFaCode)
+                                .onSuccess {
+                                    pendingChallengeToken = null
+                                    onLoggedIn()
+                                }
+                                .onFailure { err ->
+                                    feedback = (err.message ?: tr(lang, "Kode 2FA salah", "Invalid 2FA code")) to true
+                                }
+                            loading = false
+                        }
+                    }
+                ) {
+                    Text(if (loading) "..." else tr(lang, "Verifikasi", "Verify"))
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { pendingChallengeToken = null }) {
+                    Text(tr(lang, "Batal", "Cancel"))
                 }
             }
         )

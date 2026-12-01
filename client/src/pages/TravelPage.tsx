@@ -3,12 +3,14 @@ import { Plane, Plus, Check, X, Receipt, Calendar } from 'lucide-react';
 import { apiFetch, getLocalDateString } from '../api';
 import { useAuth } from '../context/AuthContext';
 import { useLanguage } from '../context/LanguageContext';
+import { EssHeroActionButton, EssSubpageShell } from '../components/EssSubpageShell';
 import { PageSkeleton } from '../components/Skeleton';
 
 export const TravelPage: React.FC = () => {
   const { isOwnerAdmin, isManager, isFinance } = useAuth();
   const { tr } = useLanguage();
-  const canManage = isOwnerAdmin || isManager || isFinance;
+  const isEss = window.location.pathname.startsWith('/app/');
+  const canManage = !isEss && (isOwnerAdmin || isManager || isFinance);
 
   const [requests, setRequests] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
@@ -93,10 +95,16 @@ export const TravelPage: React.FC = () => {
     await Promise.all([openExpenses(activeTravel), loadData()]);
   };
 
-  if (loading && requests.length === 0) return <PageSkeleton />;
-
   return (
+    <EssSubpageShell
+      title={tr('Perjalanan Dinas (SPPD)', 'Business Travel (SPPD)')}
+      fab={{ onClick: () => setShowNew(true), label: tr('Ajukan', 'New') }}
+    >
+    {loading && requests.length === 0 ? (
+      <PageSkeleton />
+    ) : (
     <div className="max-w-6xl mx-auto space-y-6 pb-20 md:pb-8">
+      {!isEss && (
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h1 className="text-2xl font-bold text-slate-900 flex items-center gap-2">
@@ -119,7 +127,68 @@ export const TravelPage: React.FC = () => {
           {tr('Ajukan SPPD', 'New Travel Request')}
         </button>
       </div>
+      )}
 
+      {isEss ? (
+        <div className="space-y-3">
+          {/* Native Mobile Summary KPI */}
+          <div className="grid grid-cols-2 gap-2.5">
+            <div className="rounded-2xl border border-slate-200/80 bg-white p-3.5 text-center shadow-2xs">
+              <div className="text-lg font-black text-slate-900">{requests.length}</div>
+              <div className="text-[11px] text-slate-500">{tr('Total SPPD', 'Total Trips')}</div>
+            </div>
+            <div className="rounded-2xl border border-slate-200/80 bg-white p-3.5 text-center shadow-2xs">
+              <div className="text-sm font-black text-cyan-700 truncate">
+                Rp {requests.reduce((acc, r) => acc + Number(r.per_diem_total || 0) + Number(r.estimated_budget || 0), 0).toLocaleString('id-ID')}
+              </div>
+              <div className="text-[11px] text-slate-500">{tr('Total Estimasi', 'Est. Budget')}</div>
+            </div>
+          </div>
+
+          {requests.length === 0 ? (
+            <div className="rounded-2xl border border-slate-200 bg-white p-8 text-center text-xs text-slate-400">
+              {tr('Belum ada pengajuan SPPD perjalanan dinas.', 'No business travel requests yet.')}
+            </div>
+          ) : (
+            requests.map((r) => (
+              <div
+                key={r.id}
+                onClick={() => openExpenses(r)}
+                className="rounded-2xl border border-slate-200/80 bg-white p-4 shadow-2xs space-y-2.5 active:scale-[0.99] transition cursor-pointer"
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <span className="rounded-lg bg-cyan-50 px-2 py-0.5 font-mono text-[10px] font-bold text-cyan-700">
+                    {r.sppd_number}
+                  </span>
+                  <span
+                    className={`rounded-full px-2.5 py-0.5 text-[10px] font-bold uppercase ${
+                      r.status === 'settled' || r.status === 'approved'
+                        ? 'bg-emerald-50 text-emerald-700'
+                        : r.status === 'rejected'
+                          ? 'bg-rose-50 text-rose-700'
+                          : 'bg-amber-50 text-amber-700'
+                    }`}
+                  >
+                    {r.status}
+                  </span>
+                </div>
+                <div>
+                  <h3 className="font-bold text-sm text-slate-900">{r.destination}</h3>
+                  <p className="text-xs text-slate-500 line-clamp-2 mt-0.5">{r.purpose}</p>
+                </div>
+                <div className="pt-2 border-t border-slate-100 flex items-center justify-between text-[11px]">
+                  <span className="inline-flex items-center gap-1 text-slate-500">
+                    <Calendar size={12} /> {r.departure_date} – {r.return_date}
+                  </span>
+                  <span className="font-bold text-cyan-700">
+                    Rp {(Number(r.per_diem_total || 0) + Number(r.estimated_budget || 0)).toLocaleString('id-ID')}
+                  </span>
+                </div>
+              </div>
+            ))
+          )}
+        </div>
+      ) : (
       <div className="bg-white rounded-2xl border border-slate-200 overflow-hidden shadow-xs">
         <div className="overflow-x-auto">
           <table className="w-full text-left text-xs">
@@ -222,6 +291,7 @@ export const TravelPage: React.FC = () => {
           </table>
         </div>
       </div>
+      )}
 
       {/* New SPPD Modal */}
       {showNew && (
@@ -326,5 +396,7 @@ export const TravelPage: React.FC = () => {
         </div>
       )}
     </div>
+    )}
+    </EssSubpageShell>
   );
 };

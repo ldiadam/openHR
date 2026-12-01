@@ -121,13 +121,15 @@ class ApiClient(private val sessionStore: SessionStore) {
                         val bodyStr = refreshResp.body?.string() ?: return@Authenticator null
                         val parsed = runCatching { json.decodeFromString<LoginResponse>(bodyStr) }.getOrNull()
                             ?: return@Authenticator null
+                        val newToken = parsed.token ?: return@Authenticator null
+                        val newUser = parsed.user ?: return@Authenticator null
                         sessionStore.saveSession(
-                            token = parsed.token,
-                            user = parsed.user,
+                            token = newToken,
+                            user = newUser,
                             refreshToken = parsed.refreshToken ?: refreshToken
                         )
                         return@Authenticator response.request.newBuilder()
-                            .header("Authorization", "Bearer ${parsed.token}")
+                            .header("Authorization", "Bearer $newToken")
                             .build()
                     } else if (refreshResp.code == 401 || refreshResp.code == 403) {
                         sessionStore.clearSession()

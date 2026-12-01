@@ -3,12 +3,15 @@ import { GraduationCap, Plus, CheckCircle2, AlertCircle, Trash2, X, Award } from
 import { apiFetch, getLocalDateString, getToken } from '../api';
 import { useAuth } from '../context/AuthContext';
 import { useLanguage } from '../context/LanguageContext';
+import { EssSubpageShell } from '../components/EssSubpageShell';
 import { TableSkeleton } from '../components/Skeleton';
 import { fileToDownscaledDataUrl } from '../utils/image';
 
 export const TrainingPage: React.FC = () => {
-  const { isOwnerAdmin, isManager } = useAuth();
-  const canManage = isOwnerAdmin || isManager;
+  const { isOwnerAdmin: rawOwnerAdmin, isManager } = useAuth();
+  const isEss = window.location.pathname.startsWith('/app/');
+  const isOwnerAdmin = !isEss && rawOwnerAdmin;
+  const canManage = !isEss && (rawOwnerAdmin || isManager);
   const { tr, formatDate } = useLanguage();
 
   const [tab, setTab] = useState<'trainings' | 'certifications'>('trainings');
@@ -111,7 +114,24 @@ export const TrainingPage: React.FC = () => {
   const today = new Date().toISOString().slice(0, 10);
 
   return (
+    <EssSubpageShell
+      title={tr('Pelatihan Saya', 'My Training')}
+      subtitle={tr('Kursus, sertifikasi & pelatihan', 'Courses, certifications & learning')}
+      backTo="/app/profile"
+      fab={
+        isEss && tab === 'certifications'
+          ? {
+              onClick: () => {
+                if (!certEmpId && employees[0]) setCertEmpId(employees[0].id);
+                setShowCertModal(true);
+              },
+              label: tr('Sertifikat', 'Add Cert'),
+            }
+          : undefined
+      }
+    >
     <div className="space-y-6">
+      {!window.location.pathname.startsWith('/app/') && (
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div>
           <h1 className="text-2xl font-black text-slate-900 tracking-tight flex items-center gap-2">
@@ -132,7 +152,69 @@ export const TrainingPage: React.FC = () => {
               <Plus size={15} /> {tr('Program Baru', 'New Training')}
             </button>
           )}
-          {tab === 'certifications' && (
+          {tab === 'certifications' && isEss && (
+        <div className="space-y-2.5">
+          {!certifications.length ? (
+            <div className="rounded-2xl border border-dashed border-slate-200 bg-white p-8 text-center text-xs text-slate-400">
+              {tr('Belum ada data sertifikasi.', 'No certification records yet.')}
+            </div>
+          ) : (
+            certifications.map((c) => {
+              const expired = c.expires_at && c.expires_at < today;
+              return (
+                <div key={c.id} className="rounded-2xl border border-slate-200 bg-white p-3.5 shadow-2xs space-y-2">
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="min-w-0">
+                      <div className="font-bold text-sm text-slate-900 flex items-center gap-1.5">
+                        <Award size={14} className="text-amber-500 shrink-0" />
+                        <span className="truncate">{c.name}</span>
+                      </div>
+                      <div className="text-xs text-slate-500 mt-0.5">{c.issuing_org || '-'}</div>
+                    </div>
+                    {c.expires_at ? (
+                      <span className={`shrink-0 rounded-full px-2 py-0.5 text-[10px] font-bold ${expired ? 'bg-rose-50 text-rose-700' : 'bg-emerald-50 text-emerald-700'}`}>
+                        {expired ? tr('Kedaluwarsa', 'Expired') : formatDate(c.expires_at)}
+                      </span>
+                    ) : (
+                      <span className="shrink-0 rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-semibold text-slate-600">
+                        {tr('Seumur hidup', 'No expiry')}
+                      </span>
+                    )}
+                  </div>
+                  <div className="flex items-center justify-between pt-2 border-t border-slate-100 text-[11px] text-slate-500">
+                    <span className="font-mono">{c.credential_number || '-'}</span>
+                    <div className="flex items-center gap-3">
+                      {c.file_key && (
+                        <a
+                          href={`/api/training/certifications/${c.id}/file?token=${encodeURIComponent(getToken() || '')}`}
+                          target="_blank"
+                          rel="noreferrer"
+                          className="text-blue-600 font-bold"
+                        >
+                          {tr('Berkas', 'File')}
+                        </a>
+                      )}
+                      <button
+                        type="button"
+                        onClick={async () => {
+                          await apiFetch(`/training/certifications/${c.id}`, { method: 'DELETE' });
+                          load();
+                        }}
+                        className="text-rose-600 cursor-pointer"
+                        aria-label={tr('Hapus', 'Delete')}
+                      >
+                        <Trash2 size={14} />
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              );
+            })
+          )}
+        </div>
+      )}
+
+      {tab === 'certifications' && !isEss && (
             <button
               type="button"
               onClick={() => {
@@ -146,6 +228,7 @@ export const TrainingPage: React.FC = () => {
           )}
         </div>
       </div>
+      )}
 
       {msg && (
         <div className={`p-4 rounded-2xl text-xs flex items-center gap-2 ${msg.type === 'success' ? 'bg-emerald-50 text-emerald-800 border border-emerald-200' : 'bg-rose-50 text-rose-800 border border-rose-200'}`}>
@@ -155,6 +238,28 @@ export const TrainingPage: React.FC = () => {
         </div>
       )}
 
+      {isEss ? (
+        <div className="grid grid-cols-2 rounded-2xl bg-slate-100 p-1 text-xs font-bold">
+          <button
+            type="button"
+            onClick={() => setTab('trainings')}
+            className={`rounded-xl py-2 transition cursor-pointer ${
+              tab === 'trainings' ? 'bg-white text-slate-900 shadow-xs' : 'text-slate-500'
+            }`}
+          >
+            {tr('Pelatihan', 'Trainings')} ({trainings.length})
+          </button>
+          <button
+            type="button"
+            onClick={() => setTab('certifications')}
+            className={`rounded-xl py-2 transition cursor-pointer ${
+              tab === 'certifications' ? 'bg-white text-slate-900 shadow-xs' : 'text-slate-500'
+            }`}
+          >
+            {tr('Sertifikasi', 'Certificates')} ({certifications.length})
+          </button>
+        </div>
+      ) : (
       <div className="flex border-b border-slate-200 gap-6 text-xs font-bold text-slate-500">
         <button
           onClick={() => setTab('trainings')}
@@ -169,8 +274,49 @@ export const TrainingPage: React.FC = () => {
           {tr('Sertifikasi & Lisensi', 'Certifications & Licenses')} ({certifications.length})
         </button>
       </div>
+      )}
 
-      {tab === 'trainings' && (
+      {tab === 'trainings' && isEss && (
+        <div className="space-y-2.5">
+          {loading ? (
+            <div className="space-y-2.5">
+              {[1, 2, 3].map((i) => (
+                <div key={i} className="animate-pulse rounded-2xl border border-slate-200 bg-white p-4 space-y-2">
+                  <div className="h-4 w-20 rounded-full bg-slate-200" />
+                  <div className="h-4 w-3/4 rounded bg-slate-200" />
+                  <div className="h-3 w-1/2 rounded bg-slate-100" />
+                </div>
+              ))}
+            </div>
+          ) : !trainings.length ? (
+            <div className="rounded-2xl border border-dashed border-slate-200 bg-white p-8 text-center text-xs text-slate-400">
+              {tr('Belum ada program pelatihan.', 'No training programs yet.')}
+            </div>
+          ) : (
+            trainings.map((t) => (
+              <div key={t.id} className="rounded-2xl border border-slate-200 bg-white p-3.5 shadow-2xs space-y-2">
+                <div className="flex items-start justify-between gap-2">
+                  <div className="font-bold text-sm text-slate-900">{t.title}</div>
+                  <span className="shrink-0 rounded-full bg-blue-50 px-2.5 py-0.5 text-[10px] font-bold uppercase text-blue-700">
+                    {t.category}
+                  </span>
+                </div>
+                <div className="text-xs text-slate-500">
+                  {t.provider || '-'} {t.location ? `· ${t.location}` : ''}
+                </div>
+                <div className="flex items-center justify-between pt-2 border-t border-slate-100 text-[11px] text-slate-500">
+                  <span>{t.start_date ? formatDate(t.start_date) : '-'} · {t.hours} {tr('Jam', 'Hours')}</span>
+                  <span className="font-semibold text-slate-700">
+                    {t.completed_count}/{t.participant_count} {tr('selesai', 'done')}
+                  </span>
+                </div>
+              </div>
+            ))
+          )}
+        </div>
+      )}
+
+      {tab === 'trainings' && !isEss && (
         <div className="bg-white rounded-3xl border border-slate-200/80 shadow-2xs overflow-hidden">
           <div className="overflow-x-auto">
             <table className="w-full text-left text-xs text-slate-600">
@@ -235,7 +381,69 @@ export const TrainingPage: React.FC = () => {
         </div>
       )}
 
-      {tab === 'certifications' && (
+      {tab === 'certifications' && isEss && (
+        <div className="space-y-2.5">
+          {!certifications.length ? (
+            <div className="rounded-2xl border border-dashed border-slate-200 bg-white p-8 text-center text-xs text-slate-400">
+              {tr('Belum ada data sertifikasi.', 'No certification records yet.')}
+            </div>
+          ) : (
+            certifications.map((c) => {
+              const expired = c.expires_at && c.expires_at < today;
+              return (
+                <div key={c.id} className="rounded-2xl border border-slate-200 bg-white p-3.5 shadow-2xs space-y-2">
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="min-w-0">
+                      <div className="font-bold text-sm text-slate-900 flex items-center gap-1.5">
+                        <Award size={14} className="text-amber-500 shrink-0" />
+                        <span className="truncate">{c.name}</span>
+                      </div>
+                      <div className="text-xs text-slate-500 mt-0.5">{c.issuing_org || '-'}</div>
+                    </div>
+                    {c.expires_at ? (
+                      <span className={`shrink-0 rounded-full px-2 py-0.5 text-[10px] font-bold ${expired ? 'bg-rose-50 text-rose-700' : 'bg-emerald-50 text-emerald-700'}`}>
+                        {expired ? tr('Kedaluwarsa', 'Expired') : formatDate(c.expires_at)}
+                      </span>
+                    ) : (
+                      <span className="shrink-0 rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-semibold text-slate-600">
+                        {tr('Seumur hidup', 'No expiry')}
+                      </span>
+                    )}
+                  </div>
+                  <div className="flex items-center justify-between pt-2 border-t border-slate-100 text-[11px] text-slate-500">
+                    <span className="font-mono">{c.credential_number || '-'}</span>
+                    <div className="flex items-center gap-3">
+                      {c.file_key && (
+                        <a
+                          href={`/api/training/certifications/${c.id}/file?token=${encodeURIComponent(getToken() || '')}`}
+                          target="_blank"
+                          rel="noreferrer"
+                          className="text-blue-600 font-bold"
+                        >
+                          {tr('Berkas', 'File')}
+                        </a>
+                      )}
+                      <button
+                        type="button"
+                        onClick={async () => {
+                          await apiFetch(`/training/certifications/${c.id}`, { method: 'DELETE' });
+                          load();
+                        }}
+                        className="text-rose-600 cursor-pointer"
+                        aria-label={tr('Hapus', 'Delete')}
+                      >
+                        <Trash2 size={14} />
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              );
+            })
+          )}
+        </div>
+      )}
+
+      {tab === 'certifications' && !isEss && (
         <div className="bg-white rounded-3xl border border-slate-200/80 shadow-2xs overflow-hidden">
           <div className="overflow-x-auto">
             <table className="w-full text-left text-xs text-slate-600">
@@ -442,5 +650,6 @@ export const TrainingPage: React.FC = () => {
         </div>
       )}
     </div>
+    </EssSubpageShell>
   );
 };

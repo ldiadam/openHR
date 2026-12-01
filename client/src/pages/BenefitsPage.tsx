@@ -3,9 +3,12 @@ import { HeartHandshake, Plus, Trash2, CheckCircle2, AlertCircle, X } from 'luci
 import { apiFetch } from '../api';
 import { useAuth } from '../context/AuthContext';
 import { useLanguage } from '../context/LanguageContext';
+import { EssSubpageShell } from '../components/EssSubpageShell';
 
 export const BenefitsPage: React.FC = () => {
-  const { isOwnerAdmin } = useAuth();
+  const { isOwnerAdmin: rawOwnerAdmin } = useAuth();
+  const isEss = window.location.pathname.startsWith('/app/');
+  const isOwnerAdmin = rawOwnerAdmin && !isEss;
   const { tr, formatCurrency } = useLanguage();
   const [plans, setPlans] = useState<any[]>([]);
   const [balances, setBalances] = useState<any[]>([]);
@@ -61,7 +64,13 @@ export const BenefitsPage: React.FC = () => {
   };
 
   return (
+    <EssSubpageShell
+      title={tr('Benefit & Plafon', 'My Benefits')}
+      subtitle={tr('Program tunjangan & plafon karyawan', 'Employee benefits & allowances')}
+      backTo="/app/profile"
+    >
     <div className="space-y-6">
+      {!window.location.pathname.startsWith('/app/') && (
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div>
           <h1 className="text-2xl font-black text-slate-900 tracking-tight flex items-center gap-2">
@@ -82,6 +91,7 @@ export const BenefitsPage: React.FC = () => {
           </button>
         )}
       </div>
+      )}
 
       {msg && (
         <div className={`p-4 rounded-2xl text-xs flex items-center gap-2 ${msg.type === 'success' ? 'bg-emerald-50 text-emerald-800 border border-emerald-200' : 'bg-rose-50 text-rose-800 border border-rose-200'}`}>
@@ -92,21 +102,21 @@ export const BenefitsPage: React.FC = () => {
       )}
 
       {balances.length > 0 && (
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+        <div className={isEss ? 'space-y-2.5' : 'grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4'}>
           {balances.map((b) => {
             const pct = b.annual_limit > 0 ? Math.min(100, Math.round((b.used_amount / b.annual_limit) * 100)) : 0;
             return (
-              <div key={b.id} className="rounded-3xl border border-slate-200 bg-white p-5 space-y-2 shadow-2xs">
-                <div className="flex items-center justify-between">
-                  <span className="font-bold text-sm text-slate-900">{b.name}</span>
-                  <span className="rounded-full bg-emerald-50 px-2.5 py-0.5 text-[10px] font-bold text-emerald-700">{b.category}</span>
+              <div key={b.id} className="rounded-2xl border border-slate-200 bg-white p-4 space-y-2 shadow-2xs">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="font-bold text-sm text-slate-900 truncate">{b.name}</span>
+                  <span className="shrink-0 rounded-full bg-emerald-50 px-2.5 py-0.5 text-[10px] font-bold text-emerald-700">{b.category}</span>
                 </div>
-                <div className="text-lg font-black text-emerald-600">{formatCurrency(b.remaining_amount)}</div>
+                <div className="text-lg font-black text-emerald-600 tabular-nums">{formatCurrency(b.remaining_amount)}</div>
                 <div className="text-[11px] text-slate-500">
                   {tr('Terpakai', 'Used')}: {formatCurrency(b.used_amount)} / {formatCurrency(b.annual_limit)}
                 </div>
                 <div className="h-2 w-full rounded-full bg-slate-100 overflow-hidden">
-                  <div className="h-full bg-emerald-500" style={{ width: `${pct}%` }} />
+                  <div className="h-full bg-emerald-500 rounded-full" style={{ width: `${pct}%` }} />
                 </div>
               </div>
             );
@@ -114,6 +124,34 @@ export const BenefitsPage: React.FC = () => {
         </div>
       )}
 
+      {isEss ? (
+        <div className="space-y-2.5">
+          <div className="text-xs font-bold text-slate-700 px-0.5">{tr('Daftar Plafon Benefit', 'Benefit Plans')}</div>
+          {!plans.length ? (
+            <div className="rounded-2xl border border-dashed border-slate-200 bg-white p-8 text-center text-xs text-slate-400">
+              {tr('Belum ada plafon benefit.', 'No benefit plans configured yet.')}
+            </div>
+          ) : (
+            plans.map((p) => (
+              <div key={p.id} className="rounded-2xl border border-slate-200 bg-white p-3.5 shadow-2xs space-y-1.5">
+                <div className="flex items-start justify-between gap-2">
+                  <div className="min-w-0">
+                    <div className="font-bold text-sm text-slate-900 truncate">{p.name}</div>
+                    {p.description && <div className="text-[11px] text-slate-500 line-clamp-2 mt-0.5">{p.description}</div>}
+                  </div>
+                  <span className="shrink-0 font-black text-xs text-emerald-700 bg-emerald-50 px-2.5 py-1 rounded-full">
+                    {formatCurrency(p.annual_limit)}
+                  </span>
+                </div>
+                <div className="flex items-center justify-between pt-1.5 border-t border-slate-100 text-[11px] text-slate-500">
+                  <span className="font-mono font-semibold text-slate-700">{p.category}</span>
+                  <span>{p.level_name ? `${p.level_code} · ${p.level_name}` : tr('Semua Karyawan', 'All Employees')}</span>
+                </div>
+              </div>
+            ))
+          )}
+        </div>
+      ) : (
       <div className="bg-white rounded-3xl border border-slate-200/80 shadow-2xs overflow-hidden">
         <div className="overflow-x-auto">
           <table className="w-full text-left text-xs text-slate-600">
@@ -164,6 +202,7 @@ export const BenefitsPage: React.FC = () => {
           </table>
         </div>
       </div>
+      )}
 
       {showModal && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4" onClick={(e) => e.target === e.currentTarget && setShowModal(false)}>
@@ -207,5 +246,6 @@ export const BenefitsPage: React.FC = () => {
         </div>
       )}
     </div>
+    </EssSubpageShell>
   );
 };

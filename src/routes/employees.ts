@@ -14,6 +14,7 @@ import { decodeBase64Image, deleteFile, getFile, normalizeStoredImage, putFile }
 import { makeId } from '../utils/id';
 import { signBadgeToken } from '../utils/id-card-token';
 import { triggerWebhookInBackground } from '../services/outbound-webhooks';
+import { getEmployeeLevelContext } from '../services/employee-levels';
 
 export interface EmployeeCardLink {
   type: string;
@@ -110,13 +111,18 @@ employeeRoutes.get('/', async (c) => {
   return c.json({ employees: sanitized });
 });
 
-// 1b. Sanitized Employee Directory + Digital ID Cards (visible to all authenticated staff)
+// 1b. Sanitized Employee Directory + Digital ID Cards (visible to all authenticated staff, level-gated)
 employeeRoutes.get('/directory', async (c) => {
+  const user = c.get('user');
+  const isPrivileged = ['admin', 'hr_admin', 'director', 'owner'].includes(user.role);
+  const actorCtx = isPrivileged ? null : await getEmployeeLevelContext(c.env.DB, user);
+  const maxVisibleRank = actorCtx?.level?.rank ?? 10;
+
   const rows = await c.env.DB.prepare(
     `SELECT e.id, e.nik, e.full_name, e.job_title, e.employment_status, e.lifecycle_status,
             e.join_date, e.company_email, e.phone, e.photo_key, e.card_uuid, e.card_bio, e.card_links_json,
             d.name as department_name, b.name as branch_name,
-            l.code as level_code, l.name as level_name, l.color as level_color
+            l.code as level_code, l.name as level_name, l.color as level_color, l.rank as level_rank
      FROM employees e
      LEFT JOIN departments d ON e.department_id = d.id
      LEFT JOIN branches b ON e.branch_id = b.id
@@ -127,6 +133,9 @@ employeeRoutes.get('/directory', async (c) => {
 
   const directory: any[] = [];
   for (const emp of rows.results || []) {
+    if (!isPrivileged && emp.level_rank != null && Number(emp.level_rank) > maxVisibleRank) {
+      continue;
+    }
     let cardUuid = emp.card_uuid as string | null;
     if (!cardUuid) {
       cardUuid = crypto.randomUUID();

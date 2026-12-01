@@ -15,6 +15,7 @@ import {
   Camera,
   Trash2,
   IdCard,
+  ArrowLeft,
 } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
@@ -24,6 +25,7 @@ import { apiFetch, getToken } from '../api';
 import { fileToDownscaledDataUrl } from '../utils/image';
 import { PageSkeleton } from '../components/Skeleton';
 import { EmployeeIdCardModal } from '../components/EmployeeIdCardModal';
+import { TwoFactorModal } from '../components/TwoFactorModal';
 import { apiFetchCached } from '../utils/offlineCache';
 import { BANK_DIRECTORY, getBankPrefill } from '../utils/banks';
 import { MobileSelect } from '../components/pickers/MobileSelect';
@@ -38,12 +40,19 @@ const BankRow = ({ label, value, mono }: { label: string; value?: string | null;
 export const EmployeeProfile: React.FC = () => {
   const { user, logout } = useAuth();
   const { t, tr, formatDate } = useLanguage();
-  const { companyName, palette } = useCompany();
+  const { companyName, palette, isModuleEnabled } = useCompany();
   const [openSection, setOpenSection] = useState<'profile' | 'identity' | 'bank' | 'contact' | 'bpjs' | null>('profile');
   const [profile, setProfile] = useState<any>(null);
   const [loading, setLoading] = useState(true);
   const [uploadingPhoto, setUploadingPhoto] = useState(false);
   const [showIdCard, setShowIdCard] = useState(false);
+  const [show2faModal, setShow2faModal] = useState(false);
+  const [showChangePasswordModal, setShowChangePasswordModal] = useState(false);
+  const [currentPassword, setCurrentPassword] = useState('');
+  const [newPassword, setNewPassword] = useState('');
+  const [confirmNewPassword, setConfirmNewPassword] = useState('');
+  const [changingPassword, setChangingPassword] = useState(false);
+  const [passwordMsg, setPasswordMsg] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
   const photoInputRef = React.useRef<HTMLInputElement>(null);
 
   const handlePhotoUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -186,10 +195,6 @@ export const EmployeeProfile: React.FC = () => {
     }, 2000);
   };
 
-  if (loading) {
-    return <PageSkeleton cards={3} rows={5} />;
-  }
-
   const hasBpjsKes = Boolean(profile?.bpjs_kesehatan_number);
   const hasBpjsTk = Boolean(profile?.bpjs_tk_number) && Boolean(profile?.has_bpjs_tk);
 
@@ -197,12 +202,21 @@ export const EmployeeProfile: React.FC = () => {
     <div className="max-w-md mx-auto pb-8">
       {/* Curved Colored Profile Hero */}
       <div
-        className="px-6 pt-8 pb-12 rounded-b-[32px] md:rounded-3xl relative overflow-hidden text-center shadow-sm"
+        className="px-6 pt-8 pb-12 rounded-b-[32px] relative overflow-hidden text-center shadow-sm"
         style={{ background: palette.gradient, color: palette.onPrimary, viewTransitionName: 'ess-hero' }}
       >
         {/* Subtle decorative circles */}
         <div className="pointer-events-none absolute -right-12 -top-12 w-44 h-44 rounded-full border border-white/15" />
         <div className="pointer-events-none absolute -left-10 bottom-0 w-36 h-36 rounded-full border border-white/10" />
+
+        <Link
+          to="/app"
+          viewTransition
+          className="absolute left-4 top-4 z-20 w-9 h-9 rounded-full bg-white/15 hover:bg-white/25 flex items-center justify-center"
+          aria-label="Back"
+        >
+          <ArrowLeft size={18} />
+        </Link>
 
         <div className="relative z-10 flex flex-col items-center">
           <div className="relative">
@@ -269,6 +283,9 @@ export const EmployeeProfile: React.FC = () => {
 
       {/* Grouped White Action Menu */}
       <div className="-mt-6 px-4 relative z-20 space-y-3">
+        {loading ? (
+          <PageSkeleton rows={4} />
+        ) : (
         <div className="bg-white rounded-3xl border border-slate-100 shadow-[0_8px_24px_rgba(15,23,42,0.06)] divide-y divide-slate-100 overflow-hidden">
           {/* 1. Profilku */}
           <div>
@@ -687,10 +704,60 @@ export const EmployeeProfile: React.FC = () => {
             </div>
           )}
 
-          {/* 6. Ubah Password */}
-          <Link
-            to="/reset-password"
-            className="w-full px-4 py-3.5 flex items-center justify-between gap-3 text-left hover:bg-slate-50/70 transition"
+          {/* 5b. Catatan & Fasilitas Saya (My HR Records) */}
+          {[
+            { label: tr('Benefit & Plafon', 'My Benefits'), to: '/app/benefits', show: isModuleEnabled('benefits') },
+            { label: tr('Pelatihan & Sertifikasi', 'My Training & Certs'), to: '/app/training', show: isModuleEnabled('training') },
+            { label: tr('Aset Saya', 'My Assets'), to: '/app/assets?from=profile', show: isModuleEnabled('assets') },
+            { label: tr('Kinerja & KPI', 'My Performance'), to: '/app/performance?from=profile', show: isModuleEnabled('performance') },
+            { label: tr('Riwayat SP', 'Disciplinary Records'), to: '/app/disciplinary', show: isModuleEnabled('disciplinary') },
+          ]
+            .filter((item) => item.show)
+            .map((item) => (
+              <Link
+                key={item.to}
+                to={item.to}
+                viewTransition
+                className="w-full px-4 py-3.5 flex items-center justify-between gap-3 text-left hover:bg-slate-50/70 transition"
+              >
+                <div className="flex items-center gap-3 min-w-0">
+                  <span className="w-9 h-9 rounded-full bg-slate-100 text-slate-600 flex items-center justify-center shrink-0">
+                    <Shield size={17} />
+                  </span>
+                  <span className="text-sm font-semibold text-slate-900">{item.label}</span>
+                </div>
+                <ChevronRight size={16} className="text-slate-400 shrink-0" />
+              </Link>
+            ))}
+
+          {/* 6. Autentikasi Dua Faktor (2FA) */}
+          <button
+            type="button"
+            onClick={() => setShow2faModal(true)}
+            className="w-full px-4 py-3.5 flex items-center justify-between gap-3 text-left hover:bg-slate-50/70 transition cursor-pointer"
+          >
+            <div className="flex items-center gap-3 min-w-0">
+              <span className="w-9 h-9 rounded-full bg-blue-50 text-blue-600 flex items-center justify-center shrink-0">
+                <Shield size={18} />
+              </span>
+              <span className="text-sm font-semibold text-slate-900">
+                {tr('Autentikasi 2FA (Authenticator)', 'Two-Factor Auth (2FA)')}
+              </span>
+            </div>
+            <ChevronRight size={16} className="text-slate-400 shrink-0" />
+          </button>
+
+          {/* 7. Ubah Password */}
+          <button
+            type="button"
+            onClick={() => {
+              setCurrentPassword('');
+              setNewPassword('');
+              setConfirmNewPassword('');
+              setPasswordMsg(null);
+              setShowChangePasswordModal(true);
+            }}
+            className="w-full px-4 py-3.5 flex items-center justify-between gap-3 text-left hover:bg-slate-50/70 transition cursor-pointer"
           >
             <div className="flex items-center gap-3 min-w-0">
               <span className="w-9 h-9 rounded-full bg-slate-100 text-slate-600 flex items-center justify-center shrink-0">
@@ -699,7 +766,7 @@ export const EmployeeProfile: React.FC = () => {
               <span className="text-sm font-semibold text-slate-900">{tr('Ubah Password', 'Change Password')}</span>
             </div>
             <ChevronRight size={16} className="text-slate-400 shrink-0" />
-          </Link>
+          </button>
 
           {/* 7. Keluar */}
           <button
@@ -716,6 +783,7 @@ export const EmployeeProfile: React.FC = () => {
             <ChevronRight size={16} className="text-rose-300 shrink-0" />
           </button>
         </div>
+        )}
       </div>
       <EmployeeIdCardModal
         isOpen={showIdCard}
@@ -728,6 +796,134 @@ export const EmployeeProfile: React.FC = () => {
           )
         }
       />
+      <TwoFactorModal isOpen={show2faModal} onClose={() => setShow2faModal(false)} />
+
+      {showChangePasswordModal && (
+        <div
+          className="fixed inset-0 z-50 bg-slate-900/50 flex items-end sm:items-center justify-center p-0 sm:p-4"
+          onClick={(e) => {
+            if (e.target === e.currentTarget) setShowChangePasswordModal(false);
+          }}
+        >
+          <div className="bg-white w-full max-w-md rounded-t-3xl sm:rounded-3xl shadow-xl overflow-hidden">
+            <div className="flex items-center justify-between px-5 py-4 border-b border-slate-100">
+              <h3 className="text-sm font-bold text-slate-900">
+                {tr('Ubah Kata Sandi', 'Change Password')}
+              </h3>
+              <button
+                type="button"
+                onClick={() => setShowChangePasswordModal(false)}
+                className="p-1 rounded-full text-slate-400 hover:bg-slate-100 cursor-pointer"
+              >
+                ✕
+              </button>
+            </div>
+            <form
+              onSubmit={async (e) => {
+                e.preventDefault();
+                setPasswordMsg(null);
+                if (newPassword.length < 6) {
+                  setPasswordMsg({
+                    type: 'error',
+                    text: tr('Kata sandi baru minimal 6 karakter.', 'New password must be at least 6 characters.'),
+                  });
+                  return;
+                }
+                if (newPassword !== confirmNewPassword) {
+                  setPasswordMsg({
+                    type: 'error',
+                    text: tr('Konfirmasi kata sandi tidak cocok.', 'New passwords do not match.'),
+                  });
+                  return;
+                }
+                setChangingPassword(true);
+                try {
+                  const res = await apiFetch('/auth/change-password', {
+                    method: 'POST',
+                    body: JSON.stringify({ currentPassword, newPassword }),
+                  });
+                  setPasswordMsg({
+                    type: 'success',
+                    text: res?.message || tr('Kata sandi berhasil diperbarui.', 'Password updated.'),
+                  });
+                  setCurrentPassword('');
+                  setNewPassword('');
+                  setConfirmNewPassword('');
+                  setTimeout(() => setShowChangePasswordModal(false), 1100);
+                } catch (err: any) {
+                  setPasswordMsg({
+                    type: 'error',
+                    text: err?.message || tr('Gagal memperbarui kata sandi.', 'Failed to update password.'),
+                  });
+                } finally {
+                  setChangingPassword(false);
+                }
+              }}
+              className="p-5 space-y-3.5"
+            >
+              {passwordMsg && (
+                <div
+                  className={`rounded-xl border px-3 py-2 text-xs font-semibold ${
+                    passwordMsg.type === 'success'
+                      ? 'border-emerald-200 bg-emerald-50 text-emerald-800'
+                      : 'border-rose-200 bg-rose-50 text-rose-800'
+                  }`}
+                >
+                  {passwordMsg.text}
+                </div>
+              )}
+              <div>
+                <label className="block text-xs font-semibold text-slate-700 mb-1">
+                  {tr('Kata Sandi Saat Ini', 'Current Password')}
+                </label>
+                <input
+                  type="password"
+                  required
+                  value={currentPassword}
+                  onChange={(e) => setCurrentPassword(e.target.value)}
+                  className="w-full rounded-xl border border-slate-200 px-3 py-2.5 text-sm"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-semibold text-slate-700 mb-1">
+                  {tr('Kata Sandi Baru (min. 6 karakter)', 'New Password (min. 6 chars)')}
+                </label>
+                <input
+                  type="password"
+                  required
+                  minLength={6}
+                  value={newPassword}
+                  onChange={(e) => setNewPassword(e.target.value)}
+                  className="w-full rounded-xl border border-slate-200 px-3 py-2.5 text-sm"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-semibold text-slate-700 mb-1">
+                  {tr('Konfirmasi Kata Sandi Baru', 'Confirm New Password')}
+                </label>
+                <input
+                  type="password"
+                  required
+                  minLength={6}
+                  value={confirmNewPassword}
+                  onChange={(e) => setConfirmNewPassword(e.target.value)}
+                  className="w-full rounded-xl border border-slate-200 px-3 py-2.5 text-sm"
+                />
+              </div>
+              <button
+                type="submit"
+                disabled={changingPassword}
+                style={{ background: palette.gradient, color: palette.onPrimary }}
+                className="w-full rounded-full py-3 text-xs font-bold shadow-sm disabled:opacity-60 cursor-pointer"
+              >
+                {changingPassword
+                  ? tr('Menyimpan...', 'Saving...')
+                  : tr('Simpan Kata Sandi Baru', 'Update Password')}
+              </button>
+            </form>
+          </div>
+        </div>
+      )}
     </div>
   );
 };

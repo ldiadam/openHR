@@ -52,9 +52,58 @@ data class LoginRequest(
 
 @Serializable
 data class LoginResponse(
-    val token: String,
+    val token: String? = null,
     val refreshToken: String? = null,
-    val user: UserSession
+    val user: UserSession? = null,
+    @Serializable(with = FlexibleBooleanSerializer::class) val requires2fa: Boolean = false,
+    val challengeToken: String? = null,
+    val email: String? = null
+)
+
+@Serializable
+data class Verify2faLoginRequest(
+    val challengeToken: String,
+    val code: String,
+    val client: String = "mobile",
+    val deviceLabel: String? = null
+)
+
+@Serializable
+data class TwoFactorStatusResponse(
+    @Serializable(with = FlexibleBooleanSerializer::class) val enabled: Boolean = false,
+    val backupCodesRemaining: Int = 0
+)
+
+@Serializable
+data class TwoFactorSetupResponse(
+    val secret: String = "",
+    val issuer: String = "openHR",
+    val account: String = "",
+    val otpauthUri: String = ""
+)
+
+@Serializable
+data class TwoFactorVerifySetupBody(
+    val code: String
+)
+
+@Serializable
+data class TwoFactorVerifySetupResponse(
+    @Serializable(with = FlexibleBooleanSerializer::class) val enabled: Boolean = false,
+    val backupCodes: List<String> = emptyList(),
+    val message: String? = null
+)
+
+@Serializable
+data class TwoFactorDisableBody(
+    val password: String,
+    val code: String
+)
+
+@Serializable
+data class ChangePasswordRequest(
+    val currentPassword: String,
+    val newPassword: String
 )
 
 @Serializable
@@ -176,7 +225,16 @@ data class ModulesConfig(
     @Serializable(with = FlexibleBooleanSerializer::class) val payroll: Boolean = true,
     @Serializable(with = FlexibleBooleanSerializer::class) val claims: Boolean = true,
     @Serializable(with = FlexibleBooleanSerializer::class) val petty_cash: Boolean = true,
-    @Serializable(with = FlexibleBooleanSerializer::class) val announcements: Boolean = true
+    @Serializable(with = FlexibleBooleanSerializer::class) val announcements: Boolean = true,
+    @Serializable(with = FlexibleBooleanSerializer::class) val tasks: Boolean = true,
+    @Serializable(with = FlexibleBooleanSerializer::class) val travel: Boolean = true,
+    @Serializable(with = FlexibleBooleanSerializer::class) val helpdesk: Boolean = true,
+    @Serializable(with = FlexibleBooleanSerializer::class) val surveys: Boolean = true,
+    @Serializable(with = FlexibleBooleanSerializer::class) val feed: Boolean = true,
+    @Serializable(with = FlexibleBooleanSerializer::class) val directory: Boolean = true,
+    @Serializable(with = FlexibleBooleanSerializer::class) val benefits: Boolean = true,
+    @Serializable(with = FlexibleBooleanSerializer::class) val training: Boolean = true,
+    @Serializable(with = FlexibleBooleanSerializer::class) val disciplinary: Boolean = true
 )
 
 @Serializable
@@ -1029,4 +1087,227 @@ data class SigningRequestItem(
     val signer_signed: Int = 0,
     val document_count: Int = 0,
     val created_at: String? = null
+)
+
+// Business Travel (SPPD)
+@Serializable
+data class TravelListResponse(
+    val requests: List<TravelRequestItem> = emptyList()
+)
+
+@Serializable
+data class TravelRequestItem(
+    val id: String,
+    val sppd_number: String = "",
+    val employee_id: String = "",
+    val full_name: String? = null,
+    val destination: String = "",
+    val purpose: String = "",
+    val start_date: String = "",
+    val end_date: String = "",
+    val per_diem_amount: Double = 0.0,
+    val estimated_cost: Double = 0.0,
+    val status: String = "pending"
+)
+
+@Serializable
+data class CreateTravelBody(
+    val destination: String,
+    val purpose: String,
+    val start_date: String,
+    val end_date: String,
+    val per_diem_amount: Double = 0.0,
+    val estimated_cost: Double = 0.0
+)
+
+@Serializable
+data class TravelExpensesResponse(
+    val expenses: List<TravelExpenseItem> = emptyList()
+)
+
+@Serializable
+data class TravelExpenseItem(
+    val id: String,
+    val category: String = "transport",
+    val description: String = "",
+    val amount: Double = 0.0,
+    val expense_date: String = ""
+)
+
+@Serializable
+data class AddTravelExpenseBody(
+    val category: String,
+    val description: String,
+    val amount: Double,
+    val expense_date: String
+)
+
+// Helpdesk & Tickets
+@Serializable
+data class TicketsResponse(
+    val tickets: List<TicketItem> = emptyList()
+)
+
+@Serializable
+data class TicketItem(
+    val id: String,
+    val ticket_no: String = "",
+    val subject: String = "",
+    val category: String = "hr",
+    val priority: String = "medium",
+    val status: String = "open",
+    val requester_name: String? = null,
+    val created_at: String = ""
+)
+
+@Serializable
+data class TicketMessageItem(
+    val id: String = "",
+    val sender_name: String? = null,
+    val message: String = "",
+    val created_at: String = ""
+)
+
+@Serializable
+data class TicketDetailResponse(
+    val ticket: TicketItem,
+    val messages: List<TicketMessageItem> = emptyList()
+)
+
+@Serializable
+data class CreateTicketBody(
+    val subject: String,
+    val category: String = "hr",
+    val priority: String = "medium",
+    val message: String
+)
+
+@Serializable
+data class TicketReplyBody(
+    val message: String
+)
+
+// Surveys & Polls
+@Serializable
+data class SurveysResponse(
+    val surveys: List<SurveyItem> = emptyList()
+)
+
+@Serializable
+data class SurveyItem(
+    val id: String,
+    val title: String = "",
+    val description: String? = null,
+    val survey_type: String = "poll",
+    val status: String = "active",
+    val options: List<String> = emptyList(),
+    @Serializable(with = FlexibleBooleanSerializer::class) val has_responded: Boolean = false,
+    val my_choice: String? = null,
+    val my_score: Int? = null,
+    val response_count: Int = 0
+)
+
+@Serializable
+data class SurveyRespondBody(
+    val choice: String? = null,
+    val score: Int? = null,
+    val comment: String? = null
+)
+
+// Social Feed & Kudos
+@Serializable
+data class FeedResponse(
+    val posts: List<FeedPostItem> = emptyList()
+)
+
+@Serializable
+data class FeedPostItem(
+    val id: String,
+    val post_type: String = "update",
+    val author_name: String? = null,
+    val recipient_name: String? = null,
+    val badge: String? = null,
+    val content: String = "",
+    @Serializable(with = FlexibleBooleanSerializer::class) val is_pinned: Boolean = false,
+    val like_count: Int = 0,
+    val comment_count: Int = 0,
+    val my_reaction: String? = null,
+    val created_at: String = ""
+)
+
+@Serializable
+data class CreateFeedPostBody(
+    val post_type: String = "update",
+    val content: String,
+    val recipient_id: String? = null,
+    val badge: String? = null
+)
+
+@Serializable
+data class FeedReactBody(
+    val reaction: String = "like"
+)
+
+// Employee Directory
+@Serializable
+data class DirectoryResponse(
+    val directory: List<DirectoryEmployeeItem> = emptyList()
+)
+
+@Serializable
+data class DirectoryEmployeeItem(
+    val id: String,
+    val nik: String? = null,
+    val full_name: String = "",
+    val job_title: String? = null,
+    val department_name: String? = null,
+    val branch_name: String? = null,
+    val company_email: String? = null,
+    val phone: String? = null,
+    val photo_url: String? = null
+)
+
+// Personal HR Records (Benefits, Training, Disciplinary)
+@Serializable
+data class BenefitPlansResponse(
+    val plans: List<BenefitPlanItem> = emptyList()
+)
+
+@Serializable
+data class BenefitPlanItem(
+    val id: String,
+    val name: String = "",
+    val category: String = "medical",
+    val annual_cap: Double = 0.0,
+    val description: String? = null
+)
+
+@Serializable
+data class TrainingListResponse(
+    val trainings: List<TrainingItem> = emptyList()
+)
+
+@Serializable
+data class TrainingItem(
+    val id: String,
+    val title: String = "",
+    val provider: String? = null,
+    val start_date: String? = null,
+    val end_date: String? = null,
+    val status: String = "scheduled"
+)
+
+@Serializable
+data class DisciplinaryListResponse(
+    val records: List<DisciplinaryItem> = emptyList()
+)
+
+@Serializable
+data class DisciplinaryItem(
+    val id: String,
+    val warning_level: String = "SP1",
+    val reason: String = "",
+    val issued_date: String = "",
+    val valid_until: String? = null,
+    val status: String = "active"
 )

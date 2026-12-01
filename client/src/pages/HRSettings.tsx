@@ -48,6 +48,7 @@ export const HRSettings: React.FC = () => {
   const { refreshCompany, updateCompanyLocal } = useCompany();
   const [activeTab, setActiveTab] = useState<'payroll' | 'attendance' | 'branches' | 'company' | 'modules' | 'templates' | 'audit' | 'departments' | 'notifications'>('payroll');
   const [modulesConfig, setModulesConfig] = useState<ModulesConfig>({ ...DEFAULT_MODULES_CONFIG });
+  const [required2faRoles, setRequired2faRoles] = useState<string[]>([]);
   const [docusealConfigured, setDocusealConfigured] = useState(false);
   const [purelymailConfigured, setPurelymailConfigured] = useState(false);
   const [savingModules, setSavingModules] = useState(false);
@@ -120,7 +121,7 @@ export const HRSettings: React.FC = () => {
   const loadData = async () => {
     setLoading(true);
     try {
-      const [pRes, bRes, cRes, aRes, attRes, dRes, mRes, secRes, secEvRes, avRes, whRes, txRes, bkRes] = await Promise.all([
+      const [pRes, bRes, cRes, aRes, attRes, dRes, mRes, secRes, secEvRes, avRes, whRes, txRes, bkRes, tfaRes] = await Promise.all([
         apiFetch('/settings/payroll'),
         apiFetch('/settings/branches'),
         apiFetch('/settings/company'),
@@ -134,6 +135,7 @@ export const HRSettings: React.FC = () => {
         apiFetch('/settings/webhooks').catch(() => ({ webhooks: [] })),
         apiFetch('/settings/tax-entities').catch(() => ({ taxEntities: [] })),
         apiFetch('/settings/bank-accounts').catch(() => ({ bankAccounts: [] })),
+        apiFetch('/settings/2fa-policy').catch(() => ({ requiredRoles: [] })),
       ]);
       setPayrollSettings(pRes.settings || {});
       setBranches(bRes.branches || []);
@@ -155,6 +157,7 @@ export const HRSettings: React.FC = () => {
       setBankAccounts(bkRes?.bankAccounts || []);
       setDepartments(dRes.departments || []);
       setModulesConfig(parseModulesConfig(mRes.modules));
+      setRequired2faRoles(Array.isArray(tfaRes?.requiredRoles) ? tfaRes.requiredRoles : []);
       setDocusealConfigured(Boolean(mRes.integrations?.docusealConfigured));
       setPurelymailConfigured(Boolean(mRes.integrations?.purelymailConfigured));
     } catch (err: any) {
@@ -1128,13 +1131,16 @@ export const HRSettings: React.FC = () => {
                   <div>
                     <span className="text-slate-400 block text-[10px]">{tr('Koordinat GPS', 'GPS Coordinates')}</span>
                     <span className="font-mono font-bold text-slate-800 text-[11px] block truncate">
-                      {typeof b.latitude === 'number' ? b.latitude.toFixed(4) : b.latitude},{' '}
-                      {typeof b.longitude === 'number' ? b.longitude.toFixed(4) : b.longitude}
+                      {Number(b.radius_meters) === 0
+                        ? tr('Online / Remote', 'Online / Remote')
+                        : `${typeof b.latitude === 'number' ? b.latitude.toFixed(4) : b.latitude}, ${typeof b.longitude === 'number' ? b.longitude.toFixed(4) : b.longitude}`}
                     </span>
                   </div>
                   <div>
                     <span className="text-slate-400 block text-[10px]">{tr('Radius Geofence', 'Geofence Radius')}</span>
-                    <span className="font-bold text-slate-800">{b.radius_meters} Meter</span>
+                    <span className="font-bold text-slate-800">
+                      {Number(b.radius_meters) === 0 ? tr('Online Workforce (WFA)', 'Online Workforce (WFA)') : `${b.radius_meters} Meter`}
+                    </span>
                   </div>
                   <div>
                     <span className="text-slate-400 block text-[10px]">{tr('UMK Wilayah', 'Regional UMK')}</span>
@@ -1164,13 +1170,46 @@ export const HRSettings: React.FC = () => {
                   </button>
                 </div>
 
-                <form onSubmit={handleCreateBranch} className="space-y-3 text-xs">
+                <form onSubmit={handleCreateBranch} className="space-y-3 text-xs max-h-[75vh] overflow-y-auto pr-1">
+                  <div className="grid grid-cols-2 gap-2 rounded-xl bg-slate-100 p-1">
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setNewBranch((prev) => ({
+                          ...prev,
+                          radius_meters: prev.radius_meters === 0 ? 100 : prev.radius_meters,
+                        }))
+                      }
+                      className={`rounded-lg py-1.5 text-[11px] font-bold transition cursor-pointer ${
+                        newBranch.radius_meters > 0 ? 'bg-white text-slate-900 shadow-2xs' : 'text-slate-500'
+                      }`}
+                    >
+                      {tr('Kantor Fisik (GPS)', 'Physical Office (GPS)')}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setNewBranch((prev) => ({
+                          ...prev,
+                          name: prev.name.trim() ? prev.name : 'Online Workforce',
+                          address: prev.address.trim() ? prev.address : 'Remote / Work From Anywhere',
+                          radius_meters: 0,
+                        }))
+                      }
+                      className={`rounded-lg py-1.5 text-[11px] font-bold transition cursor-pointer ${
+                        newBranch.radius_meters === 0 ? 'bg-blue-600 text-white shadow-2xs' : 'text-slate-500'
+                      }`}
+                    >
+                      {tr('Online Workforce', 'Online Workforce')}
+                    </button>
+                  </div>
+
                   <div>
                     <label className="block text-slate-700 font-semibold mb-1">{tr('Nama Cabang *', 'Branch Name *')}</label>
                     <input
                       type="text"
                       required
-                      placeholder={tr('Contoh: Kantor Cabang Bandung', 'Example: Bandung Branch Office')}
+                      placeholder={tr('Contoh: Kantor Cabang Bandung atau Online Workforce', 'Example: Bandung Office or Online Workforce')}
                       value={newBranch.name}
                       onChange={(e) => setNewBranch({ ...newBranch, name: e.target.value })}
                       className="w-full p-2.5 border border-slate-300 rounded-xl"
@@ -1178,16 +1217,24 @@ export const HRSettings: React.FC = () => {
                   </div>
 
                   <div>
-                    <label className="block text-slate-700 font-semibold mb-1">{tr('Alamat Lengkap', 'Full Address')}</label>
+                    <label className="block text-slate-700 font-semibold mb-1">{tr('Alamat / Keterangan', 'Address / Notes')}</label>
                     <input
                       type="text"
-                      placeholder={tr('Contoh: Jl. Dago Atas No. 88, Bandung', 'Example: Jl. Dago Atas No. 88, Bandung')}
+                      placeholder={tr('Contoh: Jl. Dago Atas No. 88 atau Remote (WFA)', 'Example: Office address or Remote (WFA)')}
                       value={newBranch.address}
                       onChange={(e) => setNewBranch({ ...newBranch, address: e.target.value })}
                       className="w-full p-2.5 border border-slate-300 rounded-xl"
                     />
                   </div>
 
+                  {newBranch.radius_meters === 0 ? (
+                    <div className="rounded-2xl border border-blue-200 bg-blue-50/70 p-3 text-[11px] text-blue-900">
+                      {tr(
+                        'Mode Online Workforce: Karyawan di cabang ini dapat presensi dari mana saja (WFA) tanpa batasan radius geofence kantor.',
+                        'Online Workforce mode: Employees assigned to this branch can clock in/out from anywhere (WFA) without office geofence restrictions.'
+                      )}
+                    </div>
+                  ) : (
                   <div className="bg-slate-50 p-3 rounded-2xl border border-slate-200 space-y-2">
                     <div className="flex items-center justify-between">
                       <span className="font-bold text-slate-800 text-[11px]">{tr('Koordinat Titik Presensi', 'Attendance Point Coordinates')}</span>
@@ -1244,8 +1291,10 @@ export const HRSettings: React.FC = () => {
                       {tr('Klik peta atau geser pin untuk memilih titik presensi.', 'Click the map or drag the pin to choose the attendance point.')}
                     </p>
                   </div>
+                  )}
 
                   <div className="grid grid-cols-2 gap-2">
+                    {newBranch.radius_meters > 0 && (
                     <div>
                       <label className="block text-slate-700 font-semibold mb-1">{tr('Radius Geofence (Meter)', 'Geofence Radius (Meters)')}</label>
                       <input
@@ -1258,6 +1307,7 @@ export const HRSettings: React.FC = () => {
                         className="w-full p-2.5 border border-slate-300 rounded-xl font-bold"
                       />
                     </div>
+                    )}
                     <div>
                       <label className="block text-slate-700 font-semibold mb-1">{tr('Zona Waktu (Timezone)', 'Time Zone (Timezone)')}</label>
                       <select
@@ -2293,7 +2343,50 @@ export const HRSettings: React.FC = () => {
               )}
             </div>
 
-            <div className="pt-2 flex justify-end">
+            <div className="rounded-xl border border-slate-200 bg-slate-50/70 p-4 space-y-2.5">
+            <div>
+              <h4 className="text-xs font-bold text-slate-900">
+                {tr('Kebijakan 2FA Opsional per Role', 'Optional 2FA Requirement by Role')}
+              </h4>
+              <p className="text-[11px] text-slate-500 mt-0.5">
+                {tr(
+                  'Centang role yang diwajibkan mengaktifkan Autentikasi Dua Faktor (Authenticator).',
+                  'Select roles required to enable Two-Factor Authentication (Authenticator).'
+                )}
+              </p>
+            </div>
+            <div className="flex flex-wrap gap-3">
+              {[
+                { id: 'owner_admin', label: 'Owner / HR Admin' },
+                { id: 'finance', label: 'Finance' },
+                { id: 'manager', label: 'Manager' },
+                { id: 'employee', label: 'Employee' },
+              ].map((r) => {
+                const checked = required2faRoles.includes(r.id);
+                return (
+                  <label key={r.id} className="inline-flex items-center gap-2 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={checked}
+                      onChange={async (e) => {
+                        const next = e.target.checked
+                          ? [...required2faRoles, r.id]
+                          : required2faRoles.filter((x) => x !== r.id);
+                        setRequired2faRoles(next);
+                        await apiFetch('/settings/2fa-policy', {
+                          method: 'PUT',
+                          body: JSON.stringify({ requiredRoles: next }),
+                        }).catch(() => {});
+                      }}
+                    />
+                    <span>{r.label}</span>
+                  </label>
+                );
+              })}
+            </div>
+          </div>
+
+          <div className="pt-2 flex justify-end">
               <button
                 type="submit"
                 disabled={savingCompany}
@@ -2687,6 +2780,49 @@ export const HRSettings: React.FC = () => {
               <FileText size={14} />
               <span>{tr('Buka Template Formulir', 'Open Form Templates')}</span>
             </button>
+          </div>
+
+          <div className="rounded-xl border border-slate-200 bg-slate-50/70 p-4 space-y-2.5">
+            <div>
+              <h4 className="text-xs font-bold text-slate-900">
+                {tr('Kebijakan 2FA Opsional per Role', 'Optional 2FA Requirement by Role')}
+              </h4>
+              <p className="text-[11px] text-slate-500 mt-0.5">
+                {tr(
+                  'Centang role yang diwajibkan mengaktifkan Autentikasi Dua Faktor (Authenticator).',
+                  'Select roles required to enable Two-Factor Authentication (Authenticator).'
+                )}
+              </p>
+            </div>
+            <div className="flex flex-wrap gap-3">
+              {[
+                { id: 'owner_admin', label: 'Owner / HR Admin' },
+                { id: 'finance', label: 'Finance' },
+                { id: 'manager', label: 'Manager' },
+                { id: 'employee', label: 'Employee' },
+              ].map((r) => {
+                const checked = required2faRoles.includes(r.id);
+                return (
+                  <label key={r.id} className="inline-flex items-center gap-2 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={checked}
+                      onChange={async (e) => {
+                        const next = e.target.checked
+                          ? [...required2faRoles, r.id]
+                          : required2faRoles.filter((x) => x !== r.id);
+                        setRequired2faRoles(next);
+                        await apiFetch('/settings/2fa-policy', {
+                          method: 'PUT',
+                          body: JSON.stringify({ requiredRoles: next }),
+                        }).catch(() => {});
+                      }}
+                    />
+                    <span>{r.label}</span>
+                  </label>
+                );
+              })}
+            </div>
           </div>
 
           <div className="pt-2 flex justify-end">

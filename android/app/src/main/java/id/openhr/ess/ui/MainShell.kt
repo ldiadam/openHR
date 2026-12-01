@@ -89,6 +89,7 @@ fun MainShell(
     val density = LocalDensity.current
     var activeTab by remember { mutableStateOf(EssTab.HOME) }
     var requestedRequestsSection by remember { mutableStateOf<String?>(null) }
+    var requestsReturnTab by remember { mutableStateOf(EssTab.HOME) }
     var targetHeroHeightPx by remember { mutableIntStateOf(0) }
     var heroScrollOffsetPx by remember { mutableIntStateOf(0) }
     val animatedHeroHeightPx by animateIntAsState(
@@ -100,12 +101,21 @@ fun MainShell(
     val navigateToTab: (EssTab) -> Unit = { target ->
         if (target in visibleTabs && target != activeTab) {
             heroScrollOffsetPx = 0
+            if (target != EssTab.REQUESTS) {
+                requestsReturnTab = EssTab.HOME
+            }
             activeTab = target
         }
     }
 
     BackHandler(enabled = activeTab != EssTab.HOME) {
-        navigateToTab(EssTab.HOME)
+        if (activeTab == EssTab.REQUESTS && requestsReturnTab != EssTab.HOME) {
+            val dest = requestsReturnTab
+            requestsReturnTab = EssTab.HOME
+            navigateToTab(dest)
+        } else {
+            navigateToTab(EssTab.HOME)
+        }
     }
 
     var isOnline by remember { mutableStateOf(Formatters.isNetworkConnected(context)) }
@@ -225,6 +235,7 @@ fun MainShell(
                                 targetRoute == "calendar" -> navigateToTab(EssTab.CALENDAR)
                                 targetRoute == "attendance" -> navigateToTab(EssTab.ATTENDANCE)
                                 targetRoute.startsWith("requests:") -> {
+                                    requestsReturnTab = EssTab.HOME
                                     requestedRequestsSection = targetRoute.removePrefix("requests:")
                                     navigateToTab(EssTab.REQUESTS)
                                 }
@@ -241,6 +252,7 @@ fun MainShell(
                         onHeroHeightChanged = { targetHeroHeightPx = it },
                         onBackToHome = { navigateToTab(EssTab.HOME) },
                         onNavigateToRequests = {
+                            requestsReturnTab = EssTab.ATTENDANCE
                             requestedRequestsSection = "LEAVE"
                             navigateToTab(EssTab.REQUESTS)
                         }
@@ -259,7 +271,11 @@ fun MainShell(
                         requestedSectionName = requestedRequestsSection,
                         onConsumedRequestedSection = { requestedRequestsSection = null },
                         onHeroHeightChanged = { targetHeroHeightPx = it },
-                        onBackToHome = { navigateToTab(EssTab.HOME) }
+                        onBackToHome = {
+                            val dest = requestsReturnTab
+                            requestsReturnTab = EssTab.HOME
+                            navigateToTab(dest)
+                        }
                     )
                     EssTab.PAYSLIPS -> PayslipsScreen(
                         repository = repository,
@@ -272,6 +288,11 @@ fun MainShell(
                         sessionStore = sessionStore,
                         onHeroHeightChanged = { targetHeroHeightPx = it },
                         onHeroScrollChanged = { heroScrollOffsetPx = it },
+                        onNavigateToSection = { sec ->
+                            requestsReturnTab = EssTab.PROFILE
+                            requestedRequestsSection = sec
+                            navigateToTab(EssTab.REQUESTS)
+                        },
                         onBackToHome = { navigateToTab(EssTab.HOME) }
                     )
                 }

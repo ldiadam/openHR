@@ -14,10 +14,19 @@ interface User {
   branchName?: string;
 }
 
+interface LoginChallengeResult {
+  requires2fa?: boolean;
+  challengeToken?: string;
+  email?: string;
+  user?: User;
+}
+
 interface AuthContextType {
   user: User | null;
   loading: boolean;
   login: (email: string, pass: string) => Promise<User>;
+  loginWith2fa: (email: string, pass: string) => Promise<LoginChallengeResult>;
+  verify2fa: (challengeToken: string, code: string) => Promise<User>;
   logout: () => void;
   refreshUser: () => Promise<void>;
   isOwnerAdmin: boolean;
@@ -83,15 +92,38 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     return () => window.removeEventListener('online', handleOnline);
   }, []);
 
-  const login = async (email: string, pass: string): Promise<User> => {
+  const loginWith2fa = async (email: string, pass: string): Promise<LoginChallengeResult> => {
     const res = await apiFetch('/auth/login', {
       method: 'POST',
       body: JSON.stringify({ email, password: pass }),
     });
 
+    if (res.requires2fa && res.challengeToken) {
+      return { requires2fa: true, challengeToken: res.challengeToken, email: res.email };
+    }
+
     setToken(res.token);
     setUser(res.user);
     setStoredUser(res.user);
+    return { user: res.user };
+  };
+
+  const verify2fa = async (challengeToken: string, code: string): Promise<User> => {
+    const res = await apiFetch('/auth/login/2fa', {
+      method: 'POST',
+      body: JSON.stringify({ challengeToken, code }),
+    });
+    setToken(res.token);
+    setUser(res.user);
+    setStoredUser(res.user);
+    return res.user;
+  };
+
+  const login = async (email: string, pass: string): Promise<User> => {
+    const res = await loginWith2fa(email, pass);
+    if (!res.user) {
+      throw new Error('2FA verification required');
+    }
     return res.user;
   };
 
@@ -113,6 +145,8 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         user,
         loading,
         login,
+        loginWith2fa,
+        verify2fa,
         logout,
         refreshUser,
         isOwnerAdmin,

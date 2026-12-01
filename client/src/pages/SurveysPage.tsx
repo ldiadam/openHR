@@ -3,12 +3,15 @@ import { BarChart3, Plus, CheckCircle2, Lock, X, Trash2 } from 'lucide-react';
 import { apiFetch } from '../api';
 import { useAuth } from '../context/AuthContext';
 import { useLanguage } from '../context/LanguageContext';
+import { EssSubpageShell } from '../components/EssSubpageShell';
 import { PageSkeleton } from '../components/Skeleton';
 
 export const SurveysPage: React.FC = () => {
-  const { isOwnerAdmin, isManager } = useAuth();
+  const { isOwnerAdmin: rawOwnerAdmin, isManager } = useAuth();
   const { tr } = useLanguage();
-  const canManage = isOwnerAdmin || isManager;
+  const isEss = window.location.pathname.startsWith('/app/');
+  const isOwnerAdmin = !isEss && rawOwnerAdmin;
+  const canManage = !isEss && (rawOwnerAdmin || isManager);
 
   const [surveys, setSurveys] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
@@ -96,10 +99,15 @@ export const SurveysPage: React.FC = () => {
     await loadSurveys();
   };
 
-  if (loading && surveys.length === 0) return <PageSkeleton />;
-
   return (
+    <EssSubpageShell
+      title={tr('Survei & Polling', 'Surveys & Polls')}
+    >
+    {loading && surveys.length === 0 ? (
+      <PageSkeleton />
+    ) : (
     <div className="max-w-4xl mx-auto space-y-6 pb-20 md:pb-8">
+      {!window.location.pathname.startsWith('/app/') && (
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h1 className="text-2xl font-bold text-slate-900 flex items-center gap-2">
@@ -124,6 +132,7 @@ export const SurveysPage: React.FC = () => {
           </button>
         )}
       </div>
+      )}
 
       <div className="space-y-4">
         {surveys.length === 0 ? (
@@ -409,5 +418,7 @@ export const SurveysPage: React.FC = () => {
         </div>
       )}
     </div>
+    )}
+    </EssSubpageShell>
   );
 };

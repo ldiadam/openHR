@@ -65,8 +65,14 @@ export const PublicCareersPage: React.FC = () => {
           return;
         }
         const data = (await res.json()) as any;
+        const loadedJobs = data.jobs || [];
         setCompany(data.company || null);
-        setJobs(data.jobs || []);
+        setJobs(loadedJobs);
+        const requestedJobId = new URLSearchParams(window.location.search).get('job');
+        if (requestedJobId) {
+          const matched = loadedJobs.find((j: any) => String(j.id) === requestedJobId);
+          if (matched) setSelectedJob(matched);
+        }
       } catch {
         setClosedMessage(tr('Gagal memuat daftar lowongan.', 'Failed to load job openings.'));
       } finally {

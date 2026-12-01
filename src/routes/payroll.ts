@@ -1385,7 +1385,7 @@ payrollRoutes.get('/tax-slips', async (c) => {
   }
 
   let sql = `
-    SELECT e.id as employee_id, e.nik, e.full_name, e.job_title, e.npwp as employee_npwp, e.ptkp_status,
+    SELECT e.id as employee_id, e.nik, e.full_name, e.job_title, e.npwp_number as employee_npwp, e.ptkp_status,
            COALESCE(te.name, c.legal_name, c.name) as company_name,
            COALESCE(te.npwp, c.npwp) as company_npwp,
            COALESCE(te.address, c.address) as company_address,

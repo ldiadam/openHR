@@ -3,6 +3,7 @@ import { Megaphone, Plus, Pin, CheckCircle2, Paperclip, Pencil, Trash2, X, FileT
 import { apiFetch, getToken } from '../api';
 import { useAuth } from '../context/AuthContext';
 import { useLanguage } from '../context/LanguageContext';
+import { EssSubpageShell } from '../components/EssSubpageShell';
 
 export const AnnouncementsPage: React.FC = () => {
   const { user } = useAuth();
@@ -180,7 +181,12 @@ export const AnnouncementsPage: React.FC = () => {
   const pendingMyAck = items.filter((i) => i.require_ack && !i.acknowledged).length;
 
   return (
+    <EssSubpageShell
+      title={tr('Pengumuman', 'Announcements')}
+      subtitle={tr('Memo & kebijakan perusahaan', 'Company memos & policies')}
+    >
     <div className="mx-auto max-w-5xl space-y-4">
+      {!window.location.pathname.startsWith('/app/') && (
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div>
           <h1 className="flex items-center gap-2 text-lg font-black text-slate-900">
@@ -197,6 +203,7 @@ export const AnnouncementsPage: React.FC = () => {
           </button>
         )}
       </div>
+      )}
 
       {/* KPI Summary */}
       <div className="grid grid-cols-3 gap-3">
@@ -447,5 +454,6 @@ export const AnnouncementsPage: React.FC = () => {
         </div>
       )}
     </div>
+    </EssSubpageShell>
   );
 };

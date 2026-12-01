@@ -91,7 +91,8 @@ fun parseQrServerPayload(raw: String): ScannedServerConfig? {
 fun QrScannerDialog(
     lang: String = "id",
     onDismiss: () -> Unit,
-    onScanned: (ScannedServerConfig) -> Unit
+    onScanned: (ScannedServerConfig) -> Unit,
+    onRawScanned: ((String) -> Unit)? = null
 ) {
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
@@ -228,11 +229,18 @@ fun QrScannerDialog(
                                                         )
                                                         val bitmap = BinaryBitmap(HybridBinarizer(source))
                                                         val result = reader.decodeWithState(bitmap)
-                                                        val parsed = parseQrServerPayload(result.text)
-                                                        if (parsed != null) {
+                                                        if (onRawScanned != null) {
                                                             handled = true
                                                             ContextCompat.getMainExecutor(ctx).execute {
-                                                                onScanned(parsed)
+                                                                onRawScanned(result.text)
+                                                            }
+                                                        } else {
+                                                            val parsed = parseQrServerPayload(result.text)
+                                                            if (parsed != null) {
+                                                                handled = true
+                                                                ContextCompat.getMainExecutor(ctx).execute {
+                                                                    onScanned(parsed)
+                                                                }
                                                             }
                                                         }
                                                     } catch (_: Throwable) {

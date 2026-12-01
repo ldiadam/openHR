@@ -164,30 +164,12 @@ fun AttendanceScreen(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
-                        IconButton(
-                            onClick = onBackToHome,
-                            modifier = Modifier
-                                .size(36.dp)
-                                .clip(CircleShape)
-                                .background(palette.onHero.copy(alpha = 0.16f))
-                        ) {
-                            Icon(
-                                Icons.AutoMirrored.Filled.ArrowBack,
-                                contentDescription = "Back",
-                                tint = palette.onHero,
-                                modifier = Modifier.size(18.dp)
-                            )
-                        }
+                        id.openhr.ess.ui.components.EssHeroBackButton(onClick = onBackToHome)
                         Column(modifier = Modifier.weight(1f)) {
                             Text(
                                 tr(lang, "Riwayat Presensi", "Attendance History"),
                                 style = MaterialTheme.typography.titleLarge,
                                 color = palette.onHero
-                            )
-                            Text(
-                                tr(lang, "Rekap jam kerja & status bulanan", "Monthly work hours & status"),
-                                style = MaterialTheme.typography.bodySmall,
-                                color = palette.onHero.copy(alpha = 0.85f)
                             )
                         }
                     }

@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { Link, useLocation } from 'react-router-dom';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 import {
   Users,
   Clock,
@@ -36,6 +36,9 @@ import {
   Monitor,
   Clock3,
   Plane,
+  ChevronDown,
+  ChevronRight,
+  Search,
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { useLanguage } from '../context/LanguageContext';
@@ -46,9 +49,14 @@ import { getOfflineQueue, syncOfflineQueue } from '../api';
 export const Layout: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const { user, logout, isOwnerAdmin, isManager, isFinance, isEmployee } = useAuth();
   const { t, tr } = useLanguage();
-  const { companyName, isCustomCompany, initials, legalName, logoUrl, isModuleEnabled, palette } = useCompany();
+  const { companyName, isCustomCompany, initials, legalName, logoUrl, isModuleEnabled } = useCompany();
   const location = useLocation();
+  const navigate = useNavigate();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [navSearch, setNavSearch] = useState('');
+  const [sidebarMode, setSidebarMode] = useState<'admin' | 'ess'>(() =>
+    location.pathname.startsWith('/app') ? 'ess' : 'admin'
+  );
   const [isOnline, setIsOnline] = useState(navigator.onLine);
   const [offlineCount, setOfflineCount] = useState(getOfflineQueue().length);
   const [syncing, setSyncing] = useState(false);
@@ -120,63 +128,108 @@ export const Layout: React.FC<{ children: React.ReactNode }> = ({ children }) =>
     }
   };
 
-  // Navigation Items for Admin/HR/Finance/Manager
-  const adminNav = [
-    { name: t.nav.dashboard, path: '/', icon: Home },
-    { name: t.nav.employees, path: '/employees', icon: Users, show: isOwnerAdmin || isManager },
-    { name: t.nav.attendance, path: '/attendance', icon: Clock, show: (isOwnerAdmin || isManager) && isModuleEnabled('attendance') },
-    { name: t.nav.leave, path: '/leave', icon: Calendar, show: (isOwnerAdmin || isManager) && isModuleEnabled('leave') },
-    { name: t.nav.shifts, path: '/shifts', icon: Layers, show: (isOwnerAdmin || isManager) && isModuleEnabled('shifts') },
-    { name: t.nav.payroll, path: '/payroll', icon: DollarSign, show: (isOwnerAdmin || isFinance) && isModuleEnabled('payroll') },
-    { name: tr('Klaim Biaya', 'Expense Claims'), path: '/kasbon', icon: Receipt, show: (isOwnerAdmin || isFinance || isManager) && isModuleEnabled('claims') },
-    { name: tr('Petty Cash', 'Petty Cash'), path: '/petty-cash', icon: Wallet, show: (isOwnerAdmin || isFinance || isManager) && isModuleEnabled('petty_cash') },
-    { name: tr('Tugas (TMS)', 'Tasks (TMS)'), path: '/tasks', icon: CheckSquare, show: isModuleEnabled('tasks') },
-    { name: tr('Pengumuman', 'Announcements'), path: '/announcements', icon: Megaphone, show: isModuleEnabled('announcements') },
-    { name: tr('Aset & Inventaris', 'Assets'), path: '/assets', icon: Laptop, show: (isOwnerAdmin || isFinance || isManager) && isModuleEnabled('assets') },
-    { name: tr('Kinerja (KPI)', 'Performance'), path: '/performance', icon: Award, show: (isOwnerAdmin || isManager) && isModuleEnabled('performance') },
-    { name: tr('Rekrutmen', 'Recruitment'), path: '/recruitment', icon: Briefcase, show: (isOwnerAdmin || isManager) && isModuleEnabled('recruitment') },
-    { name: tr('Direktori & Ultah', 'Directory'), path: '/directory', icon: Contact, show: (isOwnerAdmin || isManager || isFinance) && isModuleEnabled('directory') },
-    { name: tr('Kedisiplinan (SP)', 'Disciplinary'), path: '/disciplinary', icon: ShieldAlert, show: (isOwnerAdmin || isManager) && isModuleEnabled('disciplinary') },
-    { name: tr('Pelatihan & Sertifikat', 'Training & Certs'), path: '/training', icon: GraduationCap, show: (isOwnerAdmin || isManager) && isModuleEnabled('training') },
-    { name: tr('Benefit & Plafon', 'Benefits & Plans'), path: '/benefits', icon: HeartHandshake, show: (isOwnerAdmin || isManager || isFinance) && isModuleEnabled('benefits') },
-    { name: tr('Sosial Feed & Kudos', 'Feed & Kudos'), path: '/feed', icon: Sparkles, show: (isOwnerAdmin || isManager || isFinance) && isModuleEnabled('feed') },
-    { name: tr('Survei & eNPS', 'Surveys & eNPS'), path: '/surveys', icon: BarChart3, show: (isOwnerAdmin || isManager || isFinance) && isModuleEnabled('surveys') },
-    { name: tr('Helpdesk & Tiket', 'Helpdesk'), path: '/helpdesk', icon: LifeBuoy, show: (isOwnerAdmin || isManager || isFinance) && isModuleEnabled('helpdesk') },
-    { name: tr('Mode Kiosk Presensi', 'Kiosk Mode'), path: '/kiosk', icon: Monitor, show: (isOwnerAdmin || isManager) && isModuleEnabled('attendance') },
-    { name: tr('Timesheet Proyek', 'Timesheets'), path: '/timesheets', icon: Clock3, show: (isOwnerAdmin || isManager || isFinance) && isModuleEnabled('timesheets') },
-    { name: tr('Perjalanan Dinas (SPPD)', 'Business Travel'), path: '/travel', icon: Plane, show: (isOwnerAdmin || isManager || isFinance) && isModuleEnabled('travel') },
-    { name: tr('Offboarding', 'Offboarding'), path: '/offboarding', icon: UserMinus, show: (isOwnerAdmin || isFinance || isManager) && isModuleEnabled('offboarding') },
-    { name: tr('Dokumen & Tanda Tangan', 'Documents & Signing'), path: '/documents', icon: PenLine, show: (isOwnerAdmin || isFinance || isManager) && isModuleEnabled('signing') },
-    { name: t.nav.reports, path: '/reports', icon: FileText, show: (isOwnerAdmin || isFinance || isManager) && isModuleEnabled('reports') },
-    { name: tr('Level Builder', 'Level Builder'), path: '/levels', icon: Layers, show: isOwnerAdmin },
-    { name: t.nav.settings, path: '/settings', icon: Settings, show: isOwnerAdmin },
-  ].filter((item) => item.show !== false);
+  // Grouped Navigation Items for Admin/HR/Finance/Manager
+  const adminGroups = [
+    {
+      id: 'people',
+      label: tr('Karyawan & Organisasi', 'People & Org'),
+      items: [
+        { name: t.nav.employees, path: '/employees', icon: Users, show: isOwnerAdmin || isManager },
+        { name: tr('Direktori & Ultah', 'Directory'), path: '/directory', icon: Contact, show: (isOwnerAdmin || isManager || isFinance) && isModuleEnabled('directory') },
+        { name: tr('Rekrutmen', 'Recruitment'), path: '/recruitment', icon: Briefcase, show: (isOwnerAdmin || isManager) && isModuleEnabled('recruitment') },
+        { name: tr('Offboarding', 'Offboarding'), path: '/offboarding', icon: UserMinus, show: (isOwnerAdmin || isFinance || isManager) && isModuleEnabled('offboarding') },
+        { name: tr('Level Builder', 'Level Builder'), path: '/levels', icon: Layers, show: isOwnerAdmin },
+      ],
+    },
+    {
+      id: 'time',
+      label: tr('Waktu & Perjalanan', 'Time & Travel'),
+      items: [
+        { name: t.nav.attendance, path: '/attendance', icon: Clock, show: (isOwnerAdmin || isManager) && isModuleEnabled('attendance') },
+        { name: t.nav.leave, path: '/leave', icon: Calendar, show: (isOwnerAdmin || isManager) && isModuleEnabled('leave') },
+        { name: t.nav.shifts, path: '/shifts', icon: Layers, show: (isOwnerAdmin || isManager) && isModuleEnabled('shifts') },
+        { name: tr('Timesheet Proyek', 'Timesheets'), path: '/timesheets', icon: Clock3, show: (isOwnerAdmin || isManager || isFinance) && isModuleEnabled('timesheets') },
+        { name: tr('Perjalanan Dinas (SPPD)', 'Business Travel'), path: '/travel', icon: Plane, show: (isOwnerAdmin || isManager || isFinance) && isModuleEnabled('travel') },
+        { name: tr('Mode Kiosk Presensi', 'Kiosk Mode'), path: '/kiosk', icon: Monitor, show: (isOwnerAdmin || isManager) && isModuleEnabled('attendance') },
+      ],
+    },
+    {
+      id: 'finance',
+      label: tr('Payroll & Keuangan', 'Payroll & Finance'),
+      items: [
+        { name: t.nav.payroll, path: '/payroll', icon: DollarSign, show: (isOwnerAdmin || isFinance) && isModuleEnabled('payroll') },
+        { name: tr('Klaim Biaya', 'Expense Claims'), path: '/kasbon', icon: Receipt, show: (isOwnerAdmin || isFinance || isManager) && isModuleEnabled('claims') },
+        { name: tr('Petty Cash', 'Petty Cash'), path: '/petty-cash', icon: Wallet, show: (isOwnerAdmin || isFinance || isManager) && isModuleEnabled('petty_cash') },
+        { name: tr('Benefit & Plafon', 'Benefits & Plans'), path: '/benefits', icon: HeartHandshake, show: (isOwnerAdmin || isManager || isFinance) && isModuleEnabled('benefits') },
+      ],
+    },
+    {
+      id: 'operations',
+      label: tr('Operasional & Kepatuhan', 'Operations & Growth'),
+      items: [
+        { name: tr('Tugas (TMS)', 'Tasks (TMS)'), path: '/tasks', icon: CheckSquare, show: isModuleEnabled('tasks') },
+        { name: tr('Kinerja (KPI)', 'Performance'), path: '/performance', icon: Award, show: (isOwnerAdmin || isManager) && isModuleEnabled('performance') },
+        { name: tr('Pelatihan & Sertifikat', 'Training & Certs'), path: '/training', icon: GraduationCap, show: (isOwnerAdmin || isManager) && isModuleEnabled('training') },
+        { name: tr('Aset & Inventaris', 'Assets'), path: '/assets', icon: Laptop, show: (isOwnerAdmin || isFinance || isManager) && isModuleEnabled('assets') },
+        { name: tr('Dokumen & Tanda Tangan', 'Documents & Signing'), path: '/documents', icon: PenLine, show: (isOwnerAdmin || isFinance || isManager) && isModuleEnabled('signing') },
+        { name: tr('Kedisiplinan (SP)', 'Disciplinary'), path: '/disciplinary', icon: ShieldAlert, show: (isOwnerAdmin || isManager) && isModuleEnabled('disciplinary') },
+      ],
+    },
+    {
+      id: 'engagement',
+      label: tr('Komunikasi & Dukungan', 'Engagement & Support'),
+      items: [
+        { name: tr('Pengumuman', 'Announcements'), path: '/announcements', icon: Megaphone, show: isModuleEnabled('announcements') },
+        { name: tr('Sosial Feed & Kudos', 'Feed & Kudos'), path: '/feed', icon: Sparkles, show: (isOwnerAdmin || isManager || isFinance) && isModuleEnabled('feed') },
+        { name: tr('Survei & eNPS', 'Surveys & eNPS'), path: '/surveys', icon: BarChart3, show: (isOwnerAdmin || isManager || isFinance) && isModuleEnabled('surveys') },
+        { name: tr('Helpdesk & Tiket', 'Helpdesk'), path: '/helpdesk', icon: LifeBuoy, show: (isOwnerAdmin || isManager || isFinance) && isModuleEnabled('helpdesk') },
+      ],
+    },
+    {
+      id: 'system',
+      label: tr('Laporan & Sistem', 'Reports & System'),
+      items: [
+        { name: t.nav.reports, path: '/reports', icon: FileText, show: (isOwnerAdmin || isFinance || isManager) && isModuleEnabled('reports') },
+        { name: t.nav.settings, path: '/settings', icon: Settings, show: isOwnerAdmin },
+      ],
+    },
+  ]
+    .map((group) => ({ ...group, items: group.items.filter((item) => item.show !== false) }))
+    .filter((group) => group.items.length > 0);
 
-  // Employee Self-Service navigation (every account linked to an employee has this)
-  // Profile is reachable from the mobile header and is not shown in the bottom bar.
+  const adminNav = [{ name: t.nav.dashboard, path: '/', icon: Home }, ...adminGroups.flatMap((g) => g.items)];
+
+  // Core Employee Self-Service tabs (other modules are inside Beranda & Profil)
   const essNav = [
     { name: t.nav.home, path: '/app', icon: Home, bottomBar: true },
     { name: t.nav.myAttendance, path: '/app/attendance', icon: Clock, bottomBar: true },
     { name: t.nav.requests, path: '/app/requests', icon: FileCheck, bottomBar: true },
     { name: t.nav.payslips, path: '/app/payslips', icon: DollarSign, bottomBar: true },
     { name: t.nav.profile, path: '/app/profile', icon: UserCircle, bottomBar: true },
-    { name: tr('Sosial Feed & Kudos', 'Feed & Kudos'), path: '/app/feed', icon: Sparkles, bottomBar: false, show: isModuleEnabled('feed') },
-    { name: tr('Direktori Rekan', 'Directory'), path: '/app/directory', icon: Contact, bottomBar: false, show: isModuleEnabled('directory') },
-    { name: tr('Survei & Polling', 'Surveys'), path: '/app/surveys', icon: BarChart3, bottomBar: false, show: isModuleEnabled('surveys') },
-    { name: tr('Helpdesk & Tiket', 'Helpdesk'), path: '/app/helpdesk', icon: LifeBuoy, bottomBar: false, show: isModuleEnabled('helpdesk') },
-    { name: tr('Timesheet Proyek', 'Timesheets'), path: '/app/timesheets', icon: Clock3, bottomBar: false, show: isModuleEnabled('timesheets') },
-    { name: tr('Perjalanan Dinas', 'Business Travel'), path: '/app/travel', icon: Plane, bottomBar: false, show: isModuleEnabled('travel') },
-    { name: tr('Pelatihan Saya', 'My Training'), path: '/app/training', icon: GraduationCap, bottomBar: false, show: isModuleEnabled('training') },
-    { name: tr('Benefit & Plafon', 'My Benefits'), path: '/app/benefits', icon: HeartHandshake, bottomBar: false, show: isModuleEnabled('benefits') },
-    { name: tr('Riwayat SP', 'Disciplinary'), path: '/app/disciplinary', icon: ShieldAlert, bottomBar: false, show: isModuleEnabled('disciplinary') },
-  ].filter((item) => item.show !== false);
-  const essBottomNav = essNav.filter((item) => item.bottomBar);
+  ];
+  const essBottomNav = essNav;
 
   // Any role that is also a staff member (manager, finance, admin) gets ESS too
   const hasEssAccess = Boolean(user?.employeeId);
-  const inEssArea = location.pathname.startsWith('/app');
   const showEssNav = isEmployee || hasEssAccess;
-  const showEssBottomBar = isEmployee || (hasEssAccess && inEssArea);
+
+  const [openGroups, setOpenGroups] = useState<Record<string, boolean>>(() => {
+    const initial: Record<string, boolean> = {};
+    for (const g of adminGroups) {
+      initial[g.id] = g.items.some((item) => location.pathname === item.path || (item.path !== '/' && location.pathname.startsWith(item.path)));
+    }
+    if (!Object.values(initial).some(Boolean)) initial.people = true;
+    return initial;
+  });
+
+  useEffect(() => {
+    setSidebarMode(location.pathname.startsWith('/app') ? 'ess' : 'admin');
+    for (const g of adminGroups) {
+      if (g.items.some((item) => location.pathname === item.path || (item.path !== '/' && location.pathname.startsWith(item.path)))) {
+        setOpenGroups((prev) => (prev[g.id] ? prev : { ...prev, [g.id]: true }));
+      }
+    }
+  }, [location.pathname]);
 
   const roleBadgeMap: Record<string, { label: string; color: string }> = {
     owner_admin: { label: t.nav.roleAdmin, color: 'bg-purple-100 text-purple-700 border-purple-200' },
@@ -186,22 +239,169 @@ export const Layout: React.FC<{ children: React.ReactNode }> = ({ children }) =>
   };
 
   const currentRole = user?.role ? roleBadgeMap[user.role] : roleBadgeMap.employee;
-  const navItems = isEmployee ? essNav : adminNav;
   const isNavActive = (path: string) =>
     path === '/' || path === '/app'
       ? location.pathname === path
       : location.pathname === path || location.pathname.startsWith(`${path}/`);
+
+  const renderSidebarNav = (onItemClick?: () => void) => {
+    const q = navSearch.trim().toLowerCase();
+    const canSwitchMode = !isEmployee && showEssNav;
+    const effectiveMode = isEmployee ? 'ess' : sidebarMode;
+
+    return (
+      <div className="flex-1 overflow-y-auto px-3 py-3 space-y-3">
+        {canSwitchMode && (
+          <div className="grid grid-cols-2 gap-1 rounded-xl bg-slate-900 p-1 border border-slate-800">
+            <button
+              type="button"
+              onClick={() => {
+                setSidebarMode('admin');
+                if (location.pathname.startsWith('/app')) navigate('/');
+                onItemClick?.();
+              }}
+              className={`rounded-lg py-1.5 text-[11px] font-bold transition cursor-pointer ${
+                effectiveMode === 'admin' ? 'bg-blue-600 text-white shadow-xs' : 'text-slate-400 hover:text-white'
+              }`}
+            >
+              {tr('Admin / HR', 'Admin / HR')}
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setSidebarMode('ess');
+                if (!location.pathname.startsWith('/app')) navigate('/app');
+                onItemClick?.();
+              }}
+              className={`rounded-lg py-1.5 text-[11px] font-bold transition cursor-pointer ${
+                effectiveMode === 'ess' ? 'bg-blue-600 text-white shadow-xs' : 'text-slate-400 hover:text-white'
+              }`}
+            >
+              {tr('Self-Service', 'My ESS')}
+            </button>
+          </div>
+        )}
+
+        {effectiveMode === 'admin' && (
+          <div className="relative">
+            <Search size={13} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-500 pointer-events-none" />
+            <input
+              type="text"
+              value={navSearch}
+              onChange={(e) => setNavSearch(e.target.value)}
+              placeholder={tr('Cari menu...', 'Jump to...')}
+              className="w-full rounded-lg bg-slate-900/90 border border-slate-800 pl-8 pr-7 py-1.5 text-xs text-slate-200 placeholder:text-slate-500 focus:outline-none focus:border-blue-500"
+            />
+            {navSearch && (
+              <button
+                type="button"
+                onClick={() => setNavSearch('')}
+                className="absolute right-2 top-1/2 -translate-y-1/2 text-slate-500 hover:text-slate-300 cursor-pointer"
+                aria-label="Clear"
+              >
+                <X size={12} />
+              </button>
+            )}
+          </div>
+        )}
+
+        <nav className="space-y-1">
+          {effectiveMode === 'ess' ? (
+            essNav.map((item) => {
+              const Icon = item.icon;
+              const active = location.pathname === item.path;
+              return (
+                <Link
+                  key={item.path}
+                  to={item.path}
+                  onClick={onItemClick}
+                  className={`flex items-center gap-3 rounded-lg px-3.5 py-2.5 text-xs font-semibold transition ${
+                    active ? 'bg-blue-600 text-white shadow-xs' : 'text-slate-300 hover:bg-slate-800 hover:text-white'
+                  }`}
+                >
+                  <Icon size={17} />
+                  <span>{item.name}</span>
+                </Link>
+              );
+            })
+          ) : (
+            <>
+              {(!q || t.nav.dashboard.toLowerCase().includes(q)) && (
+                <Link
+                  to="/"
+                  onClick={onItemClick}
+                  className={`flex items-center gap-3 px-3.5 py-2 rounded-lg text-xs font-semibold transition ${
+                    isNavActive('/') ? 'bg-blue-600 text-white shadow-xs' : 'text-slate-300 hover:bg-slate-800 hover:text-white'
+                  }`}
+                >
+                  <Home size={16} />
+                  <span>{t.nav.dashboard}</span>
+                </Link>
+              )}
+
+              {adminGroups.map((group) => {
+                const visibleItems = q
+                  ? group.items.filter((it) => it.name.toLowerCase().includes(q))
+                  : group.items;
+                if (visibleItems.length === 0) return null;
+                const isOpen = q ? true : Boolean(openGroups[group.id]);
+                const hasActive = visibleItems.some((it) => isNavActive(it.path));
+                return (
+                  <div key={group.id} className="pt-1">
+                    <button
+                      type="button"
+                      onClick={() => setOpenGroups((prev) => ({ ...prev, [group.id]: !prev[group.id] }))}
+                      className={`w-full flex items-center justify-between px-3 py-1.5 rounded-lg text-[10px] font-bold uppercase tracking-wider transition cursor-pointer ${
+                        hasActive ? 'text-blue-400' : 'text-slate-500 hover:text-slate-300'
+                      }`}
+                    >
+                      <span>{group.label}</span>
+                      {isOpen ? <ChevronDown size={13} /> : <ChevronRight size={13} />}
+                    </button>
+                    {isOpen && (
+                      <div className="mt-0.5 space-y-0.5">
+                        {visibleItems.map((item) => {
+                          const Icon = item.icon;
+                          const active = isNavActive(item.path);
+                          return (
+                            <Link
+                              key={item.path}
+                              to={item.path}
+                              onClick={onItemClick}
+                              className={`flex items-center gap-3 px-3.5 py-2 rounded-lg text-xs font-semibold transition ${
+                                active ? 'bg-blue-600 text-white shadow-xs' : 'text-slate-300 hover:bg-slate-800 hover:text-white'
+                              }`}
+                            >
+                              <Icon size={16} />
+                              <span className="truncate">{item.name}</span>
+                            </Link>
+                          );
+                        })}
+                      </div>
+                    )}
+                  </div>
+                );
+              })}
+            </>
+          )}
+        </nav>
+      </div>
+    );
+  };
   const isClockInPage = location.pathname === '/app';
-  const hideMobileHeader =
-    isClockInPage ||
-    ['/app/attendance', '/app/calendar', '/app/requests', '/app/payslips', '/app/profile'].includes(location.pathname) ||
-    location.pathname.startsWith('/app/tasks');
+  const hideMobileHeader = isClockInPage || location.pathname.startsWith('/app/');
 
   return (
-    <div className={`min-h-screen bg-slate-50 flex flex-col md:flex-row ${isEmployee ? 'ess-no-select' : ''}`}>
+    <div
+      className={
+        isEmployee
+          ? 'min-h-screen bg-slate-100 flex flex-col items-center ess-no-select'
+          : 'min-h-screen bg-slate-50 flex flex-col md:flex-row'
+      }
+    >
       {/* Offline Alert Bar */}
       {(!isOnline || offlineCount > 0) && (
-        <div className="fixed bottom-[56px] left-0 right-0 md:bottom-0 z-50 bg-amber-600 text-white text-xs px-4 py-2 flex items-center justify-between gap-2 shadow-md">
+        <div className="fixed bottom-0 left-0 right-0 z-50 bg-amber-600 text-white text-xs px-4 py-2 flex items-center justify-between gap-2 shadow-md">
           <div className="flex min-w-0 flex-1 items-center gap-2">
             {!isOnline ? <WifiOff size={16} className="shrink-0" /> : <Wifi size={16} className="shrink-0" />}
             <span className="min-w-0 truncate">
@@ -225,7 +425,8 @@ export const Layout: React.FC<{ children: React.ReactNode }> = ({ children }) =>
         </div>
       )}
 
-      {/* Desktop Sidebar (All roles) */}
+      {/* Desktop Sidebar (Management / HR / Finance only — hidden for non-managerial roles) */}
+      {!isEmployee && (
       <aside className="hidden md:flex flex-col w-64 shrink-0 sticky top-0 h-screen bg-slate-900 text-slate-100 border-r border-slate-800">
           <div className="p-5 border-b border-slate-800 flex items-center justify-between">
             {logoUrl ? (
@@ -259,64 +460,7 @@ export const Layout: React.FC<{ children: React.ReactNode }> = ({ children }) =>
             </span>
           </div>
 
-          <nav className="p-3 space-y-1 flex-1 overflow-y-auto">
-            {navItems.map((item) => {
-              const active = isNavActive(item.path);
-              const Icon = item.icon;
-              return (
-                <Link
-                  key={item.path}
-                  to={item.path}
-                  className={`flex items-center gap-3 px-3.5 py-2.5 rounded-lg text-xs font-semibold transition ${
-                    active
-                      ? 'bg-blue-600 text-white shadow-xs'
-                      : 'text-slate-300 hover:bg-slate-800 hover:text-white'
-                  }`}
-                >
-                  <Icon size={17} />
-                  <span>{item.name}</span>
-                </Link>
-              );
-            })}
-
-            {showEssNav && !isEmployee && (
-              <div className="mt-3 border-t border-slate-800 pt-3">
-                <p className="px-3.5 pb-1.5 text-[10px] font-bold uppercase tracking-wider text-slate-500">
-                  {tr('Saya sebagai Karyawan', 'My Employee Self-Service')}
-                </p>
-                {essNav.map((item) => {
-                  const Icon = item.icon;
-                  const active = location.pathname === item.path;
-                  return (
-                    <Link
-                      key={item.path}
-                      to={item.path}
-                      className={`flex items-center gap-3 rounded-lg px-3.5 py-2 text-xs font-semibold transition ${
-                        active
-                          ? 'bg-slate-800 text-white'
-                          : 'text-slate-300 hover:bg-slate-800 hover:text-white'
-                      }`}
-                    >
-                      <Icon size={16} />
-                      <span>{item.name}</span>
-                    </Link>
-                  );
-                })}
-              </div>
-            )}
-
-            {isEmployee && hasEssAccess && user?.role !== 'employee' && (
-              <div className="mt-3 border-t border-slate-800 pt-3">
-                <Link
-                  to="/"
-                  className="flex items-center gap-3 px-3.5 py-2 rounded-lg text-xs font-semibold text-slate-300 transition hover:bg-slate-800 hover:text-white"
-                >
-                  <Settings size={16} />
-                  <span>{tr('Kembali ke HR', 'Back to HR')}</span>
-                </Link>
-              </div>
-            )}
-          </nav>
+          {renderSidebarNav()}
 
           <div className="p-4 border-t border-slate-800 space-y-3">
             <LanguageSwitcher />
@@ -329,6 +473,7 @@ export const Layout: React.FC<{ children: React.ReactNode }> = ({ children }) =>
             </button>
           </div>
         </aside>
+      )}
 
       {/* Mobile Top Header (hidden on full-screen ESS pages) */}
       {!hideMobileHeader && (
@@ -398,50 +543,7 @@ export const Layout: React.FC<{ children: React.ReactNode }> = ({ children }) =>
               </button>
             </div>
 
-            <nav className="my-4 space-y-1 flex-1 overflow-y-auto">
-              {adminNav.map((item) => {
-                const Icon = item.icon;
-                const active = isNavActive(item.path);
-                return (
-                  <Link
-                    key={item.path}
-                    to={item.path}
-                    onClick={() => setMobileMenuOpen(false)}
-                    className={`flex items-center gap-3 px-3 py-2 rounded-lg text-xs font-semibold ${
-                      active ? 'bg-blue-600 text-white' : 'text-slate-300 hover:bg-slate-800'
-                    }`}
-                  >
-                    <Icon size={16} />
-                    <span>{item.name}</span>
-                  </Link>
-                );
-              })}
-
-              {showEssNav && !isEmployee && (
-                <div className="mt-3 border-t border-slate-800 pt-3">
-                  <p className="px-3 pb-1.5 text-[10px] font-bold uppercase tracking-wider text-slate-500">
-                    {tr('Saya sebagai Karyawan', 'My Employee Self-Service')}
-                  </p>
-                  {essNav.map((item) => {
-                    const Icon = item.icon;
-                    const active = location.pathname === item.path;
-                    return (
-                      <Link
-                        key={item.path}
-                        to={item.path}
-                        onClick={() => setMobileMenuOpen(false)}
-                        className={`flex items-center gap-3 rounded-lg px-3 py-2 text-xs font-semibold ${
-                          active ? 'bg-slate-800 text-white' : 'text-slate-300 hover:bg-slate-800'
-                        }`}
-                      >
-                        <Icon size={16} />
-                        <span>{item.name}</span>
-                      </Link>
-                    );
-                  })}
-                </div>
-              )}
-            </nav>
+            {renderSidebarNav(() => setMobileMenuOpen(false))}
 
             <div className="space-y-3">
               <LanguageSwitcher />
@@ -458,47 +560,28 @@ export const Layout: React.FC<{ children: React.ReactNode }> = ({ children }) =>
       )}
 
       {/* Main Content Area */}
-      <main
-        className={`flex-1 flex flex-col min-w-0 pb-20 md:pb-6 ${
-          hideMobileHeader ? 'pt-0' : 'pt-12'
-        } md:pt-0`}
-      >
-        <div
-          className={`flex-1 max-w-7xl mx-auto w-full ${
-            hideMobileHeader ? 'p-0 md:p-8' : 'p-4 md:p-8'
+      {isEmployee ? (
+        <main
+          className={`w-full max-w-md min-h-screen bg-slate-50 md:border-x md:border-slate-200/80 md:shadow-xs flex flex-col ${
+            hideMobileHeader ? 'pt-0' : 'pt-12'
           }`}
         >
-          {children}
-        </div>
-      </main>
-
-      {/* Employee Self-Service bottom bar (also while a manager is inside /app) */}
-      {showEssBottomBar && (
-        <nav className="md:hidden fixed bottom-0 left-0 right-0 bg-white/95 backdrop-blur-md border-t border-slate-200/80 z-40 flex items-center justify-around py-1.5 px-2 shadow-[0_-4px_20px_rgba(15,23,42,0.06)]">
-          {essBottomNav.map((item) => {
-            const active = location.pathname === item.path;
-            const Icon = item.icon;
-            return (
-              <Link
-                key={item.path}
-                to={item.path}
-                style={active ? { color: palette.primary } : undefined}
-                className={`relative flex-1 min-w-0 flex flex-col items-center justify-center py-1 px-1 rounded-xl text-[10px] font-semibold transition ${
-                  active ? '' : 'text-slate-400 hover:text-slate-700'
-                }`}
-              >
-                {active && (
-                  <span
-                    className="absolute -top-1.5 w-6 h-0.5 rounded-full"
-                    style={{ backgroundColor: palette.primary }}
-                  />
-                )}
-                <Icon size={19} className={active ? 'stroke-[2.4]' : 'stroke-[1.75]'} />
-                <span className="mt-0.5 w-full truncate text-center leading-tight">{item.name}</span>
-              </Link>
-            );
-          })}
-        </nav>
+          <div key={location.pathname} className="ess-page-enter flex-1 w-full pb-8">{children}</div>
+        </main>
+      ) : (
+        <main
+          className={`flex-1 flex flex-col min-w-0 pb-8 md:pb-6 ${
+            hideMobileHeader ? 'pt-0' : 'pt-12'
+          } md:pt-0`}
+        >
+          <div
+            className={`flex-1 max-w-7xl mx-auto w-full ${
+              hideMobileHeader ? 'p-0 md:p-6' : 'p-4 md:p-8'
+            }`}
+          >
+            {children}
+          </div>
+        </main>
       )}
     </div>
   );

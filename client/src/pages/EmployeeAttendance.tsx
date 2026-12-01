@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import {
   ArrowLeft,
+  Plus,
   PlusCircle,
   CheckCircle2,
   AlertCircle,
@@ -21,6 +22,7 @@ import { useCompany } from '../context/CompanyContext';
 import { MobileDatePicker } from '../components/pickers/MobileDatePicker';
 import { MobileTimePicker } from '../components/pickers/MobileTimePicker';
 import { MobileMonthPicker } from '../components/pickers/MobileMonthPicker';
+import { EssFab } from '../components/EssSubpageShell';
 
 export const EmployeeAttendance: React.FC = () => {
   const navigate = useNavigate();
@@ -164,13 +166,11 @@ export const EmployeeAttendance: React.FC = () => {
     }
   };
 
-  if (loading) return <PageSkeleton cards={3} rows={5} />;
-
   return (
     <div className="max-w-md mx-auto pb-8">
       {/* Colored Hero Header */}
       <div
-        className="px-4 pt-5 pb-5 rounded-b-3xl md:rounded-3xl shadow-sm"
+        className="sticky top-0 z-30 px-4 pt-5 pb-5 rounded-b-3xl shadow-sm"
         style={{ background: palette.gradient, color: palette.onPrimary, viewTransitionName: 'ess-hero' }}
       >
         <div className="flex items-center justify-between gap-2">
@@ -185,19 +185,8 @@ export const EmployeeAttendance: React.FC = () => {
             </button>
             <div className="min-w-0">
               <h2 className="text-base font-bold truncate">{tr('Riwayat Presensi', 'Attendance History')}</h2>
-              <p className="text-[11px] opacity-85 truncate">
-                {tr('Rekap jam kerja, koreksi & kunjungan', 'Monthly hours, corrections & visits')}
-              </p>
             </div>
           </div>
-          <button
-            type="button"
-            onClick={() => setShowCorrectionModal(true)}
-            className="w-9 h-9 rounded-full bg-white/15 hover:bg-white/25 flex items-center justify-center shrink-0 cursor-pointer"
-            title={t.attendance.requestCorrection}
-          >
-            <PlusCircle size={18} />
-          </button>
         </div>
 
         {/* Horizontal Tab Strip */}
@@ -228,19 +217,15 @@ export const EmployeeAttendance: React.FC = () => {
       </div>
 
       <div className="px-4 pt-4 space-y-4">
-        {/* Month Selector & Correction Button */}
+        {loading ? (
+          <PageSkeleton rows={4} />
+        ) : (
+        <>
+        {/* Month Selector */}
         <div className="flex items-center justify-between gap-2">
           <div className="w-44">
             <MobileMonthPicker value={month} onChange={setMonth} />
           </div>
-          <button
-            type="button"
-            onClick={() => setShowCorrectionModal(true)}
-            className="inline-flex items-center gap-1.5 py-2 px-3 bg-white border border-slate-200 hover:bg-slate-50 text-slate-800 rounded-xl font-semibold text-xs transition cursor-pointer shadow-2xs"
-          >
-            <PlusCircle size={14} style={{ color: palette.primary }} />
-            <span>{tr('Koreksi', 'Correction')}</span>
-          </button>
         </div>
 
         {msg && (
@@ -425,6 +410,8 @@ export const EmployeeAttendance: React.FC = () => {
             </div>
           </div>
         )}
+        </>
+        )}
       </div>
 
       {/* Correction Modal */}
@@ -533,6 +520,7 @@ export const EmployeeAttendance: React.FC = () => {
           </div>
         </div>
       )}
+      <EssFab onClick={() => setShowCorrectionModal(true)} label={tr('Koreksi', 'Correction')} />
     </div>
   );
 };

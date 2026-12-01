@@ -3,12 +3,14 @@ import { Laptop, Plus, UserPlus, RotateCcw, Search, Pencil, Trash2, FileDown, X 
 import { jsPDF } from 'jspdf';
 import { apiFetch } from '../api';
 import { useAuth } from '../context/AuthContext';
+import { EssSubpageShell } from '../components/EssSubpageShell';
 import { useLanguage } from '../context/LanguageContext';
 
 export const AssetsPage: React.FC = () => {
   const { user } = useAuth();
   const { tr } = useLanguage();
-  const canManage = user?.role === 'owner_admin' || user?.role === 'manager';
+  const isEss = window.location.pathname.startsWith('/app/');
+  const canManage = !isEss && (user?.role === 'owner_admin' || user?.role === 'manager');
 
   const [assets, setAssets] = useState<any[]>([]);
   const [employees, setEmployees] = useState<any[]>([]);
@@ -200,7 +202,13 @@ export const AssetsPage: React.FC = () => {
   };
 
   return (
+    <EssSubpageShell
+      title={tr('Aset Saya', 'My Assets')}
+      subtitle={tr('Inventaris & perangkat perusahaan', 'Assigned company inventory')}
+      backTo={new URLSearchParams(window.location.search).get('from') === 'profile' ? '/app/profile' : '/app'}
+    >
     <div className="mx-auto max-w-6xl space-y-4">
+      {!window.location.pathname.startsWith('/app/') && (
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div>
           <h1 className="flex items-center gap-2 text-lg font-black text-slate-900">
@@ -217,6 +225,7 @@ export const AssetsPage: React.FC = () => {
           </button>
         )}
       </div>
+      )}
 
       {/* KPI Cards */}
       {canManage && (
@@ -267,6 +276,50 @@ export const AssetsPage: React.FC = () => {
         </div>
       )}
 
+      {isEss ? (
+        <div className="space-y-2.5">
+          {loading ? (
+            <div className="space-y-2.5">
+              {[1, 2, 3].map((i) => (
+                <div key={i} className="animate-pulse rounded-2xl border border-slate-200 bg-white p-4 space-y-2">
+                  <div className="h-4 w-24 rounded-full bg-slate-200" />
+                  <div className="h-4 w-2/3 rounded bg-slate-200" />
+                  <div className="h-3 w-1/2 rounded bg-slate-100" />
+                </div>
+              ))}
+            </div>
+          ) : assets.length === 0 ? (
+            <div className="rounded-2xl border border-dashed border-slate-200 bg-white p-8 text-center text-xs text-slate-400">
+              {tr('Belum ada aset yang ditugaskan.', 'No assets assigned to you.')}
+            </div>
+          ) : (
+            assets.map((a) => (
+              <div
+                key={a.id}
+                onClick={() => openDetail(a.id)}
+                className="cursor-pointer rounded-2xl border border-slate-200 bg-white p-3.5 shadow-2xs active:scale-[0.99] transition space-y-2"
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <div className="flex items-center gap-1.5 min-w-0">
+                    <span className="font-mono text-[11px] font-bold text-slate-700">{a.asset_tag}</span>
+                    <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-semibold uppercase text-slate-600">
+                      {a.category}
+                    </span>
+                  </div>
+                  <span className={`shrink-0 rounded-full px-2.5 py-0.5 text-[10px] font-bold uppercase ${statusBadge[a.status] || statusBadge.available}`}>
+                    {a.status}
+                  </span>
+                </div>
+                <div className="font-bold text-sm text-slate-900">{a.name}</div>
+                <div className="flex items-center justify-between pt-2 border-t border-slate-100 text-[11px] text-slate-500">
+                  <span className="font-mono">SN: {a.serial_number || '-'}</span>
+                  <span className="font-semibold text-slate-700">{a.holder_name || user?.name}</span>
+                </div>
+              </div>
+            ))
+          )}
+        </div>
+      ) : (
       <div className="overflow-x-auto rounded-2xl border border-slate-200 bg-white">
         <table className="w-full text-left text-xs">
           <thead className="bg-slate-50 text-[11px] font-bold uppercase text-slate-500">
@@ -323,6 +376,7 @@ export const AssetsPage: React.FC = () => {
           </tbody>
         </table>
       </div>
+      )}
 
       {/* Add / Edit Asset Modal */}
       {showAdd && (
@@ -431,5 +485,6 @@ export const AssetsPage: React.FC = () => {
         </div>
       )}
     </div>
+    </EssSubpageShell>
   );
 };

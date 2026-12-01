@@ -20,7 +20,9 @@ interface LocationMapProps {
 }
 
 function viewFor(lat: number, lng: number, office?: OfficeGeofence | null) {
-  if (!office) return { center: [lng, lat] as [number, number], zoom: 16 };
+  if (!office || (office.radius_meters != null && Number(office.radius_meters) === 0)) {
+    return { center: [lng, lat] as [number, number], zoom: 16 };
+  }
 
   const distance = haversineMeters(lat, lng, office.latitude, office.longitude);
   const span = Math.max(distance + (office.radius_meters || 0) * 2, 150);
@@ -91,10 +93,11 @@ const MapLoadingOverlay: React.FC = () => {
 };
 
 export const LocationMap: React.FC<LocationMapProps> = ({ lat, lng, office, className }) => {
+  const isPhysicalOffice = Boolean(office && Number(office.radius_meters ?? 100) > 0);
   const { center, zoom } = viewFor(lat, lng, office);
   const officeFence =
-    office && office.latitude && office.longitude
-      ? geofencePolygon(office.longitude, office.latitude, office.radius_meters || 100)
+    isPhysicalOffice && office && office.latitude && office.longitude
+      ? geofencePolygon(office.longitude, office.latitude, Number(office.radius_meters ?? 100))
       : null;
 
   return (
@@ -125,7 +128,7 @@ export const LocationMap: React.FC<LocationMapProps> = ({ lat, lng, office, clas
           />
         )}
 
-        {office && (
+        {isPhysicalOffice && office && (
           <MapMarker longitude={office.longitude} latitude={office.latitude}>
             <MarkerContent>
               <span className="flex h-3.5 w-3.5 items-center justify-center rounded-sm border-2 border-white bg-blue-700 shadow" />

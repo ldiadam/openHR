@@ -520,7 +520,7 @@ settingsRoutes.post('/branches', requireRole(['owner_admin']), async (c) => {
       address || null,
       parseFloat(latitude) || -6.2088,
       parseFloat(longitude) || 106.8456,
-      parseInt(radius_meters || '100', 10),
+      parseInt(String(radius_meters ?? '100'), 10),
       parseFloat(umk_amount) || 5067381,
       timezone || 'Asia/Jakarta',
       allowed_ips ? String(allowed_ips).trim() : null
@@ -1047,4 +1047,31 @@ settingsRoutes.post('/webhooks/:id/test', requireRole(['owner_admin']), async (c
     webhook_id: wh.id,
   });
   return c.json({ result });
+});
+
+// 11. Optional 2FA Role Enforcement Policy
+settingsRoutes.get('/2fa-policy', requireRole(['owner_admin']), async (c) => {
+  const comp = await c.env.DB.prepare(`SELECT require_2fa_roles_json FROM companies LIMIT 1`).first<any>();
+  let roles: string[] = [];
+  try {
+    const parsed = comp?.require_2fa_roles_json ? JSON.parse(comp.require_2fa_roles_json) : [];
+    if (Array.isArray(parsed)) roles = parsed;
+  } catch {
+    roles = [];
+  }
+  return c.json({ requiredRoles: roles });
+});
+
+settingsRoutes.put('/2fa-policy', requireRole(['owner_admin']), async (c) => {
+  const body = await c.req.json().catch(() => ({}));
+  const allowed = new Set(['owner_admin', 'manager', 'finance', 'employee']);
+  const roles = Array.isArray(body?.requiredRoles)
+    ? Array.from(new Set(body.requiredRoles.map((r: any) => String(r)).filter((r: string) => allowed.has(r))))
+    : [];
+  await c.env.DB.prepare(
+    `UPDATE companies SET require_2fa_roles_json = ?, updated_at = CURRENT_TIMESTAMP WHERE tenant_id = 'default'`
+  )
+    .bind(JSON.stringify(roles))
+    .run();
+  return c.json({ requiredRoles: roles, message: 'Kebijakan 2FA berhasil diperbarui.' });
 });

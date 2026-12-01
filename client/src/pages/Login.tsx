@@ -17,13 +17,15 @@ import { useCompany } from '../context/CompanyContext';
 import { LanguageSwitcher } from '../components/LanguageSwitcher';
 
 export const Login: React.FC = () => {
-  const { login } = useAuth();
+  const { loginWith2fa, verify2fa } = useAuth();
   const { t, tr } = useLanguage();
   const { companyName, isCustomCompany, initials, legalName, logoUrl } = useCompany();
   const navigate = useNavigate();
 
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [challengeToken, setChallengeToken] = useState<string | null>(null);
+  const [totpCode, setTotpCode] = useState('');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [qrOpen, setQrOpen] = useState(false);
@@ -54,11 +56,17 @@ export const Login: React.FC = () => {
     setLoading(true);
 
     try {
-      const user = await login(email, password);
-      if (user.role === 'employee') {
-        navigate('/app');
+      if (challengeToken) {
+        const user = await verify2fa(challengeToken, totpCode.trim());
+        navigate(user.role === 'employee' ? '/app' : '/');
       } else {
-        navigate('/');
+        const res = await loginWith2fa(email, password);
+        if (res.requires2fa && res.challengeToken) {
+          setChallengeToken(res.challengeToken);
+          setTotpCode('');
+        } else if (res.user) {
+          navigate(res.user.role === 'employee' ? '/app' : '/');
+        }
       }
     } catch (err: any) {
       setError(err.message || t.auth.loginError);
@@ -73,11 +81,11 @@ export const Login: React.FC = () => {
     setError(null);
     setLoading(true);
     try {
-      const user = await login(userEmail, 'Password123!');
-      if (user.role === 'employee') {
-        navigate('/app');
-      } else {
-        navigate('/');
+      const res = await loginWith2fa(userEmail, 'Password123!');
+      if (res.requires2fa && res.challengeToken) {
+        setChallengeToken(res.challengeToken);
+      } else if (res.user) {
+        navigate(res.user.role === 'employee' ? '/app' : '/');
       }
     } catch (err: any) {
       setError(err.message || tr('Login gagal', 'Login failed'));
@@ -178,44 +186,82 @@ export const Login: React.FC = () => {
             )}
 
             <form className="space-y-4" onSubmit={handleSubmit}>
-              <div>
-                <label className="mb-1.5 block text-[11px] font-semibold uppercase tracking-wide text-slate-600">
-                  {tr(`${t.auth.email} / NIK`, `${t.auth.email} / Employee ID`)}
-                </label>
-                <div className="relative">
-                  <Mail size={15} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
-                  <input
-                    type="text"
-                    required
-                    value={email}
-                    onChange={(e) => setEmail(e.target.value)}
-                    placeholder={tr('nama@perusahaan.id atau EMP001', 'name@company.com or EMP001')}
-                    className="w-full rounded-xl border border-slate-300 bg-white py-2.5 pl-9 pr-3.5 text-sm text-slate-900 placeholder:text-slate-400 focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/20"
-                  />
+              {challengeToken ? (
+                <div className="space-y-3">
+                  <div className="rounded-xl bg-blue-50 border border-blue-200 px-3.5 py-2.5 text-xs text-blue-800">
+                    {tr(
+                      'Masukkan kode 6 digit dari Authenticator (atau kode cadangan) untuk melanjutkan.',
+                      'Enter the 6-digit code from your Authenticator (or a backup code) to continue.'
+                    )}
+                  </div>
+                  <div>
+                    <label className="mb-1.5 block text-[11px] font-semibold uppercase tracking-wide text-slate-600">
+                      {tr('Kode Autentikasi (2FA)', '2FA Verification Code')}
+                    </label>
+                    <input
+                      type="text"
+                      required
+                      autoFocus
+                      value={totpCode}
+                      onChange={(e) => setTotpCode(e.target.value)}
+                      placeholder="123456"
+                      className="w-full rounded-xl border border-slate-300 bg-white py-2.5 px-3.5 text-center font-mono text-base tracking-[0.25em] text-slate-900 focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/20"
+                    />
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setChallengeToken(null);
+                      setTotpCode('');
+                      setError(null);
+                    }}
+                    className="text-xs font-semibold text-slate-500 hover:text-slate-700 cursor-pointer"
+                  >
+                    {tr('← Kembali ke login', '← Back to sign in')}
+                  </button>
                 </div>
-              </div>
+              ) : (
+                <>
+                  <div>
+                    <label className="mb-1.5 block text-[11px] font-semibold uppercase tracking-wide text-slate-600">
+                      {tr(`${t.auth.email} / NIK`, `${t.auth.email} / Employee ID`)}
+                    </label>
+                    <div className="relative">
+                      <Mail size={15} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
+                      <input
+                        type="text"
+                        required
+                        value={email}
+                        onChange={(e) => setEmail(e.target.value)}
+                        placeholder={tr('nama@perusahaan.id atau EMP001', 'name@company.com or EMP001')}
+                        className="w-full rounded-xl border border-slate-300 bg-white py-2.5 pl-9 pr-3.5 text-sm text-slate-900 placeholder:text-slate-400 focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/20"
+                      />
+                    </div>
+                  </div>
 
-              <div>
-                <div className="mb-1.5 flex items-center justify-between">
-                  <label className="block text-[11px] font-semibold uppercase tracking-wide text-slate-600">
-                    {t.auth.password}
-                  </label>
-                  <Link to="/reset-password" className="text-[11px] font-medium text-blue-600 hover:underline">
-                    {t.auth.forgotPassword}
-                  </Link>
-                </div>
-                <div className="relative">
-                  <LockKeyhole size={15} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
-                  <input
-                    type="password"
-                    required
-                    value={password}
-                    onChange={(e) => setPassword(e.target.value)}
-                    placeholder="••••••••"
-                    className="w-full rounded-xl border border-slate-300 bg-white py-2.5 pl-9 pr-3.5 text-sm text-slate-900 placeholder:text-slate-400 focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/20"
-                  />
-                </div>
-              </div>
+                  <div>
+                    <div className="mb-1.5 flex items-center justify-between">
+                      <label className="block text-[11px] font-semibold uppercase tracking-wide text-slate-600">
+                        {t.auth.password}
+                      </label>
+                      <Link to="/reset-password" className="text-[11px] font-medium text-blue-600 hover:underline">
+                        {t.auth.forgotPassword}
+                      </Link>
+                    </div>
+                    <div className="relative">
+                      <LockKeyhole size={15} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
+                      <input
+                        type="password"
+                        required
+                        value={password}
+                        onChange={(e) => setPassword(e.target.value)}
+                        placeholder="••••••••"
+                        className="w-full rounded-xl border border-slate-300 bg-white py-2.5 pl-9 pr-3.5 text-sm text-slate-900 placeholder:text-slate-400 focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/20"
+                      />
+                    </div>
+                  </div>
+                </>
+              )}
 
               <button
                 type="submit"

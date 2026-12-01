@@ -43,7 +43,12 @@ class EssRepository(
         }
     }
 
-    suspend fun login(email: String, password: String): Result<UserSession> = safeCall {
+    sealed class LoginOutcome {
+        data class Authenticated(val user: UserSession) : LoginOutcome()
+        data class Requires2fa(val challengeToken: String, val email: String?) : LoginOutcome()
+    }
+
+    suspend fun login(email: String, password: String): Result<LoginOutcome> = safeCall {
         val deviceLabel = "${Build.MANUFACTURER} ${Build.MODEL}".take(100)
         val response = api.login(
             LoginRequest(
@@ -53,8 +58,43 @@ class EssRepository(
                 deviceLabel = deviceLabel
             )
         )
-        sessionStore.saveSession(response.token, response.user, response.refreshToken)
-        response.user
+        if (response.requires2fa && !response.challengeToken.isNullOrBlank()) {
+            LoginOutcome.Requires2fa(response.challengeToken, response.email)
+        } else {
+            val token = response.token ?: throw IllegalStateException("Token missing")
+            val user = response.user ?: throw IllegalStateException("User missing")
+            sessionStore.saveSession(token, user, response.refreshToken)
+            LoginOutcome.Authenticated(user)
+        }
+    }
+
+    suspend fun verify2faLogin(challengeToken: String, code: String): Result<UserSession> = safeCall {
+        val deviceLabel = "${Build.MANUFACTURER} ${Build.MODEL}".take(100)
+        val response = api.verify2faLogin(
+            Verify2faLoginRequest(
+                challengeToken = challengeToken,
+                code = code.trim(),
+                client = "mobile",
+                deviceLabel = deviceLabel
+            )
+        )
+        val token = response.token ?: throw IllegalStateException("Token missing")
+        val user = response.user ?: throw IllegalStateException("User missing")
+        sessionStore.saveSession(token, user, response.refreshToken)
+        user
+    }
+
+    suspend fun get2faStatus(): Result<TwoFactorStatusResponse> = safeCall { api.get2faStatus() }
+    suspend fun setup2fa(): Result<TwoFactorSetupResponse> = safeCall { api.setup2fa() }
+    suspend fun verifySetup2fa(code: String): Result<TwoFactorVerifySetupResponse> = safeCall {
+        api.verifySetup2fa(TwoFactorVerifySetupBody(code.trim()))
+    }
+    suspend fun disable2fa(password: String, code: String): Result<String> = safeCall {
+        api.disable2fa(TwoFactorDisableBody(password, code.trim())).message
+    }
+
+    suspend fun changePassword(currentPassword: String, newPassword: String): Result<String> = safeCall {
+        api.changePassword(ChangePasswordRequest(currentPassword, newPassword)).message
     }
 
     suspend fun logout() {
@@ -409,5 +449,91 @@ class EssRepository(
 
     suspend fun getMySigningRequests(): Result<List<SigningRequestItem>> = safeCall {
         api.getSigningRequests().signingRequests
+    }
+
+    // In-memory module caches for instant, flicker-free tab transitions
+    var cachedTravel: List<TravelRequestItem> = emptyList()
+        private set
+    var cachedTickets: List<TicketItem> = emptyList()
+        private set
+    var cachedSurveys: List<SurveyItem> = emptyList()
+        private set
+    var cachedFeed: List<FeedPostItem> = emptyList()
+        private set
+    var cachedDirectory: List<DirectoryEmployeeItem> = emptyList()
+        private set
+
+    // Business Travel (SPPD)
+    suspend fun getTravelRequests(): Result<List<TravelRequestItem>> = safeCall {
+        api.getTravelRequests().requests.also { cachedTravel = it }
+    }
+
+    suspend fun createTravelRequest(body: CreateTravelBody): Result<String> = safeCall {
+        api.createTravelRequest(body).message
+    }
+
+    suspend fun getTravelExpenses(id: String): Result<List<TravelExpenseItem>> = safeCall {
+        api.getTravelExpenses(id).expenses
+    }
+
+    suspend fun addTravelExpense(id: String, body: AddTravelExpenseBody): Result<String> = safeCall {
+        api.addTravelExpense(id, body).message
+    }
+
+    // Helpdesk & Tickets
+    suspend fun getTickets(): Result<List<TicketItem>> = safeCall {
+        api.getTickets().tickets.also { cachedTickets = it }
+    }
+
+    suspend fun createTicket(body: CreateTicketBody): Result<String> = safeCall {
+        api.createTicket(body).message
+    }
+
+    suspend fun getTicketDetail(id: String): Result<TicketDetailResponse> = safeCall {
+        api.getTicketDetail(id)
+    }
+
+    suspend fun replyTicket(id: String, message: String): Result<String> = safeCall {
+        api.replyTicket(id, TicketReplyBody(message)).message
+    }
+
+    // Surveys & Polls
+    suspend fun getSurveys(): Result<List<SurveyItem>> = safeCall {
+        api.getSurveys().surveys.also { cachedSurveys = it }
+    }
+
+    suspend fun respondSurvey(id: String, body: SurveyRespondBody): Result<String> = safeCall {
+        api.respondSurvey(id, body).message
+    }
+
+    // Social Feed & Kudos
+    suspend fun getFeed(): Result<List<FeedPostItem>> = safeCall {
+        api.getFeed().posts.also { cachedFeed = it }
+    }
+
+    suspend fun createFeedPost(body: CreateFeedPostBody): Result<String> = safeCall {
+        api.createFeedPost(body).message
+    }
+
+    suspend fun reactFeedPost(id: String, reaction: String = "like"): Result<String> = safeCall {
+        api.reactFeedPost(id, FeedReactBody(reaction)).message
+    }
+
+    // Employee Directory
+    suspend fun getDirectory(): Result<List<DirectoryEmployeeItem>> = safeCall {
+        api.getDirectory().directory.also { cachedDirectory = it }
+    }
+
+    // Personal HR Records
+    suspend fun getBenefitPlans(): Result<List<BenefitPlanItem>> = safeCall {
+        api.getBenefitPlans().plans
+    }
+
+    suspend fun getTrainings(): Result<List<TrainingItem>> = safeCall {
+        api.getTrainings().trainings
+    }
+
+    suspend fun getDisciplinary(): Result<List<DisciplinaryItem>> = safeCall {
+        api.getDisciplinary().records
     }
 }

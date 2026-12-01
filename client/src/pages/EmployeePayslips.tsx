@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { ArrowLeft, DollarSign, ChevronRight, FileText } from 'lucide-react';
+import { ArrowLeft, ChevronRight, FileText } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { apiFetch } from '../api';
 import { apiFetchCached } from '../utils/offlineCache';
@@ -74,7 +74,7 @@ export const EmployeePayslips: React.FC = () => {
     <div className="max-w-md mx-auto pb-8">
       {/* Colored Hero Header */}
       <div
-        className="px-4 pt-5 pb-8 rounded-b-[28px] md:rounded-3xl shadow-sm"
+        className="sticky top-0 z-30 px-4 pt-5 pb-8 rounded-b-[28px] shadow-sm"
         style={{ background: palette.gradient, color: palette.onPrimary, viewTransitionName: 'ess-hero' }}
       >
         <div className="flex items-center justify-between gap-2">
@@ -89,9 +89,6 @@ export const EmployeePayslips: React.FC = () => {
             </Link>
             <div className="min-w-0">
               <h2 className="text-base font-bold truncate">{t.nav.payslips}</h2>
-              <p className="text-[11px] opacity-85 truncate">
-                {t.payroll.slipGaji} · {selectedYear}
-              </p>
             </div>
           </div>
 
@@ -153,8 +150,7 @@ export const EmployeePayslips: React.FC = () => {
               </div>
 
               <div className="shrink-0 flex items-center gap-2">
-                <span className="inline-flex items-center gap-1 rounded-full bg-emerald-500 text-white px-3 py-1.5 text-xs font-bold shadow-2xs font-mono">
-                  <DollarSign size={12} />
+                <span className="inline-flex items-center rounded-full bg-emerald-500 text-white px-3 py-1.5 text-xs font-bold shadow-2xs font-mono">
                   {formatCurrency(p.take_home_pay)}
                 </span>
                 <ChevronRight size={16} className="text-slate-400" />

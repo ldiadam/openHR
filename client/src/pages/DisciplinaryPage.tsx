@@ -3,12 +3,15 @@ import { ShieldAlert, Plus, CheckCircle2, AlertCircle, Trash2, X, FileText } fro
 import { apiFetch, getLocalDateString, getToken } from '../api';
 import { useAuth } from '../context/AuthContext';
 import { useLanguage } from '../context/LanguageContext';
+import { EssSubpageShell } from '../components/EssSubpageShell';
 import { TableSkeleton } from '../components/Skeleton';
 import { fileToDownscaledDataUrl } from '../utils/image';
 
 export const DisciplinaryPage: React.FC = () => {
-  const { isOwnerAdmin, isManager } = useAuth();
-  const canManage = isOwnerAdmin || isManager;
+  const { isOwnerAdmin: rawOwnerAdmin, isManager } = useAuth();
+  const isEss = window.location.pathname.startsWith('/app/');
+  const isOwnerAdmin = !isEss && rawOwnerAdmin;
+  const canManage = !isEss && (rawOwnerAdmin || isManager);
   const { tr, formatDate } = useLanguage();
 
   const [warnings, setWarnings] = useState<any[]>([]);
@@ -117,7 +120,13 @@ export const DisciplinaryPage: React.FC = () => {
   };
 
   return (
+    <EssSubpageShell
+      title={tr('Riwayat SP', 'Disciplinary')}
+      subtitle={tr('Catatan pembinaan & surat peringatan', 'Disciplinary records & notices')}
+      backTo="/app/profile"
+    >
     <div className="space-y-6">
+      {!window.location.pathname.startsWith('/app/') && (
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div>
           <h1 className="text-2xl font-black text-slate-900 tracking-tight flex items-center gap-2">
@@ -142,6 +151,7 @@ export const DisciplinaryPage: React.FC = () => {
           </button>
         )}
       </div>
+      )}
 
       {msg && (
         <div className={`p-4 rounded-2xl text-xs flex items-center gap-2 ${msg.type === 'success' ? 'bg-emerald-50 text-emerald-800 border border-emerald-200' : 'bg-rose-50 text-rose-800 border border-rose-200'}`}>
@@ -151,6 +161,68 @@ export const DisciplinaryPage: React.FC = () => {
         </div>
       )}
 
+      {isEss ? (
+        <div className="space-y-2.5">
+          {loading ? (
+            <div className="space-y-2.5">
+              {[1, 2, 3].map((i) => (
+                <div key={i} className="animate-pulse rounded-2xl border border-slate-200 bg-white p-4 space-y-2">
+                  <div className="h-4 w-24 rounded-full bg-slate-200" />
+                  <div className="h-4 w-2/3 rounded bg-slate-200" />
+                  <div className="h-3 w-1/2 rounded bg-slate-100" />
+                </div>
+              ))}
+            </div>
+          ) : !warnings.length ? (
+            <div className="rounded-2xl border border-dashed border-slate-200 bg-white p-8 text-center text-xs text-slate-400">
+              {tr('Tidak ada catatan disipliner.', 'No disciplinary records.')}
+            </div>
+          ) : (
+            warnings.map((w) => (
+              <div key={w.id} className="rounded-2xl border border-slate-200 bg-white p-3.5 shadow-2xs space-y-2">
+                <div className="flex items-center justify-between gap-2">
+                  <span className={`inline-block rounded-full border px-2.5 py-0.5 text-[10px] font-black uppercase ${levelBadge(w.level)}`}>
+                    {w.level}
+                  </span>
+                  <span
+                    className={`rounded-full px-2 py-0.5 text-[10px] font-bold uppercase ${
+                      w.effective_status === 'active'
+                        ? 'bg-rose-50 text-rose-700'
+                        : w.effective_status === 'revoked'
+                          ? 'bg-slate-100 text-slate-500'
+                          : 'bg-amber-50 text-amber-700'
+                    }`}
+                  >
+                    {w.effective_status}
+                  </span>
+                </div>
+                <div>
+                  <div className="font-bold text-sm text-slate-900">{w.title}</div>
+                  <div className="text-xs text-slate-500 capitalize mt-0.5">
+                    {w.category}{w.description ? ` · ${w.description}` : ''}
+                  </div>
+                </div>
+                <div className="flex items-center justify-between pt-2 border-t border-slate-100 text-[11px] text-slate-500">
+                  <span>
+                    {formatDate(w.issued_date)}
+                    {w.expires_at ? ` · ${tr('s/d', 'until')} ${formatDate(w.expires_at)}` : ''}
+                  </span>
+                  {w.attachment_key && (
+                    <a
+                      href={`/api/disciplinary/${w.id}/attachment?token=${encodeURIComponent(getToken() || '')}`}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="inline-flex items-center gap-1 text-blue-600 font-bold"
+                    >
+                      <FileText size={13} /> PDF
+                    </a>
+                  )}
+                </div>
+              </div>
+            ))
+          )}
+        </div>
+      ) : (
       <div className="bg-white rounded-3xl border border-slate-200/80 shadow-2xs overflow-hidden">
         <div className="overflow-x-auto">
           <table className="w-full text-left text-xs text-slate-600">
@@ -246,6 +318,7 @@ export const DisciplinaryPage: React.FC = () => {
           </table>
         </div>
       </div>
+      )}
 
       {showModal && (
         <div
@@ -334,5 +407,6 @@ export const DisciplinaryPage: React.FC = () => {
         </div>
       )}
     </div>
+    </EssSubpageShell>
   );
 };

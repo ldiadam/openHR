@@ -16,6 +16,7 @@ import { apiFetch, getToken } from '../api';
 import { useAuth } from '../context/AuthContext';
 import { useLanguage } from '../context/LanguageContext';
 import { PageSkeleton } from '../components/Skeleton';
+import { EssSubpageShell } from '../components/EssSubpageShell';
 
 const BADGES = [
   { id: 'team_player', idLabel: 'Team Player', enLabel: 'Team Player' },
@@ -134,10 +135,15 @@ export const FeedPage: React.FC = () => {
     return `${path}${path.includes('?') ? '&' : '?'}token=${encodeURIComponent(token)}`;
   };
 
-  if (loading && posts.length === 0) return <PageSkeleton />;
-
   return (
+    <EssSubpageShell
+      title={tr('Sosial Feed & Kudos', 'Feed & Kudos')}
+    >
+    {loading && posts.length === 0 ? (
+      <PageSkeleton />
+    ) : (
     <div className="max-w-3xl mx-auto space-y-6 pb-20 md:pb-8">
+      {!window.location.pathname.startsWith('/app/') && (
       <div>
         <h1 className="text-2xl font-bold text-slate-900 flex items-center gap-2">
           <Sparkles className="text-blue-600" size={24} />
@@ -150,6 +156,7 @@ export const FeedPage: React.FC = () => {
           )}
         </p>
       </div>
+      )}
 
       {/* Composer */}
       <form onSubmit={handleCreatePost} className="bg-white rounded-2xl border border-slate-200 p-4 sm:p-5 shadow-xs space-y-4">
@@ -412,5 +419,7 @@ export const FeedPage: React.FC = () => {
         )}
       </div>
     </div>
+    )}
+    </EssSubpageShell>
   );
 };

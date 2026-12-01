@@ -75,6 +75,14 @@ private enum class RequestSection {
     KASBON,
     PETTY_CASH,
     TASKS,
+    TRAVEL,
+    HELPDESK,
+    SURVEYS,
+    FEED,
+    DIRECTORY,
+    BENEFITS,
+    TRAINING,
+    DISCIPLINARY,
     ASSETS,
     DOCUMENTS
 }
@@ -203,12 +211,11 @@ fun RequestsScreen(
 
     fun loadCurrentSection(isPullRefresh: Boolean = false) {
         val hasCache = when (effectiveSection) {
-            RequestSection.APPROVALS, RequestSection.PETTY_CASH,
-            RequestSection.TASKS, RequestSection.ASSETS, RequestSection.DOCUMENTS -> true
             RequestSection.LEAVE -> repository.cachedLeaveRequests != null
             RequestSection.OVERTIME -> repository.cachedOvertimeRequests != null
             RequestSection.REIMBURSEMENT -> repository.getCachedReimbursements(Formatters.localMonthString(claimMonth)) != null
             RequestSection.KASBON -> repository.cachedKasbonRequests != null
+            else -> true
         }
         if (isPullRefresh) {
             refreshing = true
@@ -251,7 +258,16 @@ fun RequestsScreen(
 
     LaunchedEffect(modules, effectiveSection, isReviewer) {
         val allowed = when (effectiveSection) {
-            RequestSection.TASKS, RequestSection.ASSETS, RequestSection.DOCUMENTS -> true
+            RequestSection.ASSETS, RequestSection.DOCUMENTS -> true
+            RequestSection.TASKS -> modules.tasks
+            RequestSection.TRAVEL -> modules.travel
+            RequestSection.HELPDESK -> modules.helpdesk
+            RequestSection.SURVEYS -> modules.surveys
+            RequestSection.FEED -> modules.feed
+            RequestSection.DIRECTORY -> modules.directory
+            RequestSection.BENEFITS -> modules.benefits
+            RequestSection.TRAINING -> modules.training
+            RequestSection.DISCIPLINARY -> modules.disciplinary
             RequestSection.APPROVALS -> isReviewer
             RequestSection.LEAVE -> modules.leave
             RequestSection.OVERTIME -> modules.attendance
@@ -297,69 +313,19 @@ fun RequestsScreen(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(10.dp)
             ) {
-                Surface(
+                id.openhr.ess.ui.components.EssHeroBackButton(
                     onClick = {
                         feedback = null
                         statusFilter = "all"
                         onBackToHome()
-                    },
-                    shape = RoundedCornerShape(12.dp),
-                    color = palette.onHero.copy(alpha = 0.16f),
-                    modifier = Modifier.size(38.dp)
-                ) {
-                    Box(contentAlignment = Alignment.Center) {
-                        Icon(
-                            Icons.AutoMirrored.Filled.ArrowBack,
-                            contentDescription = "Back",
-                            tint = palette.onHero,
-                            modifier = Modifier.size(18.dp)
-                        )
                     }
-                }
+                )
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
-                        text = when (effectiveSection) {
-                            RequestSection.APPROVALS -> tr(lang, "Persetujuan Tim", "Team Approvals")
-                            RequestSection.LEAVE -> tr(lang, "Cuti & Izin", "Leave & Absence")
-                            RequestSection.OVERTIME -> tr(lang, "Pengajuan Lembur", "Overtime Requests")
-                            RequestSection.REIMBURSEMENT -> tr(lang, "Klaim Biaya", "Expense Claims")
-                            RequestSection.KASBON -> tr(lang, "Kasbon / Pinjaman", "Salary Advance")
-                            RequestSection.PETTY_CASH -> "Petty Cash"
-                            RequestSection.TASKS -> tr(lang, "Tugas (TMS)", "Tasks (TMS)")
-                            RequestSection.ASSETS -> tr(lang, "Aset Saya", "My Assets")
-                            RequestSection.DOCUMENTS -> tr(lang, "Dokumen & Tanda Tangan", "Documents & Signing")
-                        },
+                        text = requestsHeroTitle(effectiveSection, lang),
                         style = MaterialTheme.typography.titleLarge,
                         color = palette.onHero
                     )
-                    Text(
-                        text = when (effectiveSection) {
-                            RequestSection.APPROVALS -> tr(lang, "Tinjau permohonan anggota tim", "Review team requests")
-                            RequestSection.TASKS -> tr(lang, "Daftar tugas & progres kerja", "Assigned tasks & progress")
-                            RequestSection.ASSETS -> tr(lang, "Inventaris yang dipinjamkan", "Assigned company inventory")
-                            RequestSection.DOCUMENTS -> tr(lang, "Kontrak & status tanda tangan", "HR documents & signatures")
-                            else -> tr(lang, "Riwayat & status persetujuan", "History & approval status")
-                        },
-                        style = MaterialTheme.typography.bodySmall,
-                        color = palette.onHero.copy(alpha = 0.85f)
-                    )
-                }
-                if (effectiveSection == RequestSection.TASKS) {
-                    Surface(
-                        onClick = { showFormSheet = true },
-                        shape = RoundedCornerShape(12.dp),
-                        color = palette.onHero.copy(alpha = 0.16f),
-                        modifier = Modifier.size(38.dp)
-                    ) {
-                        Box(contentAlignment = Alignment.Center) {
-                            Icon(
-                                imageVector = Icons.Default.Add,
-                                contentDescription = "New Task",
-                                tint = palette.onHero,
-                                modifier = Modifier.size(20.dp)
-                            )
-                        }
-                    }
                 }
             }
 
@@ -457,7 +423,7 @@ fun RequestsScreen(
 
             AnimatedContent(
                 targetState = effectiveSection,
-                transitionSpec = { fadeIn(tween(80)) togetherWith fadeOut(tween(60)) },
+                transitionSpec = { fadeIn(tween(200)) togetherWith fadeOut(tween(140)) },
                 modifier = Modifier.weight(1f),
                 label = "requests_stage"
             ) { activeSection ->
@@ -474,6 +440,49 @@ fun RequestsScreen(
                         sessionStore = sessionStore,
                         showNewSheet = showFormSheet,
                         onDismissSheet = { showFormSheet = false },
+                        onFeedback = { msg, err -> feedback = msg to err }
+                    )
+                } else if (activeSection == RequestSection.TRAVEL) {
+                    TravelSection(
+                        repository = repository,
+                        sessionStore = sessionStore,
+                        showNewSheet = showFormSheet,
+                        onDismissSheet = { showFormSheet = false },
+                        onFeedback = { msg, err -> feedback = msg to err }
+                    )
+                } else if (activeSection == RequestSection.HELPDESK) {
+                    HelpdeskSection(
+                        repository = repository,
+                        sessionStore = sessionStore,
+                        showNewSheet = showFormSheet,
+                        onDismissSheet = { showFormSheet = false },
+                        onFeedback = { msg, err -> feedback = msg to err }
+                    )
+                } else if (activeSection == RequestSection.SURVEYS) {
+                    SurveysSection(
+                        repository = repository,
+                        sessionStore = sessionStore,
+                        onFeedback = { msg, err -> feedback = msg to err }
+                    )
+                } else if (activeSection == RequestSection.FEED) {
+                    FeedSection(
+                        repository = repository,
+                        sessionStore = sessionStore,
+                        showNewSheet = showFormSheet,
+                        onDismissSheet = { showFormSheet = false },
+                        onFeedback = { msg, err -> feedback = msg to err }
+                    )
+                } else if (activeSection == RequestSection.DIRECTORY) {
+                    DirectorySection(
+                        repository = repository,
+                        sessionStore = sessionStore,
+                        onFeedback = { msg, err -> feedback = msg to err }
+                    )
+                } else if (activeSection in setOf(RequestSection.BENEFITS, RequestSection.TRAINING, RequestSection.DISCIPLINARY)) {
+                    PersonalHrRecordsSection(
+                        repository = repository,
+                        sessionStore = sessionStore,
+                        mode = activeSection.name,
                         onFeedback = { msg, err -> feedback = msg to err }
                     )
                 } else if (activeSection == RequestSection.PETTY_CASH) {
@@ -686,30 +695,17 @@ fun RequestsScreen(
             }
         }
 
-        if (section in setOf(
-                RequestSection.LEAVE,
-                RequestSection.OVERTIME,
-                RequestSection.REIMBURSEMENT,
-                RequestSection.KASBON,
-                RequestSection.PETTY_CASH
-            )
-        ) {
-            ExtendedFloatingActionButton(
-                onClick = {
-                    feedback = null
-                    showFormSheet = true
-                },
-                icon = { Icon(Icons.Default.Add, contentDescription = null) },
-                text = { Text(tr(lang, "Ajukan Baru", "New Request"), fontWeight = FontWeight.Bold) },
-                containerColor = palette.accent,
-                contentColor = Color.White,
-                shape = RoundedCornerShape(18.dp),
-                modifier = Modifier
-                    .align(Alignment.BottomEnd)
-                    .padding(16.dp)
-                    .pressScale()
-            )
-        }
+        RequestsCreateFab(
+            section = effectiveSection,
+            lang = lang,
+            modifier = Modifier
+                .align(Alignment.BottomEnd)
+                .padding(16.dp),
+            onClick = {
+                feedback = null
+                showFormSheet = true
+            }
+        )
     }
 
     // Creation Modal Bottom Sheet (for Leave, Overtime, Reimbursement, Kasbon)
@@ -1462,4 +1458,67 @@ private fun HistoryItemCard(
             }
         }
     }
+}
+
+private fun requestsHeroTitle(section: RequestSection, lang: String): String = when (section) {
+    RequestSection.APPROVALS -> tr(lang, "Persetujuan Tim", "Team Approvals")
+    RequestSection.LEAVE -> tr(lang, "Cuti & Izin", "Leave & Absence")
+    RequestSection.OVERTIME -> tr(lang, "Pengajuan Lembur", "Overtime Requests")
+    RequestSection.REIMBURSEMENT -> tr(lang, "Klaim Biaya", "Expense Claims")
+    RequestSection.KASBON -> tr(lang, "Kasbon / Pinjaman", "Salary Advance")
+    RequestSection.PETTY_CASH -> "Petty Cash"
+    RequestSection.TASKS -> tr(lang, "Tugas (TMS)", "Tasks (TMS)")
+    RequestSection.ASSETS -> tr(lang, "Aset Saya", "My Assets")
+    RequestSection.DOCUMENTS -> tr(lang, "Dokumen & Tanda Tangan", "Documents & Signing")
+    RequestSection.TRAVEL -> tr(lang, "Perjalanan Dinas (SPPD)", "Business Travel (SPPD)")
+    RequestSection.HELPDESK -> tr(lang, "Helpdesk & Tiket", "Helpdesk & Tickets")
+    RequestSection.SURVEYS -> tr(lang, "Survei & Polling", "Surveys & Polls")
+    RequestSection.FEED -> tr(lang, "Feed & Apresiasi", "Feed & Kudos")
+    RequestSection.DIRECTORY -> tr(lang, "Direktori Karyawan", "Employee Directory")
+    RequestSection.BENEFITS -> tr(lang, "Benefit & Klaim Medis", "Benefits & Medical")
+    RequestSection.TRAINING -> tr(lang, "Pelatihan & Sertifikasi", "Training & Certifications")
+    RequestSection.DISCIPLINARY -> tr(lang, "Catatan Disipliner", "Disciplinary Records")
+}
+
+@Composable
+private fun RequestsCreateFab(
+    section: RequestSection,
+    lang: String,
+    modifier: Modifier = Modifier,
+    onClick: () -> Unit
+) {
+    val palette = LocalEssPalette.current
+    if (section !in setOf(
+            RequestSection.LEAVE,
+            RequestSection.OVERTIME,
+            RequestSection.REIMBURSEMENT,
+            RequestSection.KASBON,
+            RequestSection.PETTY_CASH,
+            RequestSection.TASKS,
+            RequestSection.TRAVEL,
+            RequestSection.HELPDESK,
+            RequestSection.FEED
+        )
+    ) return
+
+    ExtendedFloatingActionButton(
+        onClick = onClick,
+        icon = { Icon(Icons.Default.Add, contentDescription = null) },
+        text = {
+            Text(
+                when (section) {
+                    RequestSection.TASKS -> tr(lang, "Tugas Baru", "New Task")
+                    RequestSection.TRAVEL -> tr(lang, "Ajukan SPPD", "New Travel")
+                    RequestSection.HELPDESK -> tr(lang, "Buat Tiket", "New Ticket")
+                    RequestSection.FEED -> tr(lang, "Posting", "New Post")
+                    else -> tr(lang, "Ajukan Baru", "New Request")
+                },
+                fontWeight = FontWeight.Bold
+            )
+        },
+        containerColor = palette.accent,
+        contentColor = Color.White,
+        shape = RoundedCornerShape(18.dp),
+        modifier = modifier.pressScale()
+    )
 }

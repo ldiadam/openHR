@@ -289,3 +289,73 @@ fun IsoApprovalIcon(size: Dp = 44.dp) {
         drawLine(Color.White, Offset(29.5f * s, 37.5f * s), Offset(40f * s, 27f * s), strokeWidth = 3.2f * s, cap = StrokeCap.Round)
     }
 }
+
+@Composable
+fun IsoTravelIcon(size: Dp = 44.dp) {
+    Canvas(modifier = Modifier.size(size)) {
+        val s = this.size.minDimension / 64f
+        drawOval(Color(0x380284C7), Offset(14f * s, 51f * s), Size(36f * s, 8f * s))
+        drawRoundRect(Color(0xFF0369A1), Offset(24f * s, 14f * s), Size(16f * s, 8f * s), CornerRadius(3f * s), style = Stroke(3f * s))
+        drawRoundRect(Color(0xFF0369A1), Offset(14f * s, 23f * s), Size(36f * s, 28f * s), CornerRadius(7f * s))
+        drawRoundRect(
+            brush = Brush.linearGradient(listOf(Color(0xFF38BDF8), Color(0xFF0284C7))),
+            topLeft = Offset(14f * s, 20f * s),
+            size = Size(36f * s, 27f * s),
+            cornerRadius = CornerRadius(7f * s)
+        )
+        drawRect(Color(0x73BAE6FD), Offset(22f * s, 20f * s), Size(4f * s, 27f * s))
+        drawRect(Color(0x73BAE6FD), Offset(38f * s, 20f * s), Size(4f * s, 27f * s))
+    }
+}
+
+@Composable
+fun IsoHelpdeskIcon(size: Dp = 44.dp) {
+    Canvas(modifier = Modifier.size(size)) {
+        val s = this.size.minDimension / 64f
+        drawOval(Color(0x384F46E5), Offset(16f * s, 51f * s), Size(32f * s, 8f * s))
+        drawCircle(Color(0xFF3730A3), radius = 17f * s, center = Offset(32f * s, 35f * s))
+        drawCircle(
+            brush = Brush.linearGradient(listOf(Color(0xFF818CF8), Color(0xFF4F46E5))),
+            radius = 17f * s,
+            center = Offset(32f * s, 32f * s)
+        )
+        drawCircle(Color(0xFFEEF2FF), radius = 7.5f * s, center = Offset(32f * s, 32f * s))
+    }
+}
+
+@Composable
+fun IsoSurveyIcon(size: Dp = 44.dp) {
+    Canvas(modifier = Modifier.size(size)) {
+        val s = this.size.minDimension / 64f
+        drawOval(Color(0x38D97706), Offset(14f * s, 51f * s), Size(36f * s, 8f * s))
+        drawRoundRect(Color(0xFFB45309), Offset(14f * s, 16f * s), Size(36f * s, 34f * s), CornerRadius(8f * s))
+        drawRoundRect(Color(0xFFF59E0B), Offset(14f * s, 13f * s), Size(36f * s, 34f * s), CornerRadius(8f * s))
+        drawRoundRect(Color.White, Offset(21f * s, 29f * s), Size(5f * s, 12f * s), CornerRadius(2f * s))
+        drawRoundRect(Color.White, Offset(29.5f * s, 21f * s), Size(5f * s, 20f * s), CornerRadius(2f * s))
+        drawRoundRect(Color.White, Offset(38f * s, 25f * s), Size(5f * s, 16f * s), CornerRadius(2f * s))
+    }
+}
+
+@Composable
+fun IsoFeedIcon(size: Dp = 44.dp) {
+    Canvas(modifier = Modifier.size(size)) {
+        val s = this.size.minDimension / 64f
+        drawOval(Color(0x380EA5E9), Offset(14f * s, 51f * s), Size(36f * s, 8f * s))
+        drawRoundRect(Color(0xFF0369A1), Offset(14f * s, 17f * s), Size(36f * s, 30f * s), CornerRadius(10f * s))
+        drawRoundRect(Color(0xFF38BDF8), Offset(14f * s, 14f * s), Size(36f * s, 30f * s), CornerRadius(10f * s))
+        drawCircle(Color.White, radius = 5f * s, center = Offset(32f * s, 29f * s))
+    }
+}
+
+@Composable
+fun IsoDirectoryIcon(size: Dp = 44.dp) {
+    Canvas(modifier = Modifier.size(size)) {
+        val s = this.size.minDimension / 64f
+        drawOval(Color(0x380D9488), Offset(14f * s, 51f * s), Size(36f * s, 8f * s))
+        drawRoundRect(Color(0xFF0F766E), Offset(14f * s, 17f * s), Size(36f * s, 32f * s), CornerRadius(8f * s))
+        drawRoundRect(Color(0xFF14B8A6), Offset(14f * s, 14f * s), Size(36f * s, 32f * s), CornerRadius(8f * s))
+        drawCircle(Color.White, radius = 4.5f * s, center = Offset(26f * s, 27f * s))
+        drawRoundRect(Color(0xFFCCFBF1), Offset(35f * s, 24f * s), Size(9f * s, 3f * s), CornerRadius(1.5f * s))
+        drawRoundRect(Color(0xFFCCFBF1), Offset(35f * s, 30f * s), Size(7f * s, 3f * s), CornerRadius(1.5f * s))
+    }
+}

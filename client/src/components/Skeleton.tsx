@@ -6,8 +6,26 @@ interface PageSkeletonProps {
   className?: string;
 }
 
-export const PageSkeleton: React.FC<PageSkeletonProps> = ({ cards = 4, rows = 6, className = '' }) => (
-  <div className={`space-y-6 ${className}`}>
+export const PageSkeleton: React.FC<PageSkeletonProps> = ({ cards = 4, rows = 6, className = '' }) => {
+  const isEss = typeof window !== 'undefined' && window.location.pathname.startsWith('/app');
+  if (isEss) {
+    return (
+      <div className={`space-y-3 ${className}`}>
+        {Array.from({ length: Math.min(rows, 5) }).map((_, idx) => (
+          <div key={idx} className="rounded-2xl border border-slate-200/80 bg-white p-4 space-y-2.5 animate-pulse">
+            <div className="flex items-center justify-between gap-3">
+              <div className="h-3.5 w-36 rounded bg-slate-200" />
+              <div className="h-5 w-16 rounded-full bg-slate-100" />
+            </div>
+            <div className="h-2.5 w-3/4 rounded bg-slate-100" />
+          </div>
+        ))}
+      </div>
+    );
+  }
+
+  return (
+    <div className={`space-y-6 ${className}`}>
     <div className="space-y-2">
       <div className="h-7 w-56 max-w-[70%] animate-pulse rounded-lg bg-slate-200" />
       <div className="h-3 w-80 max-w-full animate-pulse rounded bg-slate-100" />
@@ -41,7 +59,8 @@ export const PageSkeleton: React.FC<PageSkeletonProps> = ({ cards = 4, rows = 6,
       </div>
     </div>
   </div>
-);
+  );
+};
 
 interface TableSkeletonProps {
   rows?: number;

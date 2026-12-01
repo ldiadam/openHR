@@ -67,6 +67,11 @@ import id.openhr.ess.ui.components.IsoPettyCashIcon
 import id.openhr.ess.ui.components.IsoProfileIcon
 import id.openhr.ess.ui.components.IsoRefreshIcon
 import id.openhr.ess.ui.components.IsoTasksIcon
+import id.openhr.ess.ui.components.IsoTravelIcon
+import id.openhr.ess.ui.components.IsoHelpdeskIcon
+import id.openhr.ess.ui.components.IsoSurveyIcon
+import id.openhr.ess.ui.components.IsoFeedIcon
+import id.openhr.ess.ui.components.IsoDirectoryIcon
 import id.openhr.ess.ui.components.IsoWalletIcon
 import id.openhr.ess.ui.components.pressScale
 import id.openhr.ess.ui.components.tr
@@ -1003,7 +1008,12 @@ fun HomeScreen(
                 if (modules.shifts) Triple<String, Color, @Composable () -> Unit>(tr(lang, "Lembur", "Overtime"), Color(0xFF8B5CF6)) { IsoOvertimeIcon(44.dp) } to { onNavigateToTab("requests:OVERTIME") } else null,
                 if (modules.claims) Triple<String, Color, @Composable () -> Unit>(tr(lang, "Kasbon", "Advance"), Color(0xFF10B981)) { IsoKasbonIcon(44.dp) } to { onNavigateToTab("requests:KASBON") } else null,
                 if (modules.petty_cash) Triple<String, Color, @Composable () -> Unit>(tr(lang, "Petty Cash", "Petty Cash"), Color(0xFF06B6D4)) { IsoPettyCashIcon(44.dp) } to { onNavigateToTab("requests:PETTY_CASH") } else null,
-                Triple<String, Color, @Composable () -> Unit>(tr(lang, "Tugas", "Tasks"), Color(0xFF6366F1)) { IsoTasksIcon(44.dp) } to { onNavigateToTab("requests:TASKS") },
+                if (modules.tasks) Triple<String, Color, @Composable () -> Unit>(tr(lang, "Tugas", "Tasks"), Color(0xFF6366F1)) { IsoTasksIcon(44.dp) } to { onNavigateToTab("requests:TASKS") } else null,
+                if (modules.travel) Triple<String, Color, @Composable () -> Unit>(tr(lang, "SPPD", "Travel"), Color(0xFF0284C7)) { IsoTravelIcon(44.dp) } to { onNavigateToTab("requests:TRAVEL") } else null,
+                if (modules.helpdesk) Triple<String, Color, @Composable () -> Unit>("Helpdesk", Color(0xFF4F46E5)) { IsoHelpdeskIcon(44.dp) } to { onNavigateToTab("requests:HELPDESK") } else null,
+                if (modules.surveys) Triple<String, Color, @Composable () -> Unit>(tr(lang, "Survei", "Surveys"), Color(0xFFF59E0B)) { IsoSurveyIcon(44.dp) } to { onNavigateToTab("requests:SURVEYS") } else null,
+                if (modules.feed) Triple<String, Color, @Composable () -> Unit>("Feed", Color(0xFF0EA5E9)) { IsoFeedIcon(44.dp) } to { onNavigateToTab("requests:FEED") } else null,
+                if (modules.directory) Triple<String, Color, @Composable () -> Unit>(tr(lang, "Direktori", "Directory"), Color(0xFF14B8A6)) { IsoDirectoryIcon(44.dp) } to { onNavigateToTab("requests:DIRECTORY") } else null,
                 if (isReviewer) Triple<String, Color, @Composable () -> Unit>(tr(lang, "Persetujuan", "Approvals"), Color(0xFFF43F5E)) { IsoApprovalIcon(44.dp) } to { onNavigateToTab("requests:APPROVALS") } else null,
                 Triple<String, Color, @Composable () -> Unit>(tr(lang, "Profil", "Profile"), Color(0xFF14B8A6)) { IsoProfileIcon(44.dp) } to { onNavigateToTab("profile") }
             )

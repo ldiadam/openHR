@@ -5,11 +5,18 @@ import {
   authMiddleware,
   hashPassword,
   signJwt,
+  verifyJwt,
   verifyPassword,
 } from '../middleware/auth';
 import { sendEmailInBackground } from '../services/smtp';
 import { getPasswordResetEmail } from '../services/email-templates';
 import { getEmployeeLevelContext } from '../services/employee-levels';
+import {
+  buildOtpAuthUri,
+  generateBackupCodes,
+  generateBase32Secret,
+  verifyTotpCode,
+} from '../utils/totp';
 
 export const authRoutes = new Hono<{ Bindings: Bindings; Variables: AuthContext }>();
 
@@ -54,6 +61,86 @@ function toUserSessionDto(user: any) {
   };
 }
 
+async function verifyAndConsumeSecondFactor(db: D1Database, user: any, rawCode: string): Promise<boolean> {
+  const code = String(rawCode || '').trim();
+  if (!code || !user.totp_secret) return false;
+  if (await verifyTotpCode(user.totp_secret, code)) {
+    return true;
+  }
+  const normalizedBackup = code.toUpperCase().replace(/\s+/g, '');
+  let storedHashes: string[] = [];
+  try {
+    const parsed = user.totp_backup_codes_json ? JSON.parse(user.totp_backup_codes_json) : [];
+    if (Array.isArray(parsed)) storedHashes = parsed;
+  } catch {
+    storedHashes = [];
+  }
+  if (storedHashes.length === 0) return false;
+  const candidateHash = await hashPassword(normalizedBackup);
+  const idx = storedHashes.indexOf(candidateHash);
+  if (idx === -1) return false;
+  const remaining = storedHashes.filter((_, i) => i !== idx);
+  await db
+    .prepare(`UPDATE users SET totp_backup_codes_json = ? WHERE id = ?`)
+    .bind(JSON.stringify(remaining), user.id)
+    .run();
+  return true;
+}
+
+async function issueLoginSession(c: any, user: any, client?: string, deviceLabel?: string | null) {
+  await c.env.DB.prepare(`UPDATE users SET last_login_at = CURRENT_TIMESTAMP WHERE id = ?`)
+    .bind(user.id)
+    .run();
+
+  const accessTtl = client === 'mobile' || client === 'android' ? MOBILE_ACCESS_TTL_SECS : WEB_ACCESS_TTL_SECS;
+  const userDto = toUserSessionDto(user);
+  const lvlCtx = await getEmployeeLevelContext(c.env.DB, {
+    userId: user.id,
+    tenantId: user.tenant_id || 'default',
+    role: user.role,
+    employeeId: user.employee_id,
+  });
+
+  let mustSetup2fa = false;
+  if (Number(user.totp_enabled) !== 1) {
+    try {
+      const comp = await c.env.DB.prepare(`SELECT require_2fa_roles_json FROM companies LIMIT 1`).first();
+      const reqRoles = comp?.require_2fa_roles_json ? JSON.parse(comp.require_2fa_roles_json) : [];
+      if (Array.isArray(reqRoles) && reqRoles.includes(user.role)) {
+        mustSetup2fa = true;
+      }
+    } catch {
+      mustSetup2fa = false;
+    }
+  }
+
+  const token = await signJwt(
+    {
+      userId: user.id,
+      tenantId: user.tenant_id,
+      email: user.email,
+      role: user.role,
+      employeeId: user.employee_id,
+      name: userDto.name,
+    },
+    c.env.JWT_SECRET,
+    accessTtl
+  );
+
+  const { refreshToken, refreshExpiresAt } = await issueRefreshSession(c.env.DB, {
+    userId: user.id,
+    tenantId: user.tenant_id || 'default',
+    deviceLabel: typeof deviceLabel === 'string' ? deviceLabel.slice(0, 120) : null,
+  });
+
+  return c.json({
+    token,
+    refreshToken,
+    refreshExpiresAt,
+    user: { ...userDto, level: lvlCtx.level, totpEnabled: Number(user.totp_enabled) === 1, mustSetup2fa },
+  });
+}
+
 // 1. Login
 authRoutes.post('/login', async (c) => {
   const body = await c.req.json();
@@ -88,45 +175,61 @@ authRoutes.post('/login', async (c) => {
     return c.json({ error: 'Email atau kata sandi tidak sesuai' }, 401);
   }
 
-  // Update last login
-  await c.env.DB.prepare(`UPDATE users SET last_login_at = CURRENT_TIMESTAMP WHERE id = ?`)
-    .bind(user.id)
-    .run();
-
-  const accessTtl = client === 'mobile' || client === 'android' ? MOBILE_ACCESS_TTL_SECS : WEB_ACCESS_TTL_SECS;
-  const userDto = toUserSessionDto(user);
-  const lvlCtx = await getEmployeeLevelContext(c.env.DB, {
-    userId: user.id,
-    tenantId: user.tenant_id || 'default',
-    role: user.role,
-    employeeId: user.employee_id,
-  });
-
-  const token = await signJwt(
-    {
-      userId: user.id,
-      tenantId: user.tenant_id,
+  if (Number(user.totp_enabled) === 1 && user.totp_secret) {
+    const challengeToken = await signJwt(
+      {
+        userId: user.id,
+        tenantId: user.tenant_id || 'default',
+        email: user.email,
+        role: user.role,
+        employeeId: user.employee_id,
+        name: '2fa_challenge',
+      },
+      c.env.JWT_SECRET,
+      300
+    );
+    return c.json({
+      requires2fa: true,
+      challengeToken,
       email: user.email,
-      role: user.role,
-      employeeId: user.employee_id,
-      name: userDto.name,
-    },
-    c.env.JWT_SECRET,
-    accessTtl
-  );
+    });
+  }
 
-  const { refreshToken, refreshExpiresAt } = await issueRefreshSession(c.env.DB, {
-    userId: user.id,
-    tenantId: user.tenant_id || 'default',
-    deviceLabel: typeof deviceLabel === 'string' ? deviceLabel.slice(0, 120) : null,
-  });
+  return issueLoginSession(c, user, client, deviceLabel);
+});
 
-  return c.json({
-    token,
-    refreshToken,
-    refreshExpiresAt,
-    user: { ...userDto, level: lvlCtx.level },
-  });
+// 1a. Verify 2FA Login Challenge
+authRoutes.post('/login/2fa', async (c) => {
+  const body = await c.req.json().catch(() => ({}));
+  const { challengeToken, code, client, deviceLabel } = body;
+  if (!challengeToken || !code) {
+    return c.json({ error: 'Token verifikasi dan kode 2FA wajib diisi' }, 400);
+  }
+
+  const payload = await verifyJwt(String(challengeToken), c.env.JWT_SECRET);
+  if (!payload || payload.name !== '2fa_challenge') {
+    return c.json({ error: 'Sesi verifikasi 2FA telah kedaluwarsa. Silakan login ulang.' }, 401);
+  }
+
+  const user = await c.env.DB.prepare(
+    `SELECT u.*, e.full_name as employee_name, e.job_title, e.department_id, e.branch_id
+     FROM users u
+     LEFT JOIN employees e ON u.employee_id = e.id
+     WHERE u.id = ? AND u.is_active = 1`
+  )
+    .bind(payload.userId)
+    .first<any>();
+
+  if (!user || Number(user.totp_enabled) !== 1 || !user.totp_secret) {
+    return c.json({ error: '2FA tidak aktif pada akun ini' }, 400);
+  }
+
+  const ok = await verifyAndConsumeSecondFactor(c.env.DB, user, String(code));
+  if (!ok) {
+    return c.json({ error: 'Kode Authenticator atau kode cadangan tidak valid' }, 401);
+  }
+
+  return issueLoginSession(c, user, client, deviceLabel);
 });
 
 // 1b. Refresh Access Token (sliding rotation for persistent sessions)
@@ -562,4 +665,131 @@ authRoutes.get('/invitations', authMiddleware, async (c) => {
   }));
 
   return c.json({ invitations: results });
+});
+
+// 7. Two-Factor Authentication (TOTP) Management
+authRoutes.get('/2fa/status', authMiddleware, async (c) => {
+  const auth = c.get('user');
+  const user = await c.env.DB.prepare(`SELECT totp_enabled, totp_backup_codes_json FROM users WHERE id = ?`)
+    .bind(auth.userId)
+    .first<any>();
+  let backupCodesRemaining = 0;
+  try {
+    const parsed = user?.totp_backup_codes_json ? JSON.parse(user.totp_backup_codes_json) : [];
+    if (Array.isArray(parsed)) backupCodesRemaining = parsed.length;
+  } catch {
+    backupCodesRemaining = 0;
+  }
+  return c.json({
+    enabled: Number(user?.totp_enabled) === 1,
+    backupCodesRemaining,
+  });
+});
+
+authRoutes.post('/2fa/setup', authMiddleware, async (c) => {
+  const auth = c.get('user');
+  const secret = generateBase32Secret(20);
+  await c.env.DB.prepare(`UPDATE users SET totp_secret = ? WHERE id = ?`)
+    .bind(secret, auth.userId)
+    .run();
+
+  return c.json({
+    secret,
+    issuer: 'openHR',
+    account: auth.email,
+    otpauthUri: buildOtpAuthUri({ secret, email: auth.email, issuer: 'openHR' }),
+  });
+});
+
+authRoutes.post('/2fa/verify-setup', authMiddleware, async (c) => {
+  const auth = c.get('user');
+  const body = await c.req.json().catch(() => ({}));
+  const code = String(body?.code || '').trim();
+  const user = await c.env.DB.prepare(`SELECT totp_secret FROM users WHERE id = ?`)
+    .bind(auth.userId)
+    .first<any>();
+
+  if (!user?.totp_secret) {
+    return c.json({ error: 'Silakan mulai setup Authenticator terlebih dahulu.' }, 400);
+  }
+  const ok = await verifyTotpCode(user.totp_secret, code);
+  if (!ok) {
+    return c.json({ error: 'Kode 6 digit tidak valid. Pastikan waktu perangkat akurat.' }, 400);
+  }
+
+  const backupCodes = generateBackupCodes(8);
+  const hashedCodes = await Promise.all(backupCodes.map((bc) => hashPassword(bc)));
+
+  await c.env.DB.prepare(
+    `UPDATE users SET totp_enabled = 1, totp_backup_codes_json = ? WHERE id = ?`
+  )
+    .bind(JSON.stringify(hashedCodes), auth.userId)
+    .run();
+
+  return c.json({
+    enabled: true,
+    backupCodes,
+    message: 'Autentikasi Dua Faktor (2FA) berhasil diaktifkan.',
+  });
+});
+
+authRoutes.post('/2fa/disable', authMiddleware, async (c) => {
+  const auth = c.get('user');
+  const body = await c.req.json().catch(() => ({}));
+  const password = String(body?.password || '');
+  const code = String(body?.code || '').trim();
+
+  const user = await c.env.DB.prepare(
+    `SELECT id, password_hash, totp_secret, totp_enabled, totp_backup_codes_json FROM users WHERE id = ?`
+  )
+    .bind(auth.userId)
+    .first<any>();
+
+  if (!user) return c.json({ error: 'Akun tidak ditemukan' }, 404);
+  if (!(await verifyPassword(password, user.password_hash))) {
+    return c.json({ error: 'Kata sandi saat ini tidak sesuai' }, 401);
+  }
+  if (Number(user.totp_enabled) === 1 && !(await verifyAndConsumeSecondFactor(c.env.DB, user, code))) {
+    return c.json({ error: 'Kode Authenticator atau kode cadangan tidak valid' }, 401);
+  }
+
+  await c.env.DB.prepare(
+    `UPDATE users SET totp_enabled = 0, totp_secret = NULL, totp_backup_codes_json = NULL WHERE id = ?`
+  )
+    .bind(auth.userId)
+    .run();
+
+  return c.json({ enabled: false, message: '2FA berhasil dinonaktifkan.' });
+});
+
+authRoutes.post('/change-password', authMiddleware, async (c) => {
+  const auth = c.get('user');
+  const body = await c.req.json().catch(() => ({}));
+  const currentPassword = String(body?.currentPassword ?? body?.current_password ?? '');
+  const newPassword = String(body?.newPassword ?? body?.new_password ?? '');
+
+  if (!currentPassword || newPassword.length < 6) {
+    return c.json(
+      { error: 'Kata sandi saat ini dan kata sandi baru (minimal 6 karakter) diperlukan.' },
+      400
+    );
+  }
+
+  const user = await c.env.DB.prepare(`SELECT id, password_hash FROM users WHERE id = ?`)
+    .bind(auth.userId)
+    .first<any>();
+
+  if (!user) return c.json({ error: 'Akun tidak ditemukan.' }, 404);
+  if (!(await verifyPassword(currentPassword, user.password_hash))) {
+    return c.json({ error: 'Kata sandi saat ini tidak sesuai.' }, 401);
+  }
+
+  const passwordHash = await hashPassword(newPassword);
+  await c.env.DB.prepare(
+    `UPDATE users SET password_hash = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?`
+  )
+    .bind(passwordHash, auth.userId)
+    .run();
+
+  return c.json({ message: 'Kata sandi berhasil diperbarui.' });
 });
