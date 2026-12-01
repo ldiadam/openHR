@@ -237,7 +237,7 @@ export const translations = {
       unpaidLeave: 'Cuti Tidak Berbayar',
       maternityLeave: 'Cuti Melahirkan (90 Hari)',
       marriageLeave: 'Cuti Menikah (3 Hari)',
-      holidaysCalendar: 'Kalender Hari Libur Nasional & Cuti Bersama 2026',
+      holidaysCalendar: 'Kalender Hari Libur Nasional & Cuti Bersama',
     },
 
     // Shifts & Overtime
@@ -590,7 +590,7 @@ export const translations = {
       unpaidLeave: 'Unpaid Leave',
       maternityLeave: 'Maternity Leave (90 Days)',
       marriageLeave: 'Marriage Leave (3 Days)',
-      holidaysCalendar: '2026 Indonesian Public Holidays & Joint Leave',
+      holidaysCalendar: 'Indonesian Public Holidays & Joint Leave',
     },
 
     // Shifts & Overtime
