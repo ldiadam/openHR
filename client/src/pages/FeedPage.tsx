@@ -47,6 +47,7 @@ export const FeedPage: React.FC = () => {
   const [imageBase64, setImageBase64] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [showComposer, setShowComposer] = useState(false);
+  const [reactorsModalPost, setReactorsModalPost] = useState<any>(null);
   const [commentText, setCommentText] = useState<Record<string, string>>({});
   const [error, setError] = useState<string | null>(null);
   const token = getToken();
@@ -407,6 +408,21 @@ export const FeedPage: React.FC = () => {
                 </span>
               </div>
 
+              {Array.isArray(post.reactors) && post.reactors.length > 0 && (
+                <button
+                  type="button"
+                  onClick={() => setReactorsModalPost(post)}
+                  className="text-left text-[11px] text-slate-500 hover:text-slate-800 hover:underline cursor-pointer"
+                >
+                  {post.reactors.length <= 3
+                    ? post.reactors.map((r: any) => r.name).join(', ')
+                    : `${post.reactors
+                        .slice(0, 2)
+                        .map((r: any) => r.name)
+                        .join(', ')} +${post.reactors.length - 2} ${tr('lainnya', 'others')}`}
+                </button>
+              )}
+
               {/* Comments */}
               <div className="space-y-2 pt-1">
                 {(post.comments || []).map((cm: any) => (
@@ -443,6 +459,44 @@ export const FeedPage: React.FC = () => {
         )}
       </div>
     </div>
+    )}
+    {reactorsModalPost && (
+      <div
+        className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 backdrop-blur-xs p-4"
+        onClick={(e) => {
+          if (e.target === e.currentTarget) setReactorsModalPost(null);
+        }}
+      >
+        <div className="w-full max-w-sm rounded-2xl bg-white p-5 shadow-2xl space-y-3">
+          <div className="flex items-center justify-between border-b border-slate-100 pb-2.5">
+            <h4 className="text-sm font-bold text-slate-900">
+              {tr('Reaksi', 'Reactions')} ({reactorsModalPost.reactors?.length || 0})
+            </h4>
+            <button
+              type="button"
+              onClick={() => setReactorsModalPost(null)}
+              className="rounded-lg p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-600 cursor-pointer"
+            >
+              <X size={16} />
+            </button>
+          </div>
+          <div className="max-h-72 overflow-y-auto divide-y divide-slate-100">
+            {(reactorsModalPost.reactors || []).map((item: any, idx: number) => {
+              const rDef = REACTIONS.find((r) => r.id === item.reaction);
+              const Icon = rDef?.icon || ThumbsUp;
+              return (
+                <div key={`${item.name}-${idx}`} className="flex items-center justify-between py-2 text-xs">
+                  <span className="font-semibold text-slate-800">{item.name}</span>
+                  <span className="inline-flex items-center gap-1 rounded-full bg-slate-100 px-2.5 py-0.5 text-[10px] font-semibold text-slate-600">
+                    <Icon size={11} />
+                    {rDef ? tr(rDef.label, rDef.enLabel) : item.reaction}
+                  </span>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      </div>
     )}
     {!showComposer && (
       <EssFab

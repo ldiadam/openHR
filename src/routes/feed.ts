@@ -43,7 +43,12 @@ feedRoutes.get('/', async (c) => {
        ORDER BY p.is_pinned DESC, p.created_at DESC
        LIMIT 60`
     ).all<any>(),
-    c.env.DB.prepare(`SELECT post_id, user_id, reaction FROM social_reactions`).all<any>(),
+    c.env.DB.prepare(
+      `SELECT sr.post_id, sr.user_id, sr.reaction, COALESCE(e.full_name, u.email, 'User') as user_name
+       FROM social_reactions sr
+       LEFT JOIN users u ON sr.user_id = u.id
+       LEFT JOIN employees e ON u.employee_id = e.id`
+    ).all<any>(),
     c.env.DB.prepare(
       `SELECT cm.*, COALESCE(e.full_name, u.email) as author_name, e.photo_key as author_photo_key
        FROM social_comments cm
@@ -59,9 +64,15 @@ feedRoutes.get('/', async (c) => {
   const posts = (postsRes.results || []).map((p: any) => {
     const postReacts = reactions.filter((r: any) => r.post_id === p.id);
     const counts: Record<string, number> = {};
+    const reactionUsers: Record<string, string[]> = {};
+    const reactors: Array<{ name: string; reaction: string }> = [];
     let myReaction: string | null = null;
     for (const r of postReacts) {
       counts[r.reaction] = (counts[r.reaction] || 0) + 1;
+      if (!reactionUsers[r.reaction]) reactionUsers[r.reaction] = [];
+      const name = String(r.user_name || 'User');
+      reactionUsers[r.reaction].push(name);
+      reactors.push({ name, reaction: r.reaction });
       if (r.user_id === user.userId) myReaction = r.reaction;
     }
     const postComments = comments
@@ -76,6 +87,8 @@ feedRoutes.get('/', async (c) => {
       kudos_recipient_photo_url: p.kudos_recipient_photo_key ? `/api/employees/${p.kudos_recipient_id}/photo` : null,
       image_url: p.image_key ? `/api/feed/${p.id}/image` : null,
       reaction_counts: counts,
+      reaction_users: reactionUsers,
+      reactors,
       total_reactions: postReacts.length,
       my_reaction: myReaction,
       comments: postComments,
