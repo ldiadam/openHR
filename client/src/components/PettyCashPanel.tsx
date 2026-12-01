@@ -184,6 +184,20 @@ export const PettyCashPanel: React.FC<PettyCashPanelProps> = ({ onFormOpenChange
     if (!openId) return;
     const res = await apiFetch<any>(`/petty-cash/requests/${openId}`);
     setDetail(res);
+    if (res?.request) {
+      setRequests((prev) =>
+        prev.map((r) =>
+          r.id === openId
+            ? {
+                ...r,
+                ...res.request,
+                total_realized: res.totals?.total_realized ?? r.total_realized,
+                expense_count: Array.isArray(res.expenses) ? res.expenses.length : r.expense_count,
+              }
+            : r
+        )
+      );
+    }
   };
 
   const submitRequest = async (event: React.FormEvent) => {
@@ -262,7 +276,7 @@ export const PettyCashPanel: React.FC<PettyCashPanelProps> = ({ onFormOpenChange
       setVendor('');
       setReceipts([]);
       setExpenseDate(getLocalDateString());
-      await Promise.all([refreshDetail(), load(true)]);
+      await refreshDetail();
     } catch (err: any) {
       setMsg({ type: 'error', text: err.message });
     } finally {
@@ -315,7 +329,7 @@ export const PettyCashPanel: React.FC<PettyCashPanelProps> = ({ onFormOpenChange
         }),
       });
       setEditingExpenseId(null);
-      await Promise.all([refreshDetail(), load(true)]);
+      await refreshDetail();
       setMsg({
         type: 'success',
         text: tr('Pengeluaran berhasil diperbarui.', 'Expense updated successfully.'),
@@ -332,7 +346,7 @@ export const PettyCashPanel: React.FC<PettyCashPanelProps> = ({ onFormOpenChange
     setSaving(true);
     try {
       await apiFetch(`/petty-cash/requests/${openId}/expenses/${expenseId}`, { method: 'DELETE' });
-      await Promise.all([refreshDetail(), load(true)]);
+      await refreshDetail();
     } catch (err: any) {
       setMsg({ type: 'error', text: err.message });
     } finally {
@@ -362,7 +376,7 @@ export const PettyCashPanel: React.FC<PettyCashPanelProps> = ({ onFormOpenChange
     try {
       const res = await apiFetch<any>(`/petty-cash/requests/${openId}/submit-report`, { method: 'POST' });
       setMsg({ type: 'success', text: res.message });
-      await Promise.all([refreshDetail(), load(true)]);
+      await refreshDetail();
     } catch (err: any) {
       setMsg({ type: 'error', text: err.message });
     } finally {
@@ -411,7 +425,7 @@ export const PettyCashPanel: React.FC<PettyCashPanelProps> = ({ onFormOpenChange
     setSaving(true);
     try {
       await apiFetch(`/petty-cash/requests/${openId}/cancel`, { method: 'POST' });
-      await Promise.all([refreshDetail(), load(true)]);
+      await refreshDetail();
     } catch (err: any) {
       setMsg({ type: 'error', text: err.message });
     } finally {

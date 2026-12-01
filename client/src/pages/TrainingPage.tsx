@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { GraduationCap, Plus, CheckCircle2, AlertCircle, Trash2, X, Award } from 'lucide-react';
-import { apiFetch, getLocalDateString, getToken } from '../api';
+import { apiFetch, apiFetchMeta, getLocalDateString, getToken } from '../api';
 import { useAuth } from '../context/AuthContext';
 import { useLanguage } from '../context/LanguageContext';
 import { EssSubpageShell } from '../components/EssSubpageShell';
@@ -39,13 +39,23 @@ export const TrainingPage: React.FC = () => {
   const [certExpires, setCertExpires] = useState('');
   const [certFileBase64, setCertFileBase64] = useState('');
 
+  const loadTrainings = async () => {
+    const tRes = await apiFetch('/training');
+    setTrainings(tRes.trainings || []);
+  };
+
+  const loadCertifications = async () => {
+    const cRes = await apiFetch('/training/certifications');
+    setCertifications(cRes.certifications || []);
+  };
+
   const load = async () => {
     setLoading(true);
     try {
       const [tRes, cRes, eRes] = await Promise.all([
         apiFetch('/training'),
         apiFetch('/training/certifications'),
-        canManage ? apiFetch('/employees') : Promise.resolve({ employees: [] }),
+        canManage ? apiFetchMeta('/employees') : Promise.resolve({ employees: [] }),
       ]);
       setTrainings(tRes.trainings || []);
       setCertifications(cRes.certifications || []);
@@ -80,7 +90,7 @@ export const TrainingPage: React.FC = () => {
       setShowTrnModal(false);
       setTrnTitle('');
       setTrnEmpIds([]);
-      load();
+      loadTrainings();
     } catch (err: any) {
       setMsg({ type: 'error', text: err.message });
     }
@@ -105,7 +115,7 @@ export const TrainingPage: React.FC = () => {
       setShowCertModal(false);
       setCertName('');
       setCertFileBase64('');
-      load();
+      loadCertifications();
     } catch (err: any) {
       setMsg({ type: 'error', text: err.message });
     }

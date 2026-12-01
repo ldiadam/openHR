@@ -23,7 +23,7 @@ import {
 import { useAuth } from '../context/AuthContext';
 import { useLanguage } from '../context/LanguageContext';
 import { useCompany } from '../context/CompanyContext';
-import { apiFetch, getLocalDateString, getToken } from '../api';
+import { apiFetch, apiFetchMeta, getLocalDateString, getToken, invalidateApiMeta } from '../api';
 import { PageSkeleton } from '../components/Skeleton';
 import { BANK_DIRECTORY, getBankPrefill } from '../utils/banks';
 
@@ -143,15 +143,21 @@ export const HREmployees: React.FC = () => {
   const [importErrors, setImportErrors] = useState<any[]>([]);
   const [importing, setImporting] = useState(false);
 
+  const refreshEmployees = async () => {
+    invalidateApiMeta('/employees');
+    const empRes = await apiFetch('/employees');
+    setEmployees(empRes.employees || []);
+  };
+
   const loadData = async () => {
     setLoading(true);
     try {
       const [empRes, deptRes, branchRes, spRes, lvlRes] = await Promise.all([
         apiFetch('/employees'),
-        apiFetch('/settings/departments'),
-        apiFetch('/settings/branches'),
-        apiFetch('/shifts/patterns'),
-        apiFetch('/levels').catch(() => ({ levels: [] })),
+        apiFetchMeta('/settings/departments'),
+        apiFetchMeta('/settings/branches'),
+        apiFetchMeta('/shifts/patterns'),
+        apiFetchMeta('/levels').catch(() => ({ levels: [] })),
       ]);
       setEmployees(empRes.employees || []);
       setDepartments(deptRes.departments || []);
@@ -212,7 +218,7 @@ export const HREmployees: React.FC = () => {
       setInviteResult(res);
       setMsg({ type: 'success', text: res.message });
       setShowAddModal(false);
-      loadData();
+      refreshEmployees();
     } catch (err: any) {
       setMsg({ type: 'error', text: err.message || tr('Gagal menambahkan karyawan', 'Failed to add employee') });
     }
@@ -263,7 +269,7 @@ export const HREmployees: React.FC = () => {
       });
       setMsg({ type: 'success', text: res.message || tr('Data karyawan berhasil diperbarui', 'Employee data updated successfully') });
       setEditingEmp(null);
-      loadData();
+      refreshEmployees();
     } catch (err: any) {
       setMsg({ type: 'error', text: err.message || tr('Gagal memperbarui data karyawan', 'Failed to update employee data') });
     } finally {
@@ -281,7 +287,7 @@ export const HREmployees: React.FC = () => {
       });
       setMsg({ type: 'success', text: res.message || tr('Karyawan berhasil dihapus', 'Employee deleted successfully') });
       setDeletingEmp(null);
-      loadData();
+      refreshEmployees();
     } catch (err: any) {
       setMsg({ type: 'error', text: err.message || tr('Gagal menghapus karyawan', 'Failed to delete employee') });
     } finally {
@@ -348,7 +354,7 @@ export const HREmployees: React.FC = () => {
         ),
       });
       if (res.successCount > 0) {
-        loadData();
+        refreshEmployees();
         if (res.errorCount === 0) {
           setShowImportModal(false);
         }

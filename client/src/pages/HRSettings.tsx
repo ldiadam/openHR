@@ -23,7 +23,7 @@ import {
   Smartphone,
   Webhook,
 } from 'lucide-react';
-import { apiFetch, downloadFile } from '../api';
+import { apiFetch, downloadFile, invalidateApiMeta } from '../api';
 import { useLanguage } from '../context/LanguageContext';
 import { useCompany } from '../context/CompanyContext';
 import { LocationPickerMap } from '../components/LocationPickerMap';
@@ -171,6 +171,32 @@ export const HRSettings: React.FC = () => {
     loadData();
   }, []);
 
+  const refreshBranches = async () => {
+    invalidateApiMeta('/settings/branches');
+    const bRes = await apiFetch('/settings/branches');
+    setBranches(bRes.branches || []);
+  };
+
+  const refreshWebhooks = async () => {
+    const whRes = await apiFetch('/settings/webhooks').catch(() => ({ webhooks: [] }));
+    setWebhooks(whRes?.webhooks || []);
+  };
+
+  const refreshTaxEntities = async () => {
+    const txRes = await apiFetch('/settings/tax-entities').catch(() => ({ taxEntities: [] }));
+    setTaxEntities(txRes?.taxEntities || []);
+  };
+
+  const refreshBankAccounts = async () => {
+    const bkRes = await apiFetch('/settings/bank-accounts').catch(() => ({ bankAccounts: [] }));
+    setBankAccounts(bkRes?.bankAccounts || []);
+  };
+
+  const refreshSecurityEvents = async () => {
+    const secEvRes = await apiFetch('/settings/security/events').catch(() => ({ events: [] }));
+    setSecurityEvents(secEvRes?.events || []);
+  };
+
   const handleSavePayrollSettings = async (e: React.FormEvent) => {
     e.preventDefault();
     setMsg(null);
@@ -180,7 +206,6 @@ export const HRSettings: React.FC = () => {
         body: JSON.stringify(payrollSettings),
       });
       setMsg({ type: 'success', text: res.message });
-      loadData();
     } catch (err: any) {
       setMsg({ type: 'error', text: err.message });
     }
@@ -211,7 +236,7 @@ export const HRSettings: React.FC = () => {
       });
       setNewWh({ name: '', target_url: '', events: '*' });
       setMsg({ type: 'success', text: `${res.message} Secret: ${res.secret_key}` });
-      await loadData();
+      await refreshWebhooks();
     } catch (err: any) {
       setMsg({ type: 'error', text: err.message });
     }
@@ -233,21 +258,21 @@ export const HRSettings: React.FC = () => {
 
   const handleDeleteWebhook = async (id: string) => {
     await apiFetch(`/settings/webhooks/${id}`, { method: 'DELETE' });
-    await loadData();
+    setWebhooks((prev) => prev.filter((w) => w.id !== id));
   };
 
   const handleAddTaxEntity = async (e: React.FormEvent) => {
     e.preventDefault();
     await apiFetch('/settings/tax-entities', { method: 'POST', body: JSON.stringify(newTax) });
     setNewTax({ name: '', npwp: '', address: '' });
-    await loadData();
+    await refreshTaxEntities();
   };
 
   const handleAddBankAccount = async (e: React.FormEvent) => {
     e.preventDefault();
     await apiFetch('/settings/bank-accounts', { method: 'POST', body: JSON.stringify(newBank) });
     setNewBank({ bank_name: '', account_number: '', account_holder: '' });
-    await loadData();
+    await refreshBankAccounts();
   };
 
   const handleSaveModules = async () => {
@@ -334,7 +359,6 @@ export const HRSettings: React.FC = () => {
         }),
       ]);
       setMsg({ type: 'success', text: res.message });
-      loadData();
     } catch (err: any) {
       setMsg({ type: 'error', text: err.message });
     }
@@ -459,7 +483,7 @@ export const HRSettings: React.FC = () => {
       });
       setMsg({ type: 'success', text: res.message });
       setSelectedBranch(null);
-      loadData();
+      await refreshBranches();
     } catch (err: any) {
       setMsg({ type: 'error', text: err.message });
     }
@@ -485,7 +509,7 @@ export const HRSettings: React.FC = () => {
         umk_amount: 5067381,
         timezone: 'Asia/Jakarta',
       });
-      loadData();
+      await refreshBranches();
     } catch (err: any) {
       setMsg({ type: 'error', text: err.message || tr('Gagal menambahkan cabang baru', 'Failed to add new branch') });
     } finally {
@@ -504,7 +528,8 @@ export const HRSettings: React.FC = () => {
         method: 'DELETE',
       });
       setMsg({ type: 'success', text: res.message || tr(`Cabang "${branchName}" berhasil dihapus`, `Branch "${branchName}" deleted successfully`) });
-      loadData();
+      invalidateApiMeta('/settings/branches');
+      setBranches((prev) => prev.filter((b) => b.id !== branchId));
     } catch (err: any) {
       setMsg({ type: 'error', text: err.message || tr('Gagal menghapus cabang', 'Failed to delete branch') });
     } finally {
@@ -1783,7 +1808,7 @@ export const HRSettings: React.FC = () => {
                             onClick={async () => {
                               await apiFetch(`/employees/${ev.employee_id}/unbind-device`, { method: 'POST' });
                               setMsg({ type: 'success', text: tr('Perangkat karyawan direset.', 'Employee device unbound.') });
-                              loadData();
+                              refreshSecurityEvents();
                             }}
                             className="px-2 py-0.5 rounded bg-red-50 border border-red-200 text-[10px] font-bold text-red-700 hover:bg-red-100"
                           >
@@ -2554,7 +2579,7 @@ export const HRSettings: React.FC = () => {
                     <p className="font-bold text-slate-800">{te.name}</p>
                     <p className="font-mono text-[11px] text-slate-500">{te.npwp}</p>
                   </div>
-                  <button type="button" onClick={async () => { await apiFetch(`/settings/tax-entities/${te.id}`, { method: 'DELETE' }); await loadData(); }} className="text-rose-500 cursor-pointer"><Trash2 size={14} /></button>
+                  <button type="button" onClick={async () => { await apiFetch(`/settings/tax-entities/${te.id}`, { method: 'DELETE' }); setTaxEntities((prev) => prev.filter((item) => item.id !== te.id)); }} className="text-rose-500 cursor-pointer"><Trash2 size={14} /></button>
                 </div>
               ))}
             </div>
@@ -2584,7 +2609,7 @@ export const HRSettings: React.FC = () => {
                     <p className="font-bold text-slate-800">{ba.bank_name} · {ba.account_number}</p>
                     <p className="text-[11px] text-slate-500">{ba.account_holder}</p>
                   </div>
-                  <button type="button" onClick={async () => { await apiFetch(`/settings/bank-accounts/${ba.id}`, { method: 'DELETE' }); await loadData(); }} className="text-rose-500 cursor-pointer"><Trash2 size={14} /></button>
+                  <button type="button" onClick={async () => { await apiFetch(`/settings/bank-accounts/${ba.id}`, { method: 'DELETE' }); setBankAccounts((prev) => prev.filter((item) => item.id !== ba.id)); }} className="text-rose-500 cursor-pointer"><Trash2 size={14} /></button>
                 </div>
               ))}
             </div>

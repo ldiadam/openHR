@@ -9,7 +9,7 @@ import {
   Filter,
   Archive,
 } from 'lucide-react';
-import { apiFetch, downloadFile, getToken, formatDateIndo, getLocalMonthString } from '../api';
+import { apiFetch, apiFetchMeta, downloadFile, getToken, formatDateIndo, getLocalMonthString } from '../api';
 import { PageSkeleton } from '../components/Skeleton';
 import { useLanguage } from '../context/LanguageContext';
 import { useCompany } from '../context/CompanyContext';
@@ -40,7 +40,7 @@ export const HRKasbon: React.FC = () => {
             selectedEmployeeId ? `&employee_id=${selectedEmployeeId}` : ''
           }`
         ),
-        apiFetch('/employees'),
+        apiFetchMeta('/employees'),
       ]);
       setReimbursements(rRes.reimbursements || []);
       setEmployees(eRes.employees || []);

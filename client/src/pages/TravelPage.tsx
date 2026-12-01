@@ -75,7 +75,10 @@ export const TravelPage: React.FC = () => {
   const openExpenses = async (trv: any) => {
     setActiveTravel(trv);
     const res = await apiFetch(`/travel/${trv.id}/expenses`);
-    setExpenses(res.expenses || []);
+    const list = res.expenses || [];
+    setExpenses(list);
+    const total = list.reduce((sum: number, item: any) => sum + Number(item.amount || 0), 0);
+    setRequests((prev) => prev.map((r) => (r.id === trv.id ? { ...r, total_expenses: total } : r)));
   };
 
   const addExpense = async (e: React.FormEvent) => {
@@ -92,7 +95,7 @@ export const TravelPage: React.FC = () => {
     });
     setExpDesc('');
     setExpAmount('');
-    await Promise.all([openExpenses(activeTravel), loadData()]);
+    await openExpenses(activeTravel);
   };
 
   return (

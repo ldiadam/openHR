@@ -47,6 +47,9 @@ export const OffboardingPage: React.FC = () => {
     try {
       const res = await apiFetch(`/offboarding/${id}`);
       setSelected(res);
+      if (res?.case) {
+        setCases((prev) => prev.map((c) => (c.id === id ? { ...c, ...res.case } : c)));
+      }
     } catch (err: any) {
       flash('err', err.message);
     }
@@ -71,7 +74,7 @@ export const OffboardingPage: React.FC = () => {
   const toggleItem = async (caseId: string, itemId: string) => {
     try {
       await apiFetch(`/offboarding/${caseId}/checklist/${itemId}/toggle`, { method: 'POST' });
-      await Promise.all([openCase(caseId), load()]);
+      await openCase(caseId);
     } catch (err: any) {
       flash('err', err.message);
     }
@@ -86,7 +89,7 @@ export const OffboardingPage: React.FC = () => {
         body: JSON.stringify({ department_label: newItemDept.trim() || 'HR', title: newItemTitle.trim() }),
       });
       setNewItemTitle('');
-      await Promise.all([openCase(selected.case.id), load()]);
+      await openCase(selected.case.id);
     } catch (err: any) {
       flash('err', err.message);
     }
@@ -97,7 +100,7 @@ export const OffboardingPage: React.FC = () => {
     try {
       await apiFetch(`/assets/${assetId}/return`, { method: 'POST', body: JSON.stringify({ condition_in: 'good' }) });
       flash('ok', tr('Aset dikembalikan.', 'Asset returned.'));
-      await Promise.all([openCase(selected.case.id), load()]);
+      await openCase(selected.case.id);
     } catch (err: any) {
       flash('err', err.message);
     }
@@ -108,7 +111,7 @@ export const OffboardingPage: React.FC = () => {
     try {
       await apiFetch(`/offboarding/${caseId}/complete`, { method: 'POST', body: JSON.stringify({}) });
       flash('ok', tr('Offboarding selesai.', 'Offboarding completed.'));
-      await Promise.all([openCase(caseId), load()]);
+      await openCase(caseId);
     } catch (err: any) {
       flash('err', err.message);
     }

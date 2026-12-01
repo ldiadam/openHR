@@ -102,8 +102,6 @@ export const EmployeeRequests: React.FC = () => {
       if (ltRes.leaveTypes?.[0] && !leaveTypeId) {
         setLeaveTypeId(ltRes.leaveTypes[0].id);
       }
-
-      await loadHistory(view);
     } catch (err: any) {
       console.warn('Load requests data err:', err.message);
     } finally {
@@ -130,6 +128,10 @@ export const EmployeeRequests: React.FC = () => {
 
   useEffect(() => {
     loadData();
+  }, []);
+
+  useEffect(() => {
+    loadHistory(view);
   }, [view, claimMonth]);
 
   const handleSubmitLeave = async (e: React.FormEvent) => {

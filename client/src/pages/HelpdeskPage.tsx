@@ -40,6 +40,9 @@ export const HelpdeskPage: React.FC = () => {
     setSelectedId(id);
     const res = await apiFetch(`/tickets/${id}`);
     setDetail({ ticket: res.ticket, messages: res.messages || [] });
+    if (res?.ticket) {
+      setTickets((prev) => prev.map((t) => (t.id === id ? { ...t, ...res.ticket } : t)));
+    }
   };
 
   useEffect(() => {
@@ -73,7 +76,7 @@ export const HelpdeskPage: React.FC = () => {
     });
     setReplyText('');
     setIsInternalNote(false);
-    await Promise.all([loadDetail(selectedId), loadTickets()]);
+    await loadDetail(selectedId);
   };
 
   const handleStatusChange = async (status: string) => {
@@ -82,7 +85,7 @@ export const HelpdeskPage: React.FC = () => {
       method: 'PUT',
       body: JSON.stringify({ status }),
     });
-    await Promise.all([loadDetail(selectedId), loadTickets()]);
+    await loadDetail(selectedId);
   };
 
   const statusBadge = (s: string) => {

@@ -1,5 +1,44 @@
 export const API_BASE = '/api';
 
+const metaCache = new Map<string, { data: any; expiresAt: number }>();
+const metaInFlight = new Map<string, Promise<any>>();
+
+export function invalidateApiMeta(prefix?: string) {
+  if (!prefix) {
+    metaCache.clear();
+    return;
+  }
+  for (const key of metaCache.keys()) {
+    if (key.startsWith(prefix)) metaCache.delete(key);
+  }
+}
+
+/**
+ * Cached GET with in-flight deduplication and short TTL for shared reference
+ * data (employees, branches, departments, leave types, shift patterns, levels).
+ */
+export async function apiFetchMeta<T = any>(endpoint: string, ttlMs = 60_000): Promise<T> {
+  const now = Date.now();
+  const cached = metaCache.get(endpoint);
+  if (cached && cached.expiresAt > now) {
+    return cached.data as T;
+  }
+  const existing = metaInFlight.get(endpoint);
+  if (existing) {
+    return existing as Promise<T>;
+  }
+  const req = apiFetch<T>(endpoint, { method: 'GET' })
+    .then((data) => {
+      metaCache.set(endpoint, { data, expiresAt: Date.now() + ttlMs });
+      return data;
+    })
+    .finally(() => {
+      metaInFlight.delete(endpoint);
+    });
+  metaInFlight.set(endpoint, req);
+  return req;
+}
+
 export function getToken(): string | null {
   return localStorage.getItem('openhr_token');
 }
@@ -11,6 +50,8 @@ export function setToken(token: string) {
 export function clearToken() {
   localStorage.removeItem('openhr_token');
   localStorage.removeItem('openhr_user');
+  metaCache.clear();
+  metaInFlight.clear();
   try {
     Object.keys(localStorage)
       .filter((key) => key.startsWith('openhr_cache:'))

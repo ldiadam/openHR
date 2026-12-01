@@ -207,6 +207,9 @@ export const TasksPage: React.FC = () => {
       const res = await apiFetch(`/tasks/${taskId}`);
       setDetail(res);
       const t = res.task;
+      if (t?.id) {
+        setTasks((prev) => prev.map((item) => (item.id === t.id ? { ...item, ...t } : item)));
+      }
       const [dPart, tPart] = String(t.due_at || '').split(' ');
       setReschedDate(dPart || todayISO());
       setReschedTime(tPart || '18:00');
@@ -305,7 +308,7 @@ export const TasksPage: React.FC = () => {
       });
       if (actionFile) await uploadAttachment(detail.task.id, actionFile, res.activity_id);
       flash('ok', tr('Tindakan berhasil dicatat.', 'Action logged.'));
-      await Promise.all([openDetail(detail.task.id), loadTasks()]);
+      await openDetail(detail.task.id);
     } catch (err: any) {
       flash('err', err.message);
     } finally {
@@ -324,7 +327,7 @@ export const TasksPage: React.FC = () => {
       });
       if (handoverFile) await uploadAttachment(detail.task.id, handoverFile, res.activity_id);
       flash('ok', tr('Tugas berhasil diteruskan.', 'Task handed over.'));
-      await Promise.all([openDetail(detail.task.id), loadTasks()]);
+      await openDetail(detail.task.id);
     } catch (err: any) {
       flash('err', err.message);
     } finally {
@@ -349,7 +352,7 @@ export const TasksPage: React.FC = () => {
         }),
       });
       flash('ok', tr('Jadwal tugas diperbarui.', 'Task rescheduled.'));
-      await Promise.all([openDetail(detail.task.id), loadTasks()]);
+      await openDetail(detail.task.id);
     } catch (err: any) {
       flash('err', err.message);
     } finally {
@@ -375,7 +378,7 @@ export const TasksPage: React.FC = () => {
       });
       if (closeFile) await uploadAttachment(detail.task.id, closeFile, res.activity_id);
       flash('ok', tr('Tugas diajukan untuk persetujuan.', 'Task submitted for approval.'));
-      await Promise.all([openDetail(detail.task.id), loadTasks()]);
+      await openDetail(detail.task.id);
     } catch (err: any) {
       flash('err', err.message);
     } finally {
@@ -397,7 +400,7 @@ export const TasksPage: React.FC = () => {
           ? tr('Tugas disetujui dan ditutup.', 'Task approved and closed.')
           : tr('Tugas dikembalikan ke penerima.', 'Task returned to assignee.')
       );
-      await Promise.all([openDetail(detail.task.id), loadTasks()]);
+      await openDetail(detail.task.id);
     } catch (err: any) {
       flash('err', err.message);
     } finally {

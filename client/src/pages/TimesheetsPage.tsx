@@ -34,6 +34,17 @@ export const TimesheetsPage: React.FC = () => {
   const [billable, setBillable] = useState(true);
   const [description, setDescription] = useState('');
 
+  const loadProjects = async () => {
+    const pRes = await apiFetch('/timesheets/projects');
+    setProjects(pRes.projects || []);
+    if (!projectId && pRes.projects?.length) setProjectId(pRes.projects[0].id);
+  };
+
+  const loadEntries = async () => {
+    const eRes = await apiFetch('/timesheets/entries');
+    setEntries(eRes.entries || []);
+  };
+
   const loadData = async () => {
     setLoading(true);
     try {
@@ -66,7 +77,7 @@ export const TimesheetsPage: React.FC = () => {
     setPCode('');
     setPName('');
     setPClient('');
-    await loadData();
+    await loadProjects();
   };
 
   const handleLogEntry = async (e: React.FormEvent) => {
@@ -83,7 +94,7 @@ export const TimesheetsPage: React.FC = () => {
     });
     setDescription('');
     setShowLogModal(false);
-    await loadData();
+    await loadEntries();
   };
 
   const totals = useMemo(() => {
@@ -97,12 +108,12 @@ export const TimesheetsPage: React.FC = () => {
       method: 'POST',
       body: JSON.stringify({ status }),
     });
-    await loadData();
+    await loadEntries();
   };
 
   const deleteEntry = async (id: string) => {
     await apiFetch(`/timesheets/entries/${id}`, { method: 'DELETE' });
-    await loadData();
+    setEntries((prev) => prev.filter((en) => en.id !== id));
   };
 
   return (

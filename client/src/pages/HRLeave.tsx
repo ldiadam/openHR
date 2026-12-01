@@ -57,6 +57,30 @@ export const HRLeave: React.FC = () => {
 
   const [msg, setMsg] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
 
+  const refreshRequestsAndBalances = async () => {
+    const [reqRes, balRes] = await Promise.all([
+      apiFetch('/leave/requests'),
+      apiFetch('/reports/leave-balances'),
+    ]);
+    setRequests(reqRes.requests || []);
+    setBalances(balRes.balances || []);
+  };
+
+  const refreshBalances = async () => {
+    const balRes = await apiFetch('/reports/leave-balances');
+    setBalances(balRes.balances || []);
+  };
+
+  const refreshHolidays = async (targetYear = holidayYear) => {
+    const holRes = await apiFetch(`/leave/holidays?year=${encodeURIComponent(targetYear)}`);
+    setHolidays(holRes.holidays || []);
+  };
+
+  const refreshLeaveTypes = async () => {
+    const ltRes = await apiFetch('/leave/types?includeInactive=1');
+    setLeaveTypes(ltRes.leaveTypes || []);
+  };
+
   const loadData = async (targetYear = holidayYear) => {
     setLoading(true);
     try {
@@ -94,7 +118,7 @@ export const HRLeave: React.FC = () => {
         body: JSON.stringify({ status, note }),
       });
       setMsg({ type: 'success', text: res.message });
-      loadData();
+      refreshRequestsAndBalances();
     } catch (err: any) {
       setMsg({ type: 'error', text: err.message });
     }
@@ -107,7 +131,7 @@ export const HRLeave: React.FC = () => {
     try {
       const res = await apiFetch(`/leave/requests/${id}`, { method: 'DELETE' });
       setMsg({ type: 'success', text: res.message });
-      loadData();
+      refreshRequestsAndBalances();
     } catch (err: any) {
       setMsg({ type: 'error', text: err.message });
     }
@@ -129,7 +153,7 @@ export const HRLeave: React.FC = () => {
       setMsg({ type: 'success', text: res.message });
       setShowAdjustModal(false);
       setAdjustReason('');
-      loadData();
+      refreshBalances();
     } catch (err: any) {
       setMsg({ type: 'error', text: err.message });
     }
@@ -172,7 +196,7 @@ export const HRLeave: React.FC = () => {
       setEditingHolidayId(null);
       setHolidayName('');
       setHolidayDate('');
-      loadData();
+      refreshHolidays();
     } catch (err: any) {
       setMsg({ type: 'error', text: err.message });
     }
@@ -183,7 +207,7 @@ export const HRLeave: React.FC = () => {
     try {
       const res = await apiFetch(`/leave/holidays/${id}`, { method: 'DELETE' });
       setMsg({ type: 'success', text: res.message });
-      loadData();
+      setHolidays((prev) => prev.filter((h) => h.id !== id));
     } catch (err: any) {
       setMsg({ type: 'error', text: err.message });
     }
@@ -232,7 +256,7 @@ export const HRLeave: React.FC = () => {
       setShowIcsModal(false);
       setIcsPreview([]);
       setIcsContent('');
-      loadData();
+      refreshHolidays();
     } catch (err: any) {
       setMsg({ type: 'error', text: err.message });
     } finally {
@@ -296,7 +320,7 @@ export const HRLeave: React.FC = () => {
         : await apiFetch('/leave/types', { method: 'POST', body: JSON.stringify(payload) });
       setMsg({ type: 'success', text: res.message });
       setShowTypeModal(false);
-      loadData();
+      refreshLeaveTypes();
     } catch (err: any) {
       setMsg({ type: 'error', text: err.message });
     } finally {
@@ -312,7 +336,7 @@ export const HRLeave: React.FC = () => {
         body: JSON.stringify({ is_active: nextActive }),
       });
       setMsg({ type: 'success', text: res.message });
-      loadData();
+      refreshLeaveTypes();
     } catch (err: any) {
       setMsg({ type: 'error', text: err.message });
     }
@@ -325,7 +349,7 @@ export const HRLeave: React.FC = () => {
     try {
       const res = await apiFetch(`/leave/types/${lt.id}`, { method: 'DELETE' });
       setMsg({ type: 'success', text: res.message });
-      loadData();
+      setLeaveTypes((prev) => prev.filter((item) => item.id !== lt.id));
     } catch (err: any) {
       setMsg({ type: 'error', text: err.message });
     }
@@ -348,7 +372,7 @@ export const HRLeave: React.FC = () => {
               onChange={(e) => {
                 setHolidayYear(e.target.value);
                 setIcsYear(e.target.value);
-                loadData(e.target.value);
+                refreshHolidays(e.target.value);
               }}
               className="px-3 py-2 bg-white border border-slate-200 rounded-xl text-xs font-bold text-slate-700"
             >

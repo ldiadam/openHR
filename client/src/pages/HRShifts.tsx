@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { Layers, Clock, Plus, CheckCircle2, AlertCircle, Edit, Trash2 } from 'lucide-react';
-import { apiFetch, getLocalDateString } from '../api';
+import { apiFetch, apiFetchMeta, getLocalDateString, invalidateApiMeta } from '../api';
 import { TableSkeleton, CardsSkeleton } from '../components/Skeleton';
 import { useLanguage } from '../context/LanguageContext';
 
@@ -34,13 +34,29 @@ export const HRShifts: React.FC = () => {
   // Edit Pattern Form
   const [editingPattern, setEditingPattern] = useState<any | null>(null);
 
+  const refreshSwaps = async () => {
+    const swRes = await apiFetch('/shifts/swaps').catch(() => ({ swaps: [] }));
+    setSwaps(swRes.swaps || []);
+  };
+
+  const refreshOvertimes = async () => {
+    const otRes = await apiFetch('/shifts/overtime/requests');
+    setOvertimes(otRes.requests || []);
+  };
+
+  const refreshPatterns = async () => {
+    invalidateApiMeta('/shifts/patterns');
+    const pRes = await apiFetch('/shifts/patterns');
+    setPatterns(pRes.patterns || []);
+  };
+
   const loadData = async () => {
     setLoading(true);
     try {
       const [pRes, otRes, eRes, swRes] = await Promise.all([
         apiFetch('/shifts/patterns'),
         apiFetch('/shifts/overtime/requests'),
-        apiFetch('/employees').catch(() => ({ employees: [] })),
+        apiFetchMeta('/employees').catch(() => ({ employees: [] })),
         apiFetch('/shifts/swaps').catch(() => ({ swaps: [] })),
       ]);
       setPatterns(pRes.patterns || []);
@@ -135,7 +151,7 @@ export const HRShifts: React.FC = () => {
         body: JSON.stringify({ status }),
       });
       setMsg({ type: 'success', text: res.message });
-      await loadData();
+      await refreshSwaps();
     } catch (err: any) {
       setMsg({ type: 'error', text: err.message });
     }
@@ -156,7 +172,7 @@ export const HRShifts: React.FC = () => {
         body: JSON.stringify({ status, actual_hours: actualHours }),
       });
       setMsg({ type: 'success', text: res.message });
-      loadData();
+      refreshOvertimes();
     } catch (err: any) {
       setMsg({ type: 'error', text: err.message });
     }
@@ -177,7 +193,7 @@ export const HRShifts: React.FC = () => {
       });
       setMsg({ type: 'success', text: res.message });
       setShowPatternModal(false);
-      loadData();
+      refreshPatterns();
     } catch (err: any) {
       setMsg({ type: 'error', text: err.message });
     }
@@ -199,7 +215,7 @@ export const HRShifts: React.FC = () => {
       });
       setMsg({ type: 'success', text: res.message });
       setEditingPattern(null);
-      loadData();
+      refreshPatterns();
     } catch (err: any) {
       setMsg({ type: 'error', text: err.message });
     }
@@ -210,7 +226,8 @@ export const HRShifts: React.FC = () => {
     try {
       const res = await apiFetch(`/shifts/patterns/${id}`, { method: 'DELETE' });
       setMsg({ type: 'success', text: res.message });
-      loadData();
+      invalidateApiMeta('/shifts/patterns');
+      setPatterns((prev) => prev.filter((p) => p.id !== id));
     } catch (err: any) {
       setMsg({ type: 'error', text: err.message });
     }
