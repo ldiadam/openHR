@@ -603,7 +603,7 @@ export const EmployeeHome: React.FC = () => {
   ].filter((a) => a.show);
 
   return (
-    <div className="max-w-md mx-auto pb-8">
+    <div className="max-w-md mx-auto pb-8 clay-canvas">
       {/* Colored Hero Header */}
       <div
         className="sticky top-0 z-30 px-5 pt-5 pb-5 rounded-b-[28px] overflow-hidden clay-hero"
