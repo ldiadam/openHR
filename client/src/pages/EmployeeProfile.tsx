@@ -16,6 +16,11 @@ import {
   Trash2,
   IdCard,
   ArrowLeft,
+  Gift,
+  GraduationCap,
+  Laptop,
+  Star,
+  AlertTriangle,
 } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
@@ -281,36 +286,41 @@ export const EmployeeProfile: React.FC = () => {
         </div>
       </div>
 
-      {/* Grouped White Action Menu */}
-      <div className="mt-4 px-4 relative z-20 space-y-3">
+      {/* Grouped Tactile Action Menus */}
+      <div className="mt-4 px-4 relative z-20 space-y-4">
         {loading ? (
           <PageSkeleton rows={4} />
         ) : (
-        <div className="bg-white rounded-3xl border border-slate-100 shadow-[0_8px_24px_rgba(15,23,42,0.06)] divide-y divide-slate-100 overflow-hidden">
-          {/* 1. Profilku */}
-          <div>
-            <button
-              type="button"
-              onClick={() => setOpenSection(openSection === 'profile' ? null : 'profile')}
-              className="w-full px-4 py-3.5 flex items-center justify-between gap-3 text-left hover:bg-slate-50/70 transition cursor-pointer"
-            >
-              <div className="flex items-center gap-3 min-w-0">
-                <span className="w-9 h-9 rounded-full bg-slate-100 text-slate-600 flex items-center justify-center shrink-0">
-                  <UserCircle size={18} />
-                </span>
-                <div className="min-w-0">
-                  <span className="block text-sm font-semibold text-slate-900">{tr('Profilku', 'My Profile')}</span>
-                  <span className="block text-[11px] text-slate-400 truncate">
-                    {profile?.employment_status} · {t.employees.joinDate}: {formatDate(profile?.join_date)}
+        <>
+        <div className="space-y-1.5">
+          <p className="px-1 text-[11px] font-bold uppercase tracking-wider text-slate-400">
+            {tr('Informasi Pribadi & Payroll', 'Personal & Payroll')}
+          </p>
+          <div className="bg-white rounded-3xl divide-y divide-slate-100/80 overflow-hidden">
+            {/* 1. Profilku */}
+            <div className="group">
+              <button
+                type="button"
+                onClick={() => setOpenSection(openSection === 'profile' ? null : 'profile')}
+                className="w-full px-4 py-3.5 flex items-center justify-between gap-3 text-left hover:bg-slate-50/70 transition cursor-pointer"
+              >
+                <div className="flex items-center gap-3 min-w-0">
+                  <span className="w-9 h-9 rounded-xl clay-tile bg-gradient-to-b from-teal-50 to-teal-100 text-teal-600 flex items-center justify-center shrink-0">
+                    <UserCircle size={18} />
                   </span>
+                  <div className="min-w-0">
+                    <span className="block text-sm font-semibold text-slate-900">{tr('Profilku', 'My Profile')}</span>
+                    <span className="block text-[11px] text-slate-400 truncate">
+                      {profile?.employment_status} · {t.employees.joinDate}: {formatDate(profile?.join_date)}
+                    </span>
+                  </div>
                 </div>
-              </div>
-              {openSection === 'profile' ? (
-                <ChevronDown size={16} className="text-slate-400 shrink-0" />
-              ) : (
-                <ChevronRight size={16} className="text-slate-400 shrink-0" />
-              )}
-            </button>
+                {openSection === 'profile' ? (
+                  <ChevronDown size={16} className="text-slate-400 shrink-0" />
+                ) : (
+                  <ChevronRight size={16} className="text-slate-400 shrink-0" />
+                )}
+              </button>
             {openSection === 'profile' && (
               <div className="px-4 pb-4 pt-1 grid grid-cols-2 gap-3 text-xs bg-slate-50/50 border-t border-slate-100">
                 <div>
@@ -334,15 +344,15 @@ export const EmployeeProfile: React.FC = () => {
           </div>
 
           {/* 2. Kartu Identitas */}
-          <div>
+          <div className="group">
             <button
               type="button"
               onClick={() => setOpenSection(openSection === 'identity' ? null : 'identity')}
               className="w-full px-4 py-3.5 flex items-center justify-between gap-3 text-left hover:bg-slate-50/70 transition cursor-pointer"
             >
               <div className="flex items-center gap-3 min-w-0">
-                <span className="w-9 h-9 rounded-full bg-slate-100 text-slate-600 flex items-center justify-center shrink-0">
-                  <Shield size={18} />
+                <span className="w-9 h-9 rounded-xl clay-tile bg-gradient-to-b from-indigo-50 to-indigo-100 text-indigo-600 flex items-center justify-center shrink-0">
+                  <IdCard size={18} />
                 </span>
                 <div className="min-w-0">
                   <span className="block text-sm font-semibold text-slate-900">
@@ -378,14 +388,14 @@ export const EmployeeProfile: React.FC = () => {
           </div>
 
           {/* 3. Rekening Bank Payroll */}
-          <div>
+          <div className="group">
             <button
               type="button"
               onClick={() => setOpenSection(openSection === 'bank' ? null : 'bank')}
               className="w-full px-4 py-3.5 flex items-center justify-between gap-3 text-left hover:bg-slate-50/70 transition cursor-pointer"
             >
               <div className="flex items-center gap-3 min-w-0">
-                <span className="w-9 h-9 rounded-full bg-slate-100 text-slate-600 flex items-center justify-center shrink-0">
+                <span className="w-9 h-9 rounded-xl clay-tile bg-gradient-to-b from-emerald-50 to-emerald-100 text-emerald-600 flex items-center justify-center shrink-0">
                   <CreditCard size={18} />
                 </span>
                 <div className="min-w-0">
@@ -560,14 +570,14 @@ export const EmployeeProfile: React.FC = () => {
           </div>
 
           {/* 4. Kontak & Alamat */}
-          <div>
+          <div className="group">
             <button
               type="button"
               onClick={() => setOpenSection(openSection === 'contact' ? null : 'contact')}
               className="w-full px-4 py-3.5 flex items-center justify-between gap-3 text-left hover:bg-slate-50/70 transition cursor-pointer"
             >
               <div className="flex items-center gap-3 min-w-0">
-                <span className="w-9 h-9 rounded-full bg-slate-100 text-slate-600 flex items-center justify-center shrink-0">
+                <span className="w-9 h-9 rounded-xl clay-tile bg-gradient-to-b from-sky-50 to-sky-100 text-sky-600 flex items-center justify-center shrink-0">
                   <Mail size={18} />
                 </span>
                 <div className="min-w-0">
@@ -662,14 +672,14 @@ export const EmployeeProfile: React.FC = () => {
 
           {/* 5. BPJS (if covered) */}
           {(hasBpjsKes || hasBpjsTk) && (
-            <div>
+            <div className="group">
               <button
                 type="button"
                 onClick={() => setOpenSection(openSection === 'bpjs' ? null : 'bpjs')}
                 className="w-full px-4 py-3.5 flex items-center justify-between gap-3 text-left hover:bg-slate-50/70 transition cursor-pointer"
               >
                 <div className="flex items-center gap-3 min-w-0">
-                  <span className="w-9 h-9 rounded-full bg-slate-100 text-slate-600 flex items-center justify-center shrink-0">
+                  <span className="w-9 h-9 rounded-xl clay-tile bg-gradient-to-b from-rose-50 to-rose-100 text-rose-600 flex items-center justify-center shrink-0">
                     <HeartPulse size={18} />
                   </span>
                   <div className="min-w-0">
@@ -704,40 +714,62 @@ export const EmployeeProfile: React.FC = () => {
             </div>
           )}
 
-          {/* 5b. Catatan & Fasilitas Saya (My HR Records) */}
-          {[
-            { label: tr('Benefit & Plafon', 'My Benefits'), to: '/app/benefits', show: isModuleEnabled('benefits') },
-            { label: tr('Pelatihan & Sertifikasi', 'My Training & Certs'), to: '/app/training', show: isModuleEnabled('training') },
-            { label: tr('Aset Saya', 'My Assets'), to: '/app/assets?from=profile', show: isModuleEnabled('assets') },
-            { label: tr('Kinerja & KPI', 'My Performance'), to: '/app/performance?from=profile', show: isModuleEnabled('performance') },
-            { label: tr('Riwayat SP', 'Disciplinary Records'), to: '/app/disciplinary', show: isModuleEnabled('disciplinary') },
-          ]
-            .filter((item) => item.show)
-            .map((item) => (
-              <Link
-                key={item.to}
-                to={item.to}
-                viewTransition
-                className="w-full px-4 py-3.5 flex items-center justify-between gap-3 text-left hover:bg-slate-50/70 transition"
-              >
-                <div className="flex items-center gap-3 min-w-0">
-                  <span className="w-9 h-9 rounded-full bg-slate-100 text-slate-600 flex items-center justify-center shrink-0">
-                    <Shield size={17} />
-                  </span>
-                  <span className="text-sm font-semibold text-slate-900">{item.label}</span>
-                </div>
-                <ChevronRight size={16} className="text-slate-400 shrink-0" />
-              </Link>
-            ))}
+          </div>
+        </div>
 
+          {/* 5b. Catatan & Fasilitas Saya (My HR Records) */}
+          {(() => {
+            const hrRecords = [
+              { label: tr('Benefit & Plafon', 'My Benefits'), to: '/app/benefits', icon: Gift, tone: 'from-pink-50 to-pink-100 text-pink-600', show: isModuleEnabled('benefits') },
+              { label: tr('Pelatihan & Sertifikasi', 'My Training & Certs'), to: '/app/training', icon: GraduationCap, tone: 'from-emerald-50 to-emerald-100 text-emerald-600', show: isModuleEnabled('training') },
+              { label: tr('Aset Saya', 'My Assets'), to: '/app/assets?from=profile', icon: Laptop, tone: 'from-slate-50 to-slate-200 text-slate-700', show: isModuleEnabled('assets') },
+              { label: tr('Kinerja & KPI', 'My Performance'), to: '/app/performance?from=profile', icon: Star, tone: 'from-amber-50 to-amber-100 text-amber-600', show: isModuleEnabled('performance') },
+              { label: tr('Riwayat SP', 'Disciplinary Records'), to: '/app/disciplinary', icon: AlertTriangle, tone: 'from-orange-50 to-orange-100 text-orange-600', show: isModuleEnabled('disciplinary') },
+            ].filter((item) => item.show);
+            if (hrRecords.length === 0) return null;
+            return (
+              <div className="space-y-1.5">
+                <p className="px-1 text-[11px] font-bold uppercase tracking-wider text-slate-400">
+                  {tr('Catatan & Fasilitas Saya', 'My HR Records')}
+                </p>
+                <div className="bg-white rounded-3xl divide-y divide-slate-100/80 overflow-hidden">
+                  {hrRecords.map((item) => {
+                    const Icon = item.icon;
+                    return (
+                      <Link
+                        key={item.to}
+                        to={item.to}
+                        viewTransition
+                        className="group w-full px-4 py-3.5 flex items-center justify-between gap-3 text-left hover:bg-slate-50/70 transition"
+                      >
+                        <div className="flex items-center gap-3 min-w-0">
+                          <span className={`w-9 h-9 rounded-xl clay-tile bg-gradient-to-b ${item.tone} flex items-center justify-center shrink-0`}>
+                            <Icon size={17} />
+                          </span>
+                          <span className="text-sm font-semibold text-slate-900">{item.label}</span>
+                        </div>
+                        <ChevronRight size={16} className="text-slate-400 shrink-0" />
+                      </Link>
+                    );
+                  })}
+                </div>
+              </div>
+            );
+          })()}
+
+        <div className="space-y-1.5">
+          <p className="px-1 text-[11px] font-bold uppercase tracking-wider text-slate-400">
+            {tr('Keamanan & Akun', 'Security & Account')}
+          </p>
+          <div className="bg-white rounded-3xl divide-y divide-slate-100/80 overflow-hidden">
           {/* 6. Autentikasi Dua Faktor (2FA) */}
           <button
             type="button"
             onClick={() => setShow2faModal(true)}
-            className="w-full px-4 py-3.5 flex items-center justify-between gap-3 text-left hover:bg-slate-50/70 transition cursor-pointer"
+            className="group w-full px-4 py-3.5 flex items-center justify-between gap-3 text-left hover:bg-slate-50/70 transition cursor-pointer"
           >
             <div className="flex items-center gap-3 min-w-0">
-              <span className="w-9 h-9 rounded-full bg-blue-50 text-blue-600 flex items-center justify-center shrink-0">
+              <span className="w-9 h-9 rounded-xl clay-tile bg-gradient-to-b from-blue-50 to-blue-100 text-blue-600 flex items-center justify-center shrink-0">
                 <Shield size={18} />
               </span>
               <span className="text-sm font-semibold text-slate-900">
@@ -757,32 +789,34 @@ export const EmployeeProfile: React.FC = () => {
               setPasswordMsg(null);
               setShowChangePasswordModal(true);
             }}
-            className="w-full px-4 py-3.5 flex items-center justify-between gap-3 text-left hover:bg-slate-50/70 transition cursor-pointer"
+            className="group w-full px-4 py-3.5 flex items-center justify-between gap-3 text-left hover:bg-slate-50/70 transition cursor-pointer"
           >
             <div className="flex items-center gap-3 min-w-0">
-              <span className="w-9 h-9 rounded-full bg-slate-100 text-slate-600 flex items-center justify-center shrink-0">
+              <span className="w-9 h-9 rounded-xl clay-tile bg-gradient-to-b from-violet-50 to-violet-100 text-violet-600 flex items-center justify-center shrink-0">
                 <KeyRound size={18} />
               </span>
               <span className="text-sm font-semibold text-slate-900">{tr('Ubah Password', 'Change Password')}</span>
             </div>
             <ChevronRight size={16} className="text-slate-400 shrink-0" />
           </button>
+          </div>
+        </div>
 
-          {/* 7. Keluar */}
+          {/* 8. Keluar */}
           <button
             type="button"
             onClick={logout}
-            className="w-full px-4 py-3.5 flex items-center justify-between gap-3 text-left hover:bg-rose-50/60 transition cursor-pointer"
+            className="group w-full rounded-3xl clay-card px-4 py-3.5 flex items-center justify-between gap-3 text-left hover:bg-rose-50/60 transition cursor-pointer"
           >
             <div className="flex items-center gap-3 min-w-0">
-              <span className="w-9 h-9 rounded-full bg-rose-50 text-rose-600 flex items-center justify-center shrink-0">
+              <span className="w-9 h-9 rounded-xl clay-tile bg-gradient-to-b from-rose-50 to-rose-100 text-rose-600 flex items-center justify-center shrink-0">
                 <LogOut size={18} />
               </span>
               <span className="text-sm font-semibold text-rose-600">{t.nav.logout}</span>
             </div>
             <ChevronRight size={16} className="text-rose-300 shrink-0" />
           </button>
-        </div>
+        </>
         )}
       </div>
       <EmployeeIdCardModal
