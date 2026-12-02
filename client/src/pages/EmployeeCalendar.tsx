@@ -216,10 +216,10 @@ export const EmployeeCalendar: React.FC = () => {
   };
 
   return (
-    <div className="max-w-md mx-auto pb-8">
+    <div className="max-w-md mx-auto pb-8 ess-clay-scope">
       {/* Colored Hero Header */}
       <div
-        className="sticky top-0 z-30 px-4 pt-5 pb-5 rounded-b-[28px] shadow-sm"
+        className="sticky top-0 z-30 px-4 pt-5 pb-5 rounded-b-[28px] clay-hero"
         style={{ background: palette.gradient, color: palette.onPrimary, viewTransitionName: 'ess-hero' }}
       >
         <div className="flex items-center justify-between gap-2">
@@ -227,7 +227,7 @@ export const EmployeeCalendar: React.FC = () => {
             <Link
               to="/app"
               viewTransition
-              className="w-9 h-9 rounded-full bg-white/15 hover:bg-white/25 flex items-center justify-center shrink-0"
+              className="w-9 h-9 rounded-full bg-white/15 hover:bg-white/25 border border-white/25 shadow-inner flex items-center justify-center shrink-0"
               aria-label={tr('Kembali', 'Back')}
             >
               <ArrowLeft size={18} />

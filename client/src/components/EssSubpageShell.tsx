@@ -75,7 +75,7 @@ export const EssSubpageShell: React.FC<EssSubpageShellProps> = ({
   }
 
   return (
-    <div className="max-w-md mx-auto pb-20 space-y-4">
+    <div className="max-w-md mx-auto pb-20 space-y-4 ess-clay-scope">
       <div
         className="sticky top-0 z-30 px-4 pt-5 pb-5 rounded-b-3xl clay-hero"
         style={{ background: palette.gradient, color: palette.onPrimary, viewTransitionName: 'ess-hero' }}

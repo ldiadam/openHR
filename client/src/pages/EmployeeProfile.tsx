@@ -199,10 +199,10 @@ export const EmployeeProfile: React.FC = () => {
   const hasBpjsTk = Boolean(profile?.bpjs_tk_number) && Boolean(profile?.has_bpjs_tk);
 
   return (
-    <div className="max-w-md mx-auto pb-8">
+    <div className="max-w-md mx-auto pb-8 ess-clay-scope">
       {/* Curved Colored Profile Hero */}
       <div
-        className="sticky top-0 z-30 px-6 pt-6 pb-6 rounded-b-[32px] overflow-hidden text-center shadow-sm"
+        className="sticky top-0 z-30 px-6 pt-6 pb-6 rounded-b-[32px] overflow-hidden text-center clay-hero"
         style={{ background: palette.gradient, color: palette.onPrimary, viewTransitionName: 'ess-hero' }}
       >
         {/* Subtle decorative circles */}
@@ -212,7 +212,7 @@ export const EmployeeProfile: React.FC = () => {
         <Link
           to="/app"
           viewTransition
-          className="absolute left-4 top-4 z-20 w-9 h-9 rounded-full bg-white/15 hover:bg-white/25 flex items-center justify-center"
+          className="absolute left-4 top-4 z-20 w-9 h-9 rounded-full bg-white/15 hover:bg-white/25 border border-white/25 shadow-inner flex items-center justify-center"
           aria-label="Back"
         >
           <ArrowLeft size={18} />
