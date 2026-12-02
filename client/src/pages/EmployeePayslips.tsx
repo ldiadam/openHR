@@ -1,17 +1,15 @@
 import React, { useState, useEffect } from 'react';
-import { ArrowLeft, ChevronRight, FileText } from 'lucide-react';
-import { Link } from 'react-router-dom';
+import { ChevronRight, FileText } from 'lucide-react';
 import { apiFetch } from '../api';
 import { apiFetchCached } from '../utils/offlineCache';
 import { useLanguage } from '../context/LanguageContext';
-import { useCompany } from '../context/CompanyContext';
 import { PayslipModal } from '../components/PayslipModal';
 import { MobileYearPicker } from '../components/pickers/MobileYearPicker';
 import { downloadTaxSlip1721Pdf } from '../utils/taxSlipPdf';
+import { EssSubpageShell } from '../components/EssSubpageShell';
 
 export const EmployeePayslips: React.FC = () => {
   const { t, tr, formatDate, formatCurrency } = useLanguage();
-  const { palette } = useCompany();
   const [payslips, setPayslips] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   const [selectedPayslip, setSelectedPayslip] = useState<any>(null);
@@ -71,45 +69,25 @@ export const EmployeePayslips: React.FC = () => {
   );
 
   return (
-    <div className="max-w-md mx-auto pb-8 ess-clay-scope">
-      {/* Colored Hero Header */}
-      <div
-        className="sticky top-0 z-30 px-4 pt-5 pb-8 rounded-b-[28px] clay-hero"
-        style={{ background: palette.gradient, color: palette.onPrimary, viewTransitionName: 'ess-hero' }}
-      >
-        <div className="flex items-center justify-between gap-2">
-          <div className="flex items-center gap-2.5 min-w-0">
-            <Link
-              to="/app"
-              viewTransition
-              className="w-9 h-9 rounded-full bg-white/15 hover:bg-white/25 border border-white/25 shadow-inner flex items-center justify-center shrink-0"
-              aria-label={tr('Kembali', 'Back')}
-            >
-              <ArrowLeft size={18} />
-            </Link>
-            <div className="min-w-0">
-              <h2 className="text-base font-bold truncate">{t.nav.payslips}</h2>
-            </div>
-          </div>
-
-          <div className="flex items-center gap-2 shrink-0">
-            <button
-              type="button"
-              onClick={handleDownload1721}
-              className="inline-flex items-center gap-1 rounded-full bg-white/20 hover:bg-white/30 px-3 py-1.5 text-[11px] font-bold cursor-pointer"
-            >
-              <FileText size={13} />
-              <span>1721-A1</span>
-            </button>
-            <div className="w-24 text-slate-900">
-              <MobileYearPicker value={selectedYear} onChange={setSelectedYear} years={availableYears} />
-            </div>
+    <EssSubpageShell
+      title={t.nav.payslips}
+      rightAction={
+        <div className="flex items-center gap-2 shrink-0">
+          <button
+            type="button"
+            onClick={handleDownload1721}
+            className="inline-flex items-center gap-1 rounded-full bg-white/20 hover:bg-white/30 px-3 py-1.5 text-[11px] font-bold cursor-pointer"
+          >
+            <FileText size={13} />
+            <span>1721-A1</span>
+          </button>
+          <div className="w-24 text-slate-900">
+            <MobileYearPicker value={selectedYear} onChange={setSelectedYear} years={availableYears} />
           </div>
         </div>
-      </div>
-
-      {/* Overlapping Payslip Cards */}
-      <div className="-mt-4 px-4 relative z-20 space-y-2.5">
+      }
+    >
+      <div className="space-y-2.5">
         {loading ? (
           <div className="space-y-3">
             {[0, 1, 2].map((index) => (
@@ -165,6 +143,6 @@ export const EmployeePayslips: React.FC = () => {
         onClose={() => setSelectedPayslip(null)}
         payslip={selectedPayslip}
       />
-    </div>
+    </EssSubpageShell>
   );
 };

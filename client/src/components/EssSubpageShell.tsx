@@ -59,6 +59,7 @@ export const EssHeroActionButton: React.FC<{
  */
 export const EssSubpageShell: React.FC<EssSubpageShellProps> = ({
   title,
+  subtitle,
   backTo = '/app',
   onBack,
   rightAction,
@@ -77,7 +78,7 @@ export const EssSubpageShell: React.FC<EssSubpageShellProps> = ({
   return (
     <div className="max-w-md mx-auto pb-20 space-y-4 ess-clay-scope">
       <div
-        className="sticky top-0 z-30 px-4 pt-5 pb-5 rounded-b-3xl clay-hero"
+        className="sticky top-0 z-30 px-4 pt-5 pb-5 rounded-b-[28px] clay-hero"
         style={{ background: palette.gradient, color: palette.onPrimary, viewTransitionName: 'ess-hero' }}
       >
         <div className="flex items-center justify-between gap-2">
@@ -92,6 +93,7 @@ export const EssSubpageShell: React.FC<EssSubpageShellProps> = ({
             </button>
             <div className="min-w-0">
               <h2 className="text-base font-bold truncate">{title}</h2>
+              {subtitle && <p className="text-[11px] opacity-80 truncate">{subtitle}</p>}
             </div>
           </div>
           {rightAction}

@@ -207,7 +207,7 @@ export const EmployeeProfile: React.FC = () => {
     <div className="max-w-md mx-auto pb-8 ess-clay-scope">
       {/* Curved Colored Profile Hero */}
       <div
-        className="sticky top-0 z-30 px-6 pt-6 pb-6 rounded-b-[32px] overflow-hidden text-center clay-hero"
+        className="sticky top-0 z-30 px-6 pt-6 pb-6 rounded-b-[28px] overflow-hidden text-center clay-hero"
         style={{ background: palette.gradient, color: palette.onPrimary, viewTransitionName: 'ess-hero' }}
       >
         {/* Subtle decorative circles */}

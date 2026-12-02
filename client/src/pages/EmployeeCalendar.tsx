@@ -1,7 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
-  ArrowLeft,
   Calendar,
   ChevronLeft,
   ChevronRight,
@@ -18,6 +17,7 @@ import { apiFetch, getLocalDateString } from '../api';
 import { useLanguage } from '../context/LanguageContext';
 import { useCompany } from '../context/CompanyContext';
 import { PageSkeleton } from '../components/Skeleton';
+import { EssSubpageShell } from '../components/EssSubpageShell';
 
 function shiftMonth(month: string, delta: number): string {
   const [y, m] = month.split('-').map(Number);
@@ -216,52 +216,32 @@ export const EmployeeCalendar: React.FC = () => {
   };
 
   return (
-    <div className="max-w-md mx-auto pb-8 ess-clay-scope">
-      {/* Colored Hero Header */}
-      <div
-        className="sticky top-0 z-30 px-4 pt-5 pb-5 rounded-b-[28px] clay-hero"
-        style={{ background: palette.gradient, color: palette.onPrimary, viewTransitionName: 'ess-hero' }}
-      >
-        <div className="flex items-center justify-between gap-2">
-          <div className="flex items-center gap-2.5 min-w-0">
-            <Link
-              to="/app"
-              viewTransition
-              className="w-9 h-9 rounded-full bg-white/15 hover:bg-white/25 border border-white/25 shadow-inner flex items-center justify-center shrink-0"
-              aria-label={tr('Kembali', 'Back')}
-            >
-              <ArrowLeft size={18} />
-            </Link>
-            <div className="min-w-0">
-              <h2 className="text-base font-bold truncate">{tr('Kalender Kerja', 'Work Calendar')}</h2>
-              <p className="text-[11px] opacity-80 truncate">{monthLabel}</p>
-            </div>
-          </div>
-          {activeMonth !== todayISO.slice(0, 7) || selectedDay !== todayISO ? (
-            <button
-              type="button"
-              onClick={() => {
-                setActiveMonth(todayISO.slice(0, 7));
-                setSelectedDay(todayISO);
-              }}
-              className="px-3 py-1.5 rounded-full bg-white/20 hover:bg-white/30 text-[11px] font-bold cursor-pointer"
-            >
-              {tr('Hari Ini', 'Today')}
-            </button>
-          ) : (
-            <span className="w-9 h-9 rounded-full bg-white/15 flex items-center justify-center shrink-0">
-              <Calendar size={18} />
-            </span>
-          )}
-        </div>
-      </div>
-
+    <EssSubpageShell
+      title={tr('Kalender Kerja', 'Work Calendar')}
+      subtitle={monthLabel}
+      rightAction={
+        activeMonth !== todayISO.slice(0, 7) || selectedDay !== todayISO ? (
+          <button
+            type="button"
+            onClick={() => {
+              setActiveMonth(todayISO.slice(0, 7));
+              setSelectedDay(todayISO);
+            }}
+            className="px-3 py-1.5 rounded-full bg-white/20 hover:bg-white/30 text-[11px] font-bold cursor-pointer"
+          >
+            {tr('Hari Ini', 'Today')}
+          </button>
+        ) : (
+          <span className="w-9 h-9 rounded-full bg-white/15 border border-white/25 shadow-inner flex items-center justify-center shrink-0">
+            <Calendar size={18} />
+          </span>
+        )
+      }
+    >
       {loading ? (
-        <div className="p-4">
-          <PageSkeleton />
-        </div>
+        <PageSkeleton />
       ) : (
-        <div className="px-4 pt-4 space-y-4">
+        <div className="space-y-4">
           {/* Monthly Calendar Grid Card */}
           <div className="rounded-2xl border border-slate-200/80 bg-white p-3.5 shadow-2xs space-y-3">
             <div className="flex items-center justify-between">
@@ -557,6 +537,6 @@ export const EmployeeCalendar: React.FC = () => {
           </div>
         </div>
       )}
-    </div>
+    </EssSubpageShell>
   );
 };
