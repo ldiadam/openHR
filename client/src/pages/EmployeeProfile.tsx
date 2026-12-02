@@ -305,7 +305,7 @@ export const EmployeeProfile: React.FC = () => {
                 className="w-full px-4 py-3.5 flex items-center justify-between gap-3 text-left hover:bg-slate-50/70 transition cursor-pointer"
               >
                 <div className="flex items-center gap-3 min-w-0">
-                  <span className="w-9 h-9 rounded-xl clay-tile bg-gradient-to-b from-teal-50 to-teal-100 text-teal-600 flex items-center justify-center shrink-0">
+                  <span className="w-9 h-9 rounded-xl clay-tile bg-gradient-to-b from-slate-50 to-slate-100 text-slate-600 flex items-center justify-center shrink-0">
                     <UserCircle size={18} />
                   </span>
                   <div className="min-w-0">
@@ -351,7 +351,7 @@ export const EmployeeProfile: React.FC = () => {
               className="w-full px-4 py-3.5 flex items-center justify-between gap-3 text-left hover:bg-slate-50/70 transition cursor-pointer"
             >
               <div className="flex items-center gap-3 min-w-0">
-                <span className="w-9 h-9 rounded-xl clay-tile bg-gradient-to-b from-indigo-50 to-indigo-100 text-indigo-600 flex items-center justify-center shrink-0">
+                <span className="w-9 h-9 rounded-xl clay-tile bg-gradient-to-b from-slate-50 to-slate-100 text-slate-600 flex items-center justify-center shrink-0">
                   <IdCard size={18} />
                 </span>
                 <div className="min-w-0">
@@ -395,7 +395,7 @@ export const EmployeeProfile: React.FC = () => {
               className="w-full px-4 py-3.5 flex items-center justify-between gap-3 text-left hover:bg-slate-50/70 transition cursor-pointer"
             >
               <div className="flex items-center gap-3 min-w-0">
-                <span className="w-9 h-9 rounded-xl clay-tile bg-gradient-to-b from-emerald-50 to-emerald-100 text-emerald-600 flex items-center justify-center shrink-0">
+                <span className="w-9 h-9 rounded-xl clay-tile bg-gradient-to-b from-slate-50 to-slate-100 text-slate-600 flex items-center justify-center shrink-0">
                   <CreditCard size={18} />
                 </span>
                 <div className="min-w-0">
@@ -577,7 +577,7 @@ export const EmployeeProfile: React.FC = () => {
               className="w-full px-4 py-3.5 flex items-center justify-between gap-3 text-left hover:bg-slate-50/70 transition cursor-pointer"
             >
               <div className="flex items-center gap-3 min-w-0">
-                <span className="w-9 h-9 rounded-xl clay-tile bg-gradient-to-b from-sky-50 to-sky-100 text-sky-600 flex items-center justify-center shrink-0">
+                <span className="w-9 h-9 rounded-xl clay-tile bg-gradient-to-b from-slate-50 to-slate-100 text-slate-600 flex items-center justify-center shrink-0">
                   <Mail size={18} />
                 </span>
                 <div className="min-w-0">
@@ -679,7 +679,7 @@ export const EmployeeProfile: React.FC = () => {
                 className="w-full px-4 py-3.5 flex items-center justify-between gap-3 text-left hover:bg-slate-50/70 transition cursor-pointer"
               >
                 <div className="flex items-center gap-3 min-w-0">
-                  <span className="w-9 h-9 rounded-xl clay-tile bg-gradient-to-b from-rose-50 to-rose-100 text-rose-600 flex items-center justify-center shrink-0">
+                  <span className="w-9 h-9 rounded-xl clay-tile bg-gradient-to-b from-slate-50 to-slate-100 text-slate-600 flex items-center justify-center shrink-0">
                     <HeartPulse size={18} />
                   </span>
                   <div className="min-w-0">
@@ -720,11 +720,11 @@ export const EmployeeProfile: React.FC = () => {
           {/* 5b. Catatan & Fasilitas Saya (My HR Records) */}
           {(() => {
             const hrRecords = [
-              { label: tr('Benefit & Plafon', 'My Benefits'), to: '/app/benefits', icon: Gift, tone: 'from-pink-50 to-pink-100 text-pink-600', show: isModuleEnabled('benefits') },
-              { label: tr('Pelatihan & Sertifikasi', 'My Training & Certs'), to: '/app/training', icon: GraduationCap, tone: 'from-emerald-50 to-emerald-100 text-emerald-600', show: isModuleEnabled('training') },
-              { label: tr('Aset Saya', 'My Assets'), to: '/app/assets?from=profile', icon: Laptop, tone: 'from-slate-50 to-slate-200 text-slate-700', show: isModuleEnabled('assets') },
-              { label: tr('Kinerja & KPI', 'My Performance'), to: '/app/performance?from=profile', icon: Star, tone: 'from-amber-50 to-amber-100 text-amber-600', show: isModuleEnabled('performance') },
-              { label: tr('Riwayat SP', 'Disciplinary Records'), to: '/app/disciplinary', icon: AlertTriangle, tone: 'from-orange-50 to-orange-100 text-orange-600', show: isModuleEnabled('disciplinary') },
+              { label: tr('Benefit & Plafon', 'My Benefits'), to: '/app/benefits', icon: Gift, tone: 'from-slate-50 to-slate-100 text-slate-600', show: isModuleEnabled('benefits') },
+              { label: tr('Pelatihan & Sertifikasi', 'My Training & Certs'), to: '/app/training', icon: GraduationCap, tone: 'from-slate-50 to-slate-100 text-slate-600', show: isModuleEnabled('training') },
+              { label: tr('Aset Saya', 'My Assets'), to: '/app/assets?from=profile', icon: Laptop, tone: 'from-slate-50 to-slate-100 text-slate-600', show: isModuleEnabled('assets') },
+              { label: tr('Kinerja & KPI', 'My Performance'), to: '/app/performance?from=profile', icon: Star, tone: 'from-slate-50 to-slate-100 text-slate-600', show: isModuleEnabled('performance') },
+              { label: tr('Riwayat SP', 'Disciplinary Records'), to: '/app/disciplinary', icon: AlertTriangle, tone: 'from-slate-50 to-slate-100 text-slate-600', show: isModuleEnabled('disciplinary') },
             ].filter((item) => item.show);
             if (hrRecords.length === 0) return null;
             return (
@@ -792,7 +792,7 @@ export const EmployeeProfile: React.FC = () => {
             className="group w-full px-4 py-3.5 flex items-center justify-between gap-3 text-left hover:bg-slate-50/70 transition cursor-pointer"
           >
             <div className="flex items-center gap-3 min-w-0">
-              <span className="w-9 h-9 rounded-xl clay-tile bg-gradient-to-b from-violet-50 to-violet-100 text-violet-600 flex items-center justify-center shrink-0">
+              <span className="w-9 h-9 rounded-xl clay-tile bg-gradient-to-b from-slate-50 to-slate-100 text-slate-600 flex items-center justify-center shrink-0">
                 <KeyRound size={18} />
               </span>
               <span className="text-sm font-semibold text-slate-900">{tr('Ubah Password', 'Change Password')}</span>
