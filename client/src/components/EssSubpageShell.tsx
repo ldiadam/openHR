@@ -27,7 +27,7 @@ export const EssFab: React.FC<{
         type="button"
         onClick={onClick}
         style={{ background: palette.gradient, color: palette.onPrimary }}
-        className="pointer-events-auto h-12 px-4 rounded-full shadow-lg flex items-center gap-1.5 text-xs font-bold active:scale-95 transition cursor-pointer"
+        className="pointer-events-auto h-12 px-4 rounded-full clay-fab flex items-center gap-1.5 text-xs font-bold active:scale-95 transition cursor-pointer"
         aria-label={label}
       >
         <Plus size={18} />
@@ -45,7 +45,7 @@ export const EssHeroActionButton: React.FC<{
   <button
     type="button"
     onClick={onClick}
-    className="w-9 h-9 rounded-full bg-white/15 hover:bg-white/25 flex items-center justify-center shrink-0 cursor-pointer"
+    className="w-9 h-9 rounded-full bg-white/15 hover:bg-white/25 border border-white/25 shadow-inner flex items-center justify-center shrink-0 cursor-pointer"
     title={label}
     aria-label={label}
   >
@@ -77,7 +77,7 @@ export const EssSubpageShell: React.FC<EssSubpageShellProps> = ({
   return (
     <div className="max-w-md mx-auto pb-20 space-y-4">
       <div
-        className="sticky top-0 z-30 px-4 pt-5 pb-5 rounded-b-3xl shadow-sm"
+        className="sticky top-0 z-30 px-4 pt-5 pb-5 rounded-b-3xl clay-hero"
         style={{ background: palette.gradient, color: palette.onPrimary, viewTransitionName: 'ess-hero' }}
       >
         <div className="flex items-center justify-between gap-2">
@@ -85,7 +85,7 @@ export const EssSubpageShell: React.FC<EssSubpageShellProps> = ({
             <button
               type="button"
               onClick={() => (onBack ? onBack() : navigate(backTo, { viewTransition: true }))}
-              className="w-9 h-9 rounded-full bg-white/15 hover:bg-white/25 flex items-center justify-center shrink-0 cursor-pointer"
+              className="w-9 h-9 rounded-full bg-white/15 hover:bg-white/25 border border-white/25 shadow-inner flex items-center justify-center shrink-0 cursor-pointer"
               aria-label="Back"
             >
               <ArrowLeft size={18} />

@@ -492,112 +492,112 @@ export const EmployeeHome: React.FC = () => {
       label: tr('Kehadiran', 'Attendance'),
       to: '/app/attendance',
       icon: IsoAttendanceIcon,
-      bg: 'bg-orange-50/70',
+      bg: 'bg-gradient-to-b from-orange-50 to-orange-100/80',
       show: isModuleEnabled('attendance'),
     },
     {
       label: tr('Izin Cuti', 'Leave'),
       to: '/app/requests?type=leave',
       icon: IsoLeavePlaneIcon,
-      bg: 'bg-sky-50/70',
+      bg: 'bg-gradient-to-b from-sky-50 to-sky-100/80',
       show: isModuleEnabled('leave'),
     },
     {
       label: tr('Gaji', 'Payslips'),
       to: '/app/payslips',
       icon: IsoWalletIcon,
-      bg: 'bg-lime-50/70',
+      bg: 'bg-gradient-to-b from-lime-50 to-lime-100/80',
       show: isModuleEnabled('payroll'),
     },
     {
       label: tr('Kalender', 'Calendar'),
       to: '/app/calendar',
       icon: IsoCalendarIcon,
-      bg: 'bg-rose-50/70',
+      bg: 'bg-gradient-to-b from-rose-50 to-rose-100/80',
       show: true,
     },
     {
       label: tr('Klaim', 'Claims'),
       to: '/app/requests?type=reimbursement',
       icon: IsoClaimReceiptIcon,
-      bg: 'bg-amber-50/70',
+      bg: 'bg-gradient-to-b from-amber-50 to-amber-100/80',
       show: isModuleEnabled('claims'),
     },
     {
       label: tr('Lembur', 'Overtime'),
       to: '/app/requests?type=overtime',
       icon: IsoOvertimeIcon,
-      bg: 'bg-violet-50/70',
+      bg: 'bg-gradient-to-b from-violet-50 to-violet-100/80',
       show: isModuleEnabled('shifts'),
     },
     {
       label: tr('Petty Cash', 'Petty Cash'),
       to: '/app/requests?type=petty',
       icon: IsoPettyCashIcon,
-      bg: 'bg-cyan-50/70',
+      bg: 'bg-gradient-to-b from-cyan-50 to-cyan-100/80',
       show: isModuleEnabled('petty_cash'),
     },
     {
       label: tr('Kasbon', 'Advance'),
       to: '/app/requests?type=reimbursement',
       icon: IsoKasbonIcon,
-      bg: 'bg-emerald-50/70',
+      bg: 'bg-gradient-to-b from-emerald-50 to-emerald-100/80',
       show: false,
     },
     {
       label: tr('Tugas', 'Tasks'),
       to: '/app/tasks',
       icon: IsoTasksIcon,
-      bg: 'bg-indigo-50/70',
+      bg: 'bg-gradient-to-b from-indigo-50 to-indigo-100/80',
       show: isModuleEnabled('tasks'),
     },
     {
       label: tr('SPPD', 'Travel'),
       to: '/app/travel',
       icon: IsoTravelIcon,
-      bg: 'bg-sky-50/70',
+      bg: 'bg-gradient-to-b from-sky-50 to-sky-100/80',
       show: isModuleEnabled('travel'),
     },
     {
       label: tr('Helpdesk', 'Helpdesk'),
       to: '/app/helpdesk',
       icon: IsoHelpdeskIcon,
-      bg: 'bg-indigo-50/70',
+      bg: 'bg-gradient-to-b from-indigo-50 to-indigo-100/80',
       show: isModuleEnabled('helpdesk'),
     },
     {
       label: tr('Timesheet', 'Timesheets'),
       to: '/app/timesheets',
       icon: IsoTimesheetIcon,
-      bg: 'bg-violet-50/70',
+      bg: 'bg-gradient-to-b from-violet-50 to-violet-100/80',
       show: isModuleEnabled('timesheets'),
     },
     {
       label: tr('Survei', 'Surveys'),
       to: '/app/surveys',
       icon: IsoSurveyIcon,
-      bg: 'bg-amber-50/70',
+      bg: 'bg-gradient-to-b from-amber-50 to-amber-100/80',
       show: isModuleEnabled('surveys'),
     },
     {
       label: tr('Feed', 'Feed'),
       to: '/app/feed',
       icon: IsoFeedIcon,
-      bg: 'bg-sky-50/70',
+      bg: 'bg-gradient-to-b from-sky-50 to-sky-100/80',
       show: isModuleEnabled('feed'),
     },
     {
       label: tr('Direktori', 'Directory'),
       to: '/app/directory',
       icon: IsoDirectoryIcon,
-      bg: 'bg-teal-50/70',
+      bg: 'bg-gradient-to-b from-teal-50 to-teal-100/80',
       show: isModuleEnabled('directory'),
     },
     {
       label: tr('Profil', 'Profile'),
       to: '/app/profile',
       icon: IsoProfileIcon,
-      bg: 'bg-teal-50/70',
+      bg: 'bg-gradient-to-b from-teal-50 to-teal-100/80',
       show: true,
     },
   ].filter((a) => a.show);
@@ -606,7 +606,7 @@ export const EmployeeHome: React.FC = () => {
     <div className="max-w-md mx-auto pb-8">
       {/* Colored Hero Header */}
       <div
-        className="sticky top-0 z-30 px-5 pt-5 pb-5 rounded-b-[28px] overflow-hidden shadow-sm"
+        className="sticky top-0 z-30 px-5 pt-5 pb-5 rounded-b-[28px] overflow-hidden clay-hero"
         style={{ background: palette.gradient, color: palette.onPrimary, viewTransitionName: 'ess-hero' }}
       >
         {/* Subtle decorative circles */}
@@ -664,7 +664,7 @@ export const EmployeeHome: React.FC = () => {
 
       {/* Today Attendance Card (with Live GPS Map Background) */}
       <div className="mt-4 px-4 relative z-20">
-        <div className="relative overflow-hidden bg-white rounded-3xl border border-slate-100 shadow-[0_10px_30px_rgba(15,23,42,0.08)] p-4">
+        <div className="relative overflow-hidden rounded-3xl clay-card p-4">
           {coords && isOnline && (
             <div className="absolute inset-0 z-0 pointer-events-none">
               <LocationMap
@@ -707,8 +707,8 @@ export const EmployeeHome: React.FC = () => {
                   disabled={!coords || submitting}
                   onClick={handlePrimaryClockClick}
                   style={coords ? { backgroundColor: palette.primary, color: palette.onPrimary } : undefined}
-                  className={`w-full py-2 px-3 rounded-full text-xs font-bold shadow-xs transition cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed ${
-                    !coords ? 'bg-slate-200 text-slate-500' : 'hover:opacity-95 active:scale-95'
+                  className={`w-full py-2 px-3 rounded-full text-xs font-bold transition cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed ${
+                    !coords ? 'bg-slate-200 text-slate-500 shadow-xs' : 'clay-fab hover:opacity-95 active:scale-95'
                   }`}
                 >
                   {submitting
@@ -745,8 +745,8 @@ export const EmployeeHome: React.FC = () => {
                   disabled={!coords || submitting}
                   onClick={handlePrimaryClockClick}
                   style={coords ? { backgroundColor: palette.primary, color: palette.onPrimary } : undefined}
-                  className={`w-full py-2 px-3 rounded-full text-xs font-bold shadow-xs transition cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed ${
-                    !coords ? 'bg-slate-200 text-slate-500' : 'hover:opacity-95 active:scale-95'
+                  className={`w-full py-2 px-3 rounded-full text-xs font-bold transition cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed ${
+                    !coords ? 'bg-slate-200 text-slate-500 shadow-xs' : 'clay-fab hover:opacity-95 active:scale-95'
                   }`}
                 >
                   {submitting ? t.common.submitting : tr('Keluar', 'Clock Out')}
@@ -863,7 +863,7 @@ export const EmployeeHome: React.FC = () => {
                 className="flex flex-col items-center text-center group"
               >
                 <div
-                  className={`w-15 h-15 rounded-2xl ${action.bg} flex items-center justify-center group-hover:scale-105 transition`}
+                  className={`w-15 h-15 rounded-2xl ${action.bg} clay-tile flex items-center justify-center`}
                 >
                   <Icon size={46} />
                 </div>
@@ -897,8 +897,8 @@ export const EmployeeHome: React.FC = () => {
                   key={post.id}
                   type="button"
                   onClick={() => setSelectedAnnouncement(post)}
-                  className={`w-full text-left rounded-3xl bg-white p-4 border shadow-2xs transition hover:shadow-xs cursor-pointer space-y-2 ${
-                    post.pinned || !post.acknowledged ? 'border-sky-200' : 'border-slate-200/80'
+                  className={`w-full text-left rounded-3xl clay-card p-4 transition hover:brightness-[0.99] cursor-pointer space-y-2 ${
+                    post.pinned || !post.acknowledged ? 'ring-sky-200' : ''
                   }`}
                 >
                   <div className="flex items-center justify-between gap-2">
