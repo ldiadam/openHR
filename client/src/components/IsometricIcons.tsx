@@ -14,7 +14,7 @@ const IsoImg: React.FC<{ src: string; alt: string; size?: number }> = ({ src, al
     decoding="async"
     draggable={false}
     style={{ width: size, height: size }}
-    className="object-contain select-none pointer-events-none drop-shadow-[0_4px_6px_rgba(15,23,42,0.12)]"
+    className="object-contain select-none pointer-events-none drop-shadow-[0_6px_8px_rgba(15,23,42,0.14)]"
   />
 );
 

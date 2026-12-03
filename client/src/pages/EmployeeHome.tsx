@@ -527,14 +527,14 @@ export const EmployeeHome: React.FC = () => {
       label: tr('Lembur', 'Overtime'),
       to: '/app/requests?type=overtime',
       icon: IsoOvertimeIcon,
-      bg: 'bg-gradient-to-b from-violet-50 to-violet-100/80',
+      bg: 'bg-gradient-to-b from-violet-100/85 to-purple-100/90',
       show: isModuleEnabled('shifts'),
     },
     {
       label: tr('Petty Cash', 'Petty Cash'),
       to: '/app/requests?type=petty',
       icon: IsoPettyCashIcon,
-      bg: 'bg-gradient-to-b from-cyan-50 to-cyan-100/80',
+      bg: 'bg-gradient-to-b from-emerald-50 to-teal-100/90',
       show: isModuleEnabled('petty_cash'),
     },
     {
@@ -569,7 +569,7 @@ export const EmployeeHome: React.FC = () => {
       label: tr('Timesheet', 'Timesheets'),
       to: '/app/timesheets',
       icon: IsoTimesheetIcon,
-      bg: 'bg-gradient-to-b from-violet-50 to-violet-100/80',
+      bg: 'bg-gradient-to-b from-violet-100/85 to-purple-100/90',
       show: isModuleEnabled('timesheets'),
     },
     {
@@ -590,7 +590,7 @@ export const EmployeeHome: React.FC = () => {
       label: tr('Direktori', 'Directory'),
       to: '/app/directory',
       icon: IsoDirectoryIcon,
-      bg: 'bg-gradient-to-b from-teal-50 to-teal-100/80',
+      bg: 'bg-gradient-to-b from-indigo-50 to-indigo-100/85',
       show: isModuleEnabled('directory'),
     },
     {
@@ -863,7 +863,7 @@ export const EmployeeHome: React.FC = () => {
                 className="flex flex-col items-center text-center group"
               >
                 <div
-                  className={`w-15 h-15 rounded-2xl ${action.bg} clay-tile flex items-center justify-center`}
+                  className={`w-[60px] h-[60px] aspect-square shrink-0 rounded-2xl ${action.bg} clay-tile flex items-center justify-center p-1.5`}
                 >
                   <Icon size={46} />
                 </div>
