@@ -1,4 +1,4 @@
-const CACHE_VERSION = 'openhr-v3';
+const CACHE_VERSION = 'openhr-v4';
 const SHELL_CACHE = `${CACHE_VERSION}-shell`;
 const ASSET_CACHE = `${CACHE_VERSION}-assets`;
 const SHELL_URLS = ['/', '/manifest.webmanifest', '/icon-192.png', '/icon-512.png'];
