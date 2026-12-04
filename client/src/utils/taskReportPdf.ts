@@ -88,7 +88,7 @@ export function downloadTaskReportPdf(opts: TaskReportPdfOptions) {
   doc.setFont('helvetica', 'normal');
   doc.setFontSize(8.5);
   doc.setTextColor(203, 213, 225);
-  doc.text(`${companyName || 'openHR'}  ·  Classic TMS`, margin + 4, y + 13.5);
+  doc.text(`${companyName || 'openHR'}`, margin + 4, y + 13.5);
 
   // Reference & Status badge on right
   const refText = task.reference_no || '-';
@@ -202,7 +202,15 @@ export function downloadTaskReportPdf(opts: TaskReportPdfOptions) {
     doc.text('No activity entries recorded.', margin + 2, y + 3);
     y += 8;
   } else {
-    // Table Header
+    // Table Header (total contentW = 182mm: Date 29, Actor 36, Action 37, Notes 80)
+    const cDate = margin + 2;
+    const cActor = margin + 31;
+    const cAction = margin + 67;
+    const cNotes = margin + 104;
+    const wActor = 34;
+    const wAction = 35;
+    const wNotes = contentW - 106;
+
     ensureSpace(10);
     doc.setFillColor(241, 245, 249);
     doc.setDrawColor(203, 213, 225);
@@ -210,27 +218,33 @@ export function downloadTaskReportPdf(opts: TaskReportPdfOptions) {
     doc.setFont('helvetica', 'bold');
     doc.setFontSize(7.5);
     doc.setTextColor(51, 65, 85);
-    doc.text('Date / Time', margin + 2, y + 4.3);
-    doc.text('Actor', margin + 33, y + 4.3);
-    doc.text('Action', margin + 70, y + 4.3);
-    doc.text('Notes / Remarks', margin + 102, y + 4.3);
+    doc.text('Date / Time', cDate, y + 4.3);
+    doc.text('Actor', cActor, y + 4.3);
+    doc.text('Action', cAction, y + 4.3);
+    doc.text('Notes / Remarks', cNotes, y + 4.3);
     y += 6.5;
 
     for (const act of activities) {
-      const noteLines = doc.splitTextToSize(act.note || '-', contentW - 104);
-      const rowH = Math.max(6.5, noteLines.length * 3.8 + 2.8);
+      const actionLabel = String(act.action_type || '-')
+        .replace(/_/g, ' ')
+        .toUpperCase();
+      const actorLines = doc.splitTextToSize(act.actor_name || '-', wActor);
+      const actionLines = doc.splitTextToSize(actionLabel, wAction);
+      const noteLines = doc.splitTextToSize(act.note || '-', wNotes);
+      const maxLines = Math.max(1, actorLines.length, actionLines.length, noteLines.length);
+      const rowH = Math.max(6.5, maxLines * 3.8 + 2.8);
       ensureSpace(rowH + 2);
       doc.setDrawColor(226, 232, 240);
       doc.rect(margin, y, contentW, rowH, 'D');
       doc.setFont('helvetica', 'normal');
       doc.setFontSize(7.5);
       doc.setTextColor(51, 65, 85);
-      doc.text(fmtDateTime(act.created_at), margin + 2, y + 4.2);
-      doc.text(doc.splitTextToSize(act.actor_name || '-', 34)[0] || '-', margin + 33, y + 4.2);
+      doc.text(fmtDateTime(act.created_at), cDate, y + 4.2);
+      doc.text(actorLines, cActor, y + 4.2);
       doc.setFont('helvetica', 'bold');
-      doc.text(String(act.action_type || '-').toUpperCase(), margin + 70, y + 4.2);
+      doc.text(actionLines, cAction, y + 4.2);
       doc.setFont('helvetica', 'normal');
-      doc.text(noteLines, margin + 102, y + 4.2);
+      doc.text(noteLines, cNotes, y + 4.2);
       y += rowH;
     }
     y += 5;
