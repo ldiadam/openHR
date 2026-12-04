@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { apiFetch, getToken } from '../../api';
+import { downloadTaskReportPdf } from '../../utils/taskReportPdf';
 
 interface ClassicTmsViewProps {
   tasks: any[];
@@ -432,6 +433,22 @@ export const ClassicTmsView: React.FC<ClassicTmsViewProps> = ({
             </div>
             {isDetail && (
               <div className="flex gap-2">
+                {activeTask?.status === 'approved' && (
+                  <button
+                    type="button"
+                    onClick={() =>
+                      downloadTaskReportPdf({
+                        companyName,
+                        task: activeTask,
+                        activities: selected?.activities || [],
+                        attachments: selected?.attachments || [],
+                      })
+                    }
+                    className="rounded bg-slate-800 px-3 py-1 text-[11px] font-bold text-white hover:bg-slate-900 cursor-pointer"
+                  >
+                    Download PDF Report
+                  </button>
+                )}
                 <button
                   type="button"
                   onClick={() => setShowHistory((v) => !v)}
@@ -894,6 +911,22 @@ export const ClassicTmsView: React.FC<ClassicTmsViewProps> = ({
               >
                 Return
               </button>
+              {isDetail && activeTask?.status === 'approved' && (
+                <button
+                  type="button"
+                  onClick={() =>
+                    downloadTaskReportPdf({
+                      companyName,
+                      task: activeTask,
+                      activities: selected?.activities || [],
+                      attachments: selected?.attachments || [],
+                    })
+                  }
+                  className="rounded bg-slate-800 px-4 py-1.5 font-bold text-white hover:bg-slate-900 cursor-pointer"
+                >
+                  Download PDF Report
+                </button>
+              )}
             </div>
           </fieldset>
         </div>
