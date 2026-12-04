@@ -69,45 +69,61 @@ export function downloadTaskReportPdf(opts: TaskReportPdfOptions) {
 
   const drawSectionTitle = (title: string) => {
     ensureSpace(12);
-    doc.setFillColor(30, 41, 59);
-    doc.rect(margin, y, contentW, 7, 'F');
     doc.setFont('helvetica', 'bold');
-    doc.setFontSize(9);
-    doc.setTextColor(255, 255, 255);
-    doc.text(title.toUpperCase(), margin + 3, y + 4.8);
+    doc.setFontSize(9.5);
+    doc.setTextColor(15, 23, 42);
+    doc.text(title.toUpperCase(), margin, y + 4);
+    doc.setDrawColor(203, 213, 225);
+    doc.setLineWidth(0.4);
+    doc.line(margin, y + 6, pageW - margin, y + 6);
+    doc.setLineWidth(0.2);
     y += 10;
   };
 
-  // Header Banner
+  // Top accent bar + Clean Corporate Header
   doc.setFillColor(15, 23, 42);
-  doc.rect(margin, y, contentW, 18, 'F');
-  doc.setFont('helvetica', 'bold');
-  doc.setFontSize(13);
-  doc.setTextColor(255, 255, 255);
-  doc.text('TASK COMPLETION REPORT', margin + 4, y + 7.5);
-  doc.setFont('helvetica', 'normal');
-  doc.setFontSize(8.5);
-  doc.setTextColor(203, 213, 225);
-  doc.text(`${companyName || 'openHR'}`, margin + 4, y + 13.5);
+  doc.rect(margin, y, contentW, 2.2, 'F');
+  y += 6;
 
-  // Reference & Status badge on right
+  doc.setFont('helvetica', 'bold');
+  doc.setFontSize(14);
+  doc.setTextColor(15, 23, 42);
+  doc.text('TASK COMPLETION REPORT', margin, y + 4);
+
+  doc.setFont('helvetica', 'normal');
+  doc.setFontSize(9);
+  doc.setTextColor(100, 116, 139);
+  doc.text(companyName || 'openHR', margin, y + 9.5);
+
   const refText = task.reference_no || '-';
   const statusText = String(task.status || 'approved').toUpperCase();
   doc.setFont('helvetica', 'bold');
-  doc.setFontSize(10);
-  doc.setTextColor(255, 255, 255);
-  doc.text(refText, pageW - margin - 4, y + 7.5, { align: 'right' });
-  doc.setFontSize(8);
-  doc.setTextColor(110, 231, 183);
-  doc.text(`STATUS: ${statusText}`, pageW - margin - 4, y + 13.5, { align: 'right' });
-  y += 23;
+  doc.setFontSize(10.5);
+  doc.setTextColor(15, 23, 42);
+  doc.text(refText, pageW - margin, y + 4, { align: 'right' });
+
+  // Clean green status pill
+  const pillW = Math.max(28, doc.getTextWidth(`STATUS: ${statusText}`) + 6);
+  doc.setFillColor(236, 253, 245);
+  doc.setDrawColor(167, 243, 208);
+  doc.roundedRect(pageW - margin - pillW, y + 6, pillW, 5.5, 1.5, 1.5, 'FD');
+  doc.setFont('helvetica', 'bold');
+  doc.setFontSize(7.5);
+  doc.setTextColor(4, 120, 87);
+  doc.text(`STATUS: ${statusText}`, pageW - margin - pillW / 2, y + 9.8, { align: 'center' });
+
+  y += 16;
 
   // Section A: Task Details
   drawSectionTitle('Section A : Task Details');
 
+  const categoryLabel = task.category
+    ? String(task.category).replace(/_/g, ' ').replace(/\b\w/g, (ch) => ch.toUpperCase())
+    : '-';
+
   const metaPairs: Array<[string, string]> = [
     ['Reference No', task.reference_no || '-'],
-    ['Category', task.category || '-'],
+    ['Category', categoryLabel],
     ['Priority', String(task.priority || '-').toUpperCase()],
     ['Due Date / Time', fmtDateTime(task.due_at)],
     [
@@ -270,35 +286,39 @@ export function downloadTaskReportPdf(opts: TaskReportPdfOptions) {
 
   // Section C: Completion & Approval Sign-Off
   drawSectionTitle('Section C : Completion & Approval Sign-Off');
-  ensureSpace(28);
   const boxW = (contentW - 4) / 2;
+  const compRemLines = doc.splitTextToSize(`Remarks: ${task.completion_remarks || '-'}`, boxW - 6);
+  const apprRemLines = doc.splitTextToSize(`Remarks: ${task.approval_remarks || '-'}`, boxW - 6);
+  const maxRemLines = Math.max(1, compRemLines.length, apprRemLines.length);
+  const signBoxH = Math.max(25, 19 + maxRemLines * 3.8 + 3);
+  ensureSpace(signBoxH + 4);
+
   doc.setDrawColor(203, 213, 225);
   doc.setFillColor(248, 250, 252);
-  doc.rect(margin, y, boxW, 24, 'FD');
-  doc.rect(margin + boxW + 4, y, boxW, 24, 'FD');
+  doc.rect(margin, y, boxW, signBoxH, 'FD');
+  doc.rect(margin + boxW + 4, y, boxW, signBoxH, 'FD');
 
   doc.setFont('helvetica', 'bold');
   doc.setFontSize(8);
   doc.setTextColor(71, 85, 105);
-  doc.text('COMPLETED / CLOSED BY', margin + 3, y + 5);
-  doc.text('APPROVED BY', margin + boxW + 7, y + 5);
+  doc.text('COMPLETED / CLOSED BY', margin + 3, y + 5.5);
+  doc.text('APPROVED BY', margin + boxW + 7, y + 5.5);
 
   doc.setFont('helvetica', 'bold');
-  doc.setFontSize(9);
+  doc.setFontSize(9.5);
   doc.setTextColor(15, 23, 42);
-  doc.text(task.completed_by_name || task.assignee_name || '-', margin + 3, y + 10.5);
-  doc.text(task.approved_by_name || task.assignor_name || '-', margin + boxW + 7, y + 10.5);
+  doc.text(task.completed_by_name || task.assignee_name || '-', margin + 3, y + 11);
+  doc.text(task.approved_by_name || task.assignor_name || '-', margin + boxW + 7, y + 11);
 
   doc.setFont('helvetica', 'normal');
   doc.setFontSize(7.5);
   doc.setTextColor(100, 116, 139);
-  doc.text(`Date: ${fmtDateTime(task.completed_at)}`, margin + 3, y + 15);
-  doc.text(`Date: ${fmtDateTime(task.approved_at)}`, margin + boxW + 7, y + 15);
+  doc.text(`Date: ${fmtDateTime(task.completed_at)}`, margin + 3, y + 15.5);
+  doc.text(`Date: ${fmtDateTime(task.approved_at)}`, margin + boxW + 7, y + 15.5);
 
-  const compRem = doc.splitTextToSize(`Remarks: ${task.completion_remarks || '-'}`, boxW - 6)[0] || '';
-  const apprRem = doc.splitTextToSize(`Remarks: ${task.approval_remarks || '-'}`, boxW - 6)[0] || '';
-  doc.text(compRem, margin + 3, y + 20);
-  doc.text(apprRem, margin + boxW + 7, y + 20);
+  doc.setTextColor(51, 65, 85);
+  doc.text(compRemLines, margin + 3, y + 20.5);
+  doc.text(apprRemLines, margin + boxW + 7, y + 20.5);
 
   // Page numbers footer
   const totalPages = doc.getNumberOfPages();
