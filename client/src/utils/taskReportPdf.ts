@@ -7,6 +7,7 @@ export interface TaskReportPdfOptions {
     title?: string;
     description?: string;
     category?: string;
+    router_type?: string;
     priority?: string;
     status?: string;
     assignor_name?: string;
@@ -17,6 +18,10 @@ export interface TaskReportPdfOptions {
     assignee_department?: string;
     created_at?: string;
     due_at?: string;
+    reminder_minutes?: number;
+    alert1_minutes?: number;
+    alert2_minutes?: number;
+    warning_minutes?: number;
     completed_at?: string;
     completed_by_name?: string;
     completion_remarks?: string;
@@ -51,6 +56,21 @@ function fmtBytes(bytes?: number): string {
   return `${(n / (1024 * 1024)).toFixed(2)} MB`;
 }
 
+function fmtDhm(totalMin?: number): string {
+  const m = Math.max(0, Math.round(Number(totalMin ?? 0)));
+  const d = Math.floor(m / 1440);
+  const h = Math.floor((m % 1440) / 60);
+  const mins = m % 60;
+  return `${d}d ${h}h ${mins}m`;
+}
+
+function titleCase(val?: string | null): string {
+  if (!val) return '-';
+  return String(val)
+    .replace(/_/g, ' ')
+    .replace(/\b\w/g, (ch) => ch.toUpperCase());
+}
+
 export function downloadTaskReportPdf(opts: TaskReportPdfOptions) {
   const { companyName, task, activities = [], attachments = [] } = opts;
   const doc = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' });
@@ -58,12 +78,12 @@ export function downloadTaskReportPdf(opts: TaskReportPdfOptions) {
   const pageH = doc.internal.pageSize.getHeight();
   const margin = 14;
   const contentW = pageW - margin * 2;
-  let y = 16;
+  let y = 14;
 
   const ensureSpace = (needed: number) => {
-    if (y + needed > pageH - 18) {
+    if (y + needed > pageH - 16) {
       doc.addPage();
-      y = 16;
+      y = 14;
     }
   };
 
@@ -77,7 +97,41 @@ export function downloadTaskReportPdf(opts: TaskReportPdfOptions) {
     doc.setLineWidth(0.4);
     doc.line(margin, y + 6, pageW - margin, y + 6);
     doc.setLineWidth(0.2);
-    y += 10;
+    y += 9;
+  };
+
+  const drawSubHeading = (title: string) => {
+    ensureSpace(8);
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(8);
+    doc.setTextColor(51, 65, 85);
+    doc.text(title, margin, y + 3.5);
+    y += 5;
+  };
+
+  const drawGridCells = (cells: Array<[string, string]>, cols: number) => {
+    const gap = 1.5;
+    const cellW = (contentW - gap * (cols - 1)) / cols;
+    for (let i = 0; i < cells.length; i += cols) {
+      ensureSpace(10.5);
+      for (let c = 0; c < cols; c++) {
+        const item = cells[i + c];
+        if (!item) continue;
+        const x = margin + c * (cellW + gap);
+        doc.setDrawColor(226, 232, 240);
+        doc.setFillColor(248, 250, 252);
+        doc.rect(x, y, cellW, 9.5, 'FD');
+        doc.setFont('helvetica', 'bold');
+        doc.setFontSize(6.8);
+        doc.setTextColor(100, 116, 139);
+        doc.text(item[0], x + 2, y + 3.4);
+        doc.setFont('helvetica', 'normal');
+        doc.setFontSize(8);
+        doc.setTextColor(15, 23, 42);
+        doc.text(doc.splitTextToSize(item[1] || '-', cellW - 4)[0] || '-', x + 2, y + 7.6);
+      }
+      y += 10.5;
+    }
   };
 
   // Top accent bar + Clean Corporate Header
@@ -102,7 +156,6 @@ export function downloadTaskReportPdf(opts: TaskReportPdfOptions) {
   doc.setTextColor(15, 23, 42);
   doc.text(refText, pageW - margin, y + 4, { align: 'right' });
 
-  // Clean green status pill
   const pillW = Math.max(28, doc.getTextWidth(`STATUS: ${statusText}`) + 6);
   doc.setFillColor(236, 253, 245);
   doc.setDrawColor(167, 243, 208);
@@ -111,105 +164,101 @@ export function downloadTaskReportPdf(opts: TaskReportPdfOptions) {
   doc.setFontSize(7.5);
   doc.setTextColor(4, 120, 87);
   doc.text(`STATUS: ${statusText}`, pageW - margin - pillW / 2, y + 9.8, { align: 'center' });
+  y += 15;
 
-  y += 16;
-
-  // Section A: Task Details
+  // SECTION A
   drawSectionTitle('Section A : Task Details');
+  const meta = task.reference_meta || {};
 
-  const categoryLabel = task.category
-    ? String(task.category).replace(/_/g, ' ').replace(/\b\w/g, (ch) => ch.toUpperCase())
-    : '-';
-
-  const metaPairs: Array<[string, string]> = [
-    ['Reference No', task.reference_no || '-'],
-    ['Category', categoryLabel],
-    ['Priority', String(task.priority || '-').toUpperCase()],
-    ['Due Date / Time', fmtDateTime(task.due_at)],
+  // A1 TMS Reference
+  drawSubHeading('A1 TMS Reference');
+  drawGridCells(
     [
-      'Assignor',
-      `${task.assignor_name || '-'}${task.assignor_department ? ` (${task.assignor_department})` : ''}`,
+      ['Reference Number', task.reference_no || '-'],
+      ['Date', task.created_at ? String(task.created_at).slice(0, 10) : '-'],
+      ['Time', task.created_at ? String(task.created_at).slice(11, 16) || '-' : '-'],
+      ['Remarks', meta.a1_remarks || 'NA'],
     ],
-    [
-      'Assignee',
-      `${task.assignee_name || '-'}${task.assignee_department ? ` (${task.assignee_department})` : ''}`,
-    ],
-    ['Created At', fmtDateTime(task.created_at)],
-    ['Completed At', fmtDateTime(task.completed_at)],
-  ];
+    4
+  );
 
-  // Add custom reference_meta fields if present
-  if (task.reference_meta && typeof task.reference_meta === 'object') {
-    for (const [k, v] of Object.entries(task.reference_meta)) {
-      if (v) metaPairs.push([k, String(v)]);
-    }
+  // A2 TMS Assignor / Assignee Details
+  drawSubHeading('A2 TMS Assignor / Assignee Details');
+  drawGridCells(
+    [
+      ['Assignor', `${task.assignor_nik ? `${task.assignor_nik} - ` : ''}${task.assignor_name || '-'}`],
+      ['Company', companyName || 'openHR'],
+      ['Department', task.assignor_department || '-'],
+      ['Assignee', `${task.assignee_nik ? `${task.assignee_nik} - ` : ''}${task.assignee_name || '-'}`],
+      ['Company', companyName || 'openHR'],
+      ['Department', task.assignee_department || '-'],
+    ],
+    3
+  );
+
+  // A3 TMS Details
+  drawSubHeading('A3 TMS Details');
+  drawGridCells(
+    [
+      ['Subject', task.title || '-'],
+      ['Category', titleCase(task.category)],
+      ['Routine', titleCase(task.router_type || 'adhoc')],
+    ],
+    3
+  );
+
+  const customFields = Object.entries(meta).filter(([k, v]) => !k.startsWith('a1_') && !k.startsWith('a2_') && !k.startsWith('a3_') && !k.startsWith('a4_') && v);
+  if (customFields.length > 0) {
+    drawGridCells(
+      customFields.map(([k, v]) => [k, String(v)]),
+      Math.min(4, customFields.length)
+    );
   }
 
-  const colW = contentW / 2;
-  for (let i = 0; i < metaPairs.length; i += 2) {
-    ensureSpace(11);
-    const left = metaPairs[i];
-    const right = metaPairs[i + 1];
-
-    doc.setDrawColor(226, 232, 240);
-    doc.setFillColor(248, 250, 252);
-    doc.rect(margin, y, colW - 1, 10, 'FD');
-    doc.setFont('helvetica', 'bold');
-    doc.setFontSize(7.5);
-    doc.setTextColor(100, 116, 139);
-    doc.text(left[0], margin + 2.5, y + 3.8);
-    doc.setFont('helvetica', 'normal');
-    doc.setFontSize(8.5);
-    doc.setTextColor(15, 23, 42);
-    doc.text(doc.splitTextToSize(left[1], colW - 6)[0] || '-', margin + 2.5, y + 8);
-
-    if (right) {
-      doc.setFillColor(248, 250, 252);
-      doc.rect(margin + colW + 1, y, colW - 1, 10, 'FD');
-      doc.setFont('helvetica', 'bold');
-      doc.setFontSize(7.5);
-      doc.setTextColor(100, 116, 139);
-      doc.text(right[0], margin + colW + 3.5, y + 3.8);
-      doc.setFont('helvetica', 'normal');
-      doc.setFontSize(8.5);
-      doc.setTextColor(15, 23, 42);
-      doc.text(doc.splitTextToSize(right[1], colW - 6)[0] || '-', margin + colW + 3.5, y + 8);
-    }
-    y += 11;
-  }
-
-  // Subject & Description
-  ensureSpace(20);
-  doc.setFont('helvetica', 'bold');
-  doc.setFontSize(8);
-  doc.setTextColor(71, 85, 105);
-  doc.text('Subject / Task Title:', margin, y + 3);
-  y += 5;
-  doc.setFont('helvetica', 'bold');
-  doc.setFontSize(10);
-  doc.setTextColor(15, 23, 42);
-  const titleLines = doc.splitTextToSize(task.title || '-', contentW);
-  doc.text(titleLines, margin, y + 2);
-  y += titleLines.length * 4.5 + 3;
-
-  doc.setFont('helvetica', 'bold');
-  doc.setFontSize(8);
-  doc.setTextColor(71, 85, 105);
-  doc.text('Task Description:', margin, y + 2);
-  y += 4.5;
+  // Detail box
   const descLines = doc.splitTextToSize(task.description || '-', contentW - 6);
-  const descH = Math.max(10, descLines.length * 4.2 + 4);
-  ensureSpace(descH + 4);
+  const descH = Math.max(9.5, descLines.length * 4 + 4);
+  ensureSpace(descH + 6);
   doc.setDrawColor(226, 232, 240);
   doc.setFillColor(255, 255, 255);
   doc.rect(margin, y, contentW, descH, 'FD');
+  doc.setFont('helvetica', 'bold');
+  doc.setFontSize(6.8);
+  doc.setTextColor(100, 116, 139);
+  doc.text('Detail', margin + 2, y + 3.4);
   doc.setFont('helvetica', 'normal');
-  doc.setFontSize(8.5);
+  doc.setFontSize(8);
   doc.setTextColor(30, 41, 59);
-  doc.text(descLines, margin + 3, y + 4.5);
-  y += descH + 6;
+  doc.text(descLines, margin + 2, y + 7.2);
+  y += descH + 2.5;
 
-  // Section B: Activity Timeline
+  // A4 TMS Schedule
+  drawSubHeading('A4 TMS Schedule');
+  const dueParts = String(task.due_at || '').split(' ');
+  drawGridCells(
+    [
+      ['Priority', String(task.priority || '-').toUpperCase()],
+      ['To Be Completed Date', dueParts[0] || '-'],
+      ['To Be Completed Time', dueParts[1]?.slice(0, 5) || '-'],
+      ['Completed At', fmtDateTime(task.completed_at)],
+    ],
+    4
+  );
+
+  // A5 Reminder & Alert
+  drawSubHeading('A5 Reminder & Alert');
+  drawGridCells(
+    [
+      ['Reminder', fmtDhm(task.reminder_minutes ?? 30)],
+      ['Alert 1', fmtDhm(task.alert1_minutes ?? 30)],
+      ['Alert 2', fmtDhm(task.alert2_minutes ?? 45)],
+      ['Warning', fmtDhm(task.warning_minutes ?? 60)],
+    ],
+    4
+  );
+  y += 3;
+
+  // SECTION B: Execution & Activity Timeline
   drawSectionTitle(`Section B : Execution & Activity Timeline (${activities.length})`);
   if (activities.length === 0) {
     doc.setFont('helvetica', 'italic');
@@ -218,7 +267,6 @@ export function downloadTaskReportPdf(opts: TaskReportPdfOptions) {
     doc.text('No activity entries recorded.', margin + 2, y + 3);
     y += 8;
   } else {
-    // Table Header (total contentW = 182mm: Date 29, Actor 36, Action 37, Notes 80)
     const cDate = margin + 2;
     const cActor = margin + 31;
     const cAction = margin + 67;
@@ -241,9 +289,7 @@ export function downloadTaskReportPdf(opts: TaskReportPdfOptions) {
     y += 6.5;
 
     for (const act of activities) {
-      const actionLabel = String(act.action_type || '-')
-        .replace(/_/g, ' ')
-        .toUpperCase();
+      const actionLabel = String(act.action_type || '-').replace(/_/g, ' ').toUpperCase();
       const actorLines = doc.splitTextToSize(act.actor_name || '-', wActor);
       const actionLines = doc.splitTextToSize(actionLabel, wAction);
       const noteLines = doc.splitTextToSize(act.note || '-', wNotes);
@@ -284,7 +330,7 @@ export function downloadTaskReportPdf(opts: TaskReportPdfOptions) {
     y += 3;
   }
 
-  // Section C: Completion & Approval Sign-Off
+  // SECTION C: Completion & Approval Sign-Off
   drawSectionTitle('Section C : Completion & Approval Sign-Off');
   const boxW = (contentW - 4) / 2;
   const compRemLines = doc.splitTextToSize(`Remarks: ${task.completion_remarks || '-'}`, boxW - 6);
