@@ -43,7 +43,34 @@ export interface TaskReportPdfOptions {
   }>;
 }
 
+function toGmt7Parts(val?: string | null): { date: string; time: string; dateTime: string } | null {
+  if (!val) return null;
+  const raw = String(val).trim();
+  if (!raw) return null;
+  // SQLite CURRENT_TIMESTAMP is UTC ("YYYY-MM-DD HH:MM:SS" or ISO with Z)
+  const hasTz = /Z$|[+-]\d{2}:?\d{2}$/i.test(raw);
+  const iso = raw.includes('T') ? (hasTz ? raw : `${raw}Z`) : `${raw.replace(' ', 'T')}Z`;
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return null;
+  const parts = new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'Asia/Jakarta',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+    hour: '2-digit',
+    minute: '2-digit',
+    hour12: false,
+  }).formatToParts(d);
+  const get = (type: string) => parts.find((p) => p.type === type)?.value || '';
+  const date = `${get('year')}-${get('month')}-${get('day')}`;
+  const hour = get('hour') === '24' ? '00' : get('hour');
+  const time = `${hour}:${get('minute')}`;
+  return { date, time, dateTime: `${date} ${time}` };
+}
+
 function fmtDateTime(val?: string | null): string {
+  const gmt7 = toGmt7Parts(val);
+  if (gmt7) return gmt7.dateTime;
   if (!val) return '-';
   return String(val).replace('T', ' ').slice(0, 16);
 }
@@ -171,12 +198,13 @@ export function downloadTaskReportPdf(opts: TaskReportPdfOptions) {
   const meta = task.reference_meta || {};
 
   // A1 TMS Reference
+  const createdGmt7 = toGmt7Parts(task.created_at);
   drawSubHeading('A1 TMS Reference');
   drawGridCells(
     [
       ['Reference Number', task.reference_no || '-'],
-      ['Date', task.created_at ? String(task.created_at).slice(0, 10) : '-'],
-      ['Time', task.created_at ? String(task.created_at).slice(11, 16) || '-' : '-'],
+      ['Date', createdGmt7?.date || '-'],
+      ['Time', createdGmt7 ? `${createdGmt7.time} (GMT+7)` : '-'],
       ['Remarks', meta.a1_remarks || 'NA'],
     ],
     4
@@ -368,7 +396,7 @@ export function downloadTaskReportPdf(opts: TaskReportPdfOptions) {
 
   // Page numbers footer
   const totalPages = doc.getNumberOfPages();
-  const generatedAt = new Date().toLocaleString();
+  const generatedAt = `${toGmt7Parts(new Date().toISOString())?.dateTime || new Date().toISOString().slice(0, 16)} GMT+7`;
   for (let p = 1; p <= totalPages; p++) {
     doc.setPage(p);
     doc.setFont('helvetica', 'normal');
