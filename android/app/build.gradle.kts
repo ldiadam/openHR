@@ -16,14 +16,14 @@ val keystoreProperties = Properties().apply {
 
 android {
     namespace = "id.openhr.ess"
-    compileSdk = 35
+    compileSdk = 36
 
     defaultConfig {
         applicationId = "id.openhr.ess"
         minSdk = 26
-        targetSdk = 35
-        versionCode = 4
-        versionName = "1.3.0"
+        targetSdk = 36
+        versionCode = 5
+        versionName = "1.3.1"
     }
 
     signingConfigs {
