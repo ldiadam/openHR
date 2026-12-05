@@ -7,7 +7,7 @@ const LegalShell: React.FC<{ title: string; children: React.ReactNode }> = ({ ti
       <div>
         <h1 className="text-3xl font-bold text-slate-900">{title}</h1>
         <p className="text-xs text-slate-500 mt-1">
-          Effective Date: December 5, 2026 · Application: openHR &amp; openHR ESS
+          Effective Date: December 5, 2026 · Open-Source Self-Hosted Companion App
         </p>
       </div>
       {children}
@@ -22,105 +22,104 @@ const LegalShell: React.FC<{ title: string; children: React.ReactNode }> = ({ ti
 );
 
 export const PrivacyPolicyPage: React.FC = () => (
-  <LegalShell title="openHR Privacy Policy">
+  <LegalShell title="openHR ESS Privacy Policy">
     <p>
-      openHR (&quot;we&quot;, &quot;our&quot;, or &quot;the Platform&quot;) provides Human Resources Information System
-      (HRIS) and Employee Self-Service (ESS) software for organizations and their employees. This Privacy Policy
-      describes how openHR collects, uses, stores, and protects personal data processed through our web portal and
-      Android mobile application.
+      <strong>openHR ESS</strong> is an open-source Employee Self-Service (ESS) companion mobile application for
+      organizations that self-host openHR. The app developer and publisher do <strong>not</strong> operate a central
+      server, do <strong>not</strong> collect analytics or telemetry, and do <strong>not</strong> receive, store, or
+      have access to any of your personal data.
     </p>
-    <h2 className="text-lg font-bold text-slate-900 pt-2">1. Information We Collect</h2>
-    <ul className="list-disc pl-5 space-y-1.5">
-      <li>
-        <strong>Account &amp; Employment Information:</strong> Name, employee ID (NIK), work and personal email, phone
-        number, department, branch, job title, payroll/tax identifiers, and bank account details entered by you or your
-        employer&apos;s HR administrator.
-      </li>
-      <li>
-        <strong>Location Data (GPS):</strong> Precise foreground location collected only when you clock in, clock out, or
-        log a client visit, to verify attendance geofencing and visit records. openHR does not track background location
-        when you are not submitting attendance or visit actions.
-      </li>
-      <li>
-        <strong>Camera &amp; Photos:</strong> Selfie photos captured during attendance clock-in/out (when required by
-        company policy), QR code scans for server pairing or kiosk check-in, and receipt/supporting document uploads.
-      </li>
-      <li>
-        <strong>Device &amp; Security Metadata:</strong> Device identifiers, app version, IP address, and
-        mock-location/integrity checks used strictly for attendance anti-spoofing and account security.
-      </li>
-    </ul>
-    <h2 className="text-lg font-bold text-slate-900 pt-2">2. How We Use Information</h2>
-    <ul className="list-disc pl-5 space-y-1.5">
-      <li>Provide attendance tracking, leave management, shift scheduling, expense claims, payslip access, and HR self-service workflows.</li>
-      <li>Calculate payroll, statutory deductions (such as BPJS and income tax), and company reports authorized by your employer.</li>
-      <li>Maintain audit logs, prevent fraudulent punches, and deliver transactional notifications.</li>
-    </ul>
-    <h2 className="text-lg font-bold text-slate-900 pt-2">3. Data Sharing &amp; Storage</h2>
+    <h2 className="text-lg font-bold text-slate-900 pt-2">1. Direct Connection to Your Organization&apos;s Server</h2>
     <p>
-      Your employment data is accessible only to you and authorized HR, manager, and finance personnel within your
-      organization&apos;s openHR workspace. We do not sell, rent, or trade personal data to third parties or advertisers.
-      Data is transmitted over encrypted HTTPS/TLS connections and stored securely on cloud infrastructure.
+      When you scan a Server QR Code inside the app, openHR ESS connects directly to the self-hosted openHR server
+      operated and controlled by your employer or organization. All employee records, attendance logs, leave requests,
+      claims, and payslips reside exclusively on your organization&apos;s own server—never on developer-owned servers.
+    </p>
+    <h2 className="text-lg font-bold text-slate-900 pt-2">2. Permissions &amp; On-Device Data</h2>
+    <ul className="list-disc pl-5 space-y-1.5">
+      <li>
+        <strong>Location (GPS):</strong> Foreground location accessed only when you tap Clock In, Clock Out, or Client
+        Visit, sent directly to your organization&apos;s server for geofence verification. No background location
+        tracking is performed.
+      </li>
+      <li>
+        <strong>Camera &amp; Files:</strong> Used to scan your organization&apos;s Server QR Code, capture attendance
+        verification selfies (if required by your employer), or attach receipts/certificates to HR requests.
+      </li>
+      <li>
+        <strong>Local Storage:</strong> Your configured server URL, authentication session token, and pending offline
+        attendance queue are stored locally on your device until synced or signed out.
+      </li>
+    </ul>
+    <h2 className="text-lg font-bold text-slate-900 pt-2">3. No Third-Party Tracking or Data Sales</h2>
+    <p>
+      openHR ESS contains no third-party advertising SDKs, no behavioral analytics, and does not sell, share, or
+      transfer any user data to the app developer or external third parties.
     </p>
     <h2 className="text-lg font-bold text-slate-900 pt-2">4. Data Retention &amp; Deletion</h2>
     <p>
-      Data is retained for as long as your organization maintains an active HR workspace or as required by applicable
-      labor and tax regulations. Employees or workspace administrators may request account deactivation or data deletion
-      as described on our <Link to="/data-deletion" className="text-blue-600 underline">Data Deletion page</Link>.
+      Because the app developer holds no user data, all data retention, export, and deletion requests are managed by
+      your organization&apos;s HR or IT administrator who operates your openHR server. You can remove all locally
+      stored session data at any time by signing out or uninstalling the app. See our{' '}
+      <Link to="/data-deletion" className="text-blue-600 underline">Data Deletion page</Link>.
     </p>
-    <h2 className="text-lg font-bold text-slate-900 pt-2">5. Contact Us</h2>
+    <h2 className="text-lg font-bold text-slate-900 pt-2">5. Contact</h2>
     <p>
-      If you have questions about this Privacy Policy or your personal data, please contact your company HR
-      administrator or email <a href="mailto:adam@shautomationpl.com" className="text-blue-600 underline">adam@shautomationpl.com</a>.
-    </p>
-  </LegalShell>
-);
-
-export const TermsPage: React.FC = () => (
-  <LegalShell title="openHR Terms of Service">
-    <p>
-      By accessing or using the openHR web portal or mobile application, you agree to comply with these Terms of
-      Service and your organization&apos;s workplace policies.
-    </p>
-    <h2 className="text-lg font-bold text-slate-900 pt-2">1. Authorized Use</h2>
-    <p>
-      openHR is provided for legitimate HR, attendance, payroll, and employee self-service operations. You are
-      responsible for keeping your login credentials secure and ensuring the accuracy of attendance, leave, and
-      reimbursement submissions.
-    </p>
-    <h2 className="text-lg font-bold text-slate-900 pt-2">2. Prohibited Conduct</h2>
-    <ul className="list-disc pl-5 space-y-1.5">
-      <li>Using mock GPS tools, falsified photos, or unauthorized devices to bypass attendance verification.</li>
-      <li>Attempting to access another employee&apos;s confidential records, payslips, or administrative endpoints.</li>
-    </ul>
-    <h2 className="text-lg font-bold text-slate-900 pt-2">3. Service Availability</h2>
-    <p>
-      We strive to keep openHR available and reliable. Features enabled in your workspace depend on the modules
-      configured by your organization&apos;s administrator.
-    </p>
-    <h2 className="text-lg font-bold text-slate-900 pt-2">4. Contact</h2>
-    <p>
-      Questions regarding these Terms may be directed to your HR administrator or{' '}
+      For questions about your employment data, contact your company&apos;s HR/IT administrator. For questions about the
+      open-source mobile app itself, contact{' '}
       <a href="mailto:adam@shautomationpl.com" className="text-blue-600 underline">adam@shautomationpl.com</a>.
     </p>
   </LegalShell>
 );
 
+export const TermsPage: React.FC = () => (
+  <LegalShell title="openHR ESS Terms of Service">
+    <p>
+      <strong>openHR ESS</strong> is an open-source companion mobile application designed to connect to self-hosted
+      openHR servers operated by independent organizations.
+    </p>
+    <h2 className="text-lg font-bold text-slate-900 pt-2">1. Companion Software Only</h2>
+    <p>
+      The app publisher provides the client software &quot;as is&quot; without hosting or managing your
+      organization&apos;s HR data. Your organization&apos;s administrator is solely responsible for operating their
+      server, managing user accounts, and enforcing workplace policies.
+    </p>
+    <h2 className="text-lg font-bold text-slate-900 pt-2">2. Authorized Use</h2>
+    <p>
+      Use this app only with an openHR workspace you are authorized by your organization to access, and comply with
+      your employer&apos;s attendance, leave, and security policies.
+    </p>
+    <h2 className="text-lg font-bold text-slate-900 pt-2">3. Contact</h2>
+    <p>
+      Questions regarding the open-source mobile client may be sent to{' '}
+      <a href="mailto:adam@shautomationpl.com" className="text-blue-600 underline">adam@shautomationpl.com</a>. Account or
+      workplace questions should be directed to your organization&apos;s HR administrator.
+    </p>
+  </LegalShell>
+);
+
 export const DataDeletionPage: React.FC = () => (
-  <LegalShell title="openHR Account & Data Deletion">
-    <p>openHR processes employee records on behalf of your employer (the data controller).</p>
-    <h2 className="text-lg font-bold text-slate-900 pt-2">How to Request Account or Data Deletion</h2>
-    <ul className="list-disc pl-5 space-y-1.5">
-      <li>
-        <strong>Employees:</strong> Contact your organization&apos;s HR Administrator to deactivate your ESS account and
-        initiate record deletion or anonymization in accordance with company policy and statutory retention laws.
-      </li>
-      <li>
-        <strong>Workspace Administrators:</strong> Email{' '}
-        <a href="mailto:adam@shautomationpl.com" className="text-blue-600 underline">adam@shautomationpl.com</a> from your registered
-        administrator email address with your organization name and deletion scope. Verified requests are processed
-        within 14 business days.
-      </li>
-    </ul>
+  <LegalShell title="openHR ESS Account & Data Deletion">
+    <p>
+      <strong>openHR ESS</strong> is an open-source companion app that connects directly to your employer&apos;s
+      self-hosted openHR server. The app developer does not store, collect, or have access to any user accounts or
+      employee records.
+    </p>
+    <h2 className="text-lg font-bold text-slate-900 pt-2">1. Deleting Local App Data</h2>
+    <p>
+      To immediately erase your server URL, login token, and cached data from your device, sign out inside the app,
+      clear app storage in Android Settings, or uninstall the app.
+    </p>
+    <h2 className="text-lg font-bold text-slate-900 pt-2">2. Deleting Server-Side Employment Records</h2>
+    <p>
+      Because all employment, attendance, and payroll data is hosted on your organization&apos;s own openHR server,
+      please contact your company&apos;s <strong>HR or IT Administrator</strong> to request account deactivation or
+      record deletion on that server.
+    </p>
+    <h2 className="text-lg font-bold text-slate-900 pt-2">3. App Support Contact</h2>
+    <p>
+      If you have general questions about the open-source mobile application, email{' '}
+      <a href="mailto:adam@shautomationpl.com" className="text-blue-600 underline">adam@shautomationpl.com</a>.
+    </p>
   </LegalShell>
 );
