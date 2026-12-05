@@ -71,7 +71,7 @@ export const PrivacyPolicyPage: React.FC = () => (
     <h2 className="text-lg font-bold text-slate-900 pt-2">5. Contact Us</h2>
     <p>
       If you have questions about this Privacy Policy or your personal data, please contact your company HR
-      administrator or email <a href="mailto:support@openhr.id" className="text-blue-600 underline">support@openhr.id</a>.
+      administrator or email <a href="mailto:adam@shautomationpl.com" className="text-blue-600 underline">adam@shautomationpl.com</a>.
     </p>
   </LegalShell>
 );
@@ -101,7 +101,7 @@ export const TermsPage: React.FC = () => (
     <h2 className="text-lg font-bold text-slate-900 pt-2">4. Contact</h2>
     <p>
       Questions regarding these Terms may be directed to your HR administrator or{' '}
-      <a href="mailto:support@openhr.id" className="text-blue-600 underline">support@openhr.id</a>.
+      <a href="mailto:adam@shautomationpl.com" className="text-blue-600 underline">adam@shautomationpl.com</a>.
     </p>
   </LegalShell>
 );
@@ -117,7 +117,7 @@ export const DataDeletionPage: React.FC = () => (
       </li>
       <li>
         <strong>Workspace Administrators:</strong> Email{' '}
-        <a href="mailto:support@openhr.id" className="text-blue-600 underline">support@openhr.id</a> from your registered
+        <a href="mailto:adam@shautomationpl.com" className="text-blue-600 underline">adam@shautomationpl.com</a> from your registered
         administrator email address with your organization name and deletion scope. Verified requests are processed
         within 14 business days.
       </li>

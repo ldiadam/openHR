@@ -62,7 +62,7 @@ const PRIVACY_HTML = renderLegalPage(
   <p>Data is retained for as long as your organization maintains an active HR workspace or as required by applicable labor and tax regulations. Employees or workspace administrators may request account deactivation or data deletion as described on our <a href="/data-deletion">Data Deletion page</a>.</p>
 
   <h2>5. Contact Us</h2>
-  <p>If you have questions about this Privacy Policy or your personal data, please contact your company HR administrator or email <a href="mailto:support@openhr.id">support@openhr.id</a>.</p>`
+  <p>If you have questions about this Privacy Policy or your personal data, please contact your company HR administrator or email <a href="mailto:adam@shautomationpl.com">adam@shautomationpl.com</a>.</p>`
 );
 
 const TERMS_HTML = renderLegalPage(
@@ -84,7 +84,7 @@ const TERMS_HTML = renderLegalPage(
   <p>We strive to keep openHR available and reliable. Features enabled in your workspace depend on the modules configured by your organization's administrator.</p>
 
   <h2>4. Contact</h2>
-  <p>Questions regarding these Terms may be directed to your HR administrator or <a href="mailto:support@openhr.id">support@openhr.id</a>.</p>`
+  <p>Questions regarding these Terms may be directed to your HR administrator or <a href="mailto:adam@shautomationpl.com">adam@shautomationpl.com</a>.</p>`
 );
 
 const DELETION_HTML = renderLegalPage(
@@ -96,7 +96,7 @@ const DELETION_HTML = renderLegalPage(
   <h2>How to Request Account or Data Deletion</h2>
   <ul>
     <li><strong>Employees:</strong> Contact your organization's HR Administrator to deactivate your ESS account and initiate record deletion or anonymization in accordance with company policy and statutory payroll/tax retention laws.</li>
-    <li><strong>Workspace Administrators:</strong> Email <a href="mailto:support@openhr.id">support@openhr.id</a> from your registered administrator email address with your organization name and deletion scope. Verified requests are processed within 14 business days.</li>
+    <li><strong>Workspace Administrators:</strong> Email <a href="mailto:adam@shautomationpl.com">adam@shautomationpl.com</a> from your registered administrator email address with your organization name and deletion scope. Verified requests are processed within 14 business days.</li>
   </ul>`
 );
 
