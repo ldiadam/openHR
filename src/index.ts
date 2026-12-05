@@ -32,6 +32,7 @@ import { surveyRoutes } from './routes/surveys';
 import { ticketRoutes } from './routes/tickets';
 import { timesheetRoutes } from './routes/timesheets';
 import { travelRoutes } from './routes/travel';
+import { legalRoutes } from './routes/legal';
 import { getFile, normalizeStoredImage } from './services/storage';
 import { verifyPettyCashToken } from './services/petty-cash-workflow';
 import { verifyCalendarIcsToken } from './utils/calendarIcsToken';
@@ -653,6 +654,9 @@ app.route('/api/hr', signingRoutes);
 
 // DocuSeal webhook (unauthenticated; verified via HMAC signature header)
 app.route('/webhooks', webhookRoutes);
+
+// Public static legal pages (Privacy Policy, Terms, Data Deletion)
+app.route('/', legalRoutes);
 
 // Global Error Handler
 app.onError((err, c) => {
