@@ -51,6 +51,9 @@ const HelpdeskPage = React.lazy(() => import('./pages/HelpdeskPage').then((m) =>
 const KioskPage = React.lazy(() => import('./pages/KioskPage').then((m) => ({ default: m.KioskPage })));
 const TimesheetsPage = React.lazy(() => import('./pages/TimesheetsPage').then((m) => ({ default: m.TimesheetsPage })));
 const TravelPage = React.lazy(() => import('./pages/TravelPage').then((m) => ({ default: m.TravelPage })));
+const PrivacyPolicyPage = React.lazy(() => import('./pages/LegalPages').then((m) => ({ default: m.PrivacyPolicyPage })));
+const TermsPage = React.lazy(() => import('./pages/LegalPages').then((m) => ({ default: m.TermsPage })));
+const DataDeletionPage = React.lazy(() => import('./pages/LegalPages').then((m) => ({ default: m.DataDeletionPage })));
 
 const ProtectedRoute: React.FC<{
   children: React.ReactNode;
@@ -115,6 +118,11 @@ export const App: React.FC = () => {
           <Route path="/card/:id" element={<PublicIdVerify />} />
           {/* Public: External Careers & Job Application Portal */}
           <Route path="/careers" element={<PublicCareersPage />} />
+          {/* Public: Static Legal Pages */}
+          <Route path="/privacy" element={<PrivacyPolicyPage />} />
+          <Route path="/privacy-policy" element={<PrivacyPolicyPage />} />
+          <Route path="/terms" element={<TermsPage />} />
+          <Route path="/data-deletion" element={<DataDeletionPage />} />
 
           {/* Root redirect */}
           <Route
