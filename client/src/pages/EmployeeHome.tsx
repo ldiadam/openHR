@@ -456,12 +456,12 @@ export const EmployeeHome: React.FC = () => {
   const hour = currentTime.getHours();
   const greetingText =
     hour < 11
-      ? tr('Selamat Pagi!!', 'Good Morning!!')
+      ? tr('Selamat Pagi!', 'Good Morning!')
       : hour < 15
-      ? tr('Selamat Siang!!', 'Good Afternoon!!')
+      ? tr('Selamat Siang!', 'Good Afternoon!')
       : hour < 19
-      ? tr('Selamat Sore!!', 'Good Evening!!')
-      : tr('Selamat Malam!!', 'Good Night!!');
+      ? tr('Selamat Sore!', 'Good Evening!')
+      : tr('Selamat Malam!', 'Good Night!');
 
   const weekdayName = currentTime.toLocaleDateString(lang === 'id' ? 'id-ID' : 'en-US', {
     weekday: 'long',
@@ -488,18 +488,19 @@ export const EmployeeHome: React.FC = () => {
   }
 
   const quickActions = [
+    // Row 1 (Amber / Gold + Payslip)
     {
       label: tr('Kehadiran', 'Attendance'),
       to: '/app/attendance',
       icon: IsoAttendanceIcon,
-      bg: 'bg-gradient-to-b from-orange-50 to-orange-100/80',
+      bg: 'bg-gradient-to-b from-amber-50 to-orange-100/80',
       show: isModuleEnabled('attendance'),
     },
     {
       label: tr('Izin Cuti', 'Leave'),
       to: '/app/requests?type=leave',
       icon: IsoLeavePlaneIcon,
-      bg: 'bg-gradient-to-b from-sky-50 to-sky-100/80',
+      bg: 'bg-gradient-to-b from-amber-50 to-amber-100/80',
       show: isModuleEnabled('leave'),
     },
     {
@@ -510,31 +511,32 @@ export const EmployeeHome: React.FC = () => {
       show: isModuleEnabled('payroll'),
     },
     {
-      label: tr('Kalender', 'Calendar'),
-      to: '/app/calendar',
-      icon: IsoCalendarIcon,
-      bg: 'bg-gradient-to-b from-rose-50 to-rose-100/80',
-      show: true,
+      label: tr('Timesheet', 'Timesheets'),
+      to: '/app/timesheets',
+      icon: IsoTimesheetIcon,
+      bg: 'bg-gradient-to-b from-amber-50 to-orange-100/80',
+      show: isModuleEnabled('timesheets'),
     },
+    // Row 2 (Slate-Blue + Teal Coins)
     {
       label: tr('Klaim', 'Claims'),
       to: '/app/requests?type=reimbursement',
       icon: IsoClaimReceiptIcon,
-      bg: 'bg-gradient-to-b from-amber-50 to-amber-100/80',
+      bg: 'bg-gradient-to-b from-slate-100 to-indigo-100/75',
       show: isModuleEnabled('claims'),
     },
     {
       label: tr('Lembur', 'Overtime'),
       to: '/app/requests?type=overtime',
       icon: IsoOvertimeIcon,
-      bg: 'bg-gradient-to-b from-violet-100/85 to-purple-100/90',
+      bg: 'bg-gradient-to-b from-slate-100 to-indigo-100/75',
       show: isModuleEnabled('shifts'),
     },
     {
       label: tr('Petty Cash', 'Petty Cash'),
       to: '/app/requests?type=petty',
       icon: IsoPettyCashIcon,
-      bg: 'bg-gradient-to-b from-emerald-50 to-teal-100/90',
+      bg: 'bg-gradient-to-b from-emerald-50 to-teal-100/85',
       show: isModuleEnabled('petty_cash'),
     },
     {
@@ -548,50 +550,30 @@ export const EmployeeHome: React.FC = () => {
       label: tr('Tugas', 'Tasks'),
       to: '/app/tasks',
       icon: IsoTasksIcon,
-      bg: 'bg-gradient-to-b from-indigo-50 to-indigo-100/80',
+      bg: 'bg-gradient-to-b from-slate-100 to-indigo-100/75',
       show: isModuleEnabled('tasks'),
     },
+    // Row 3 (Teal / Mint)
     {
       label: tr('SPPD', 'Travel'),
       to: '/app/travel',
       icon: IsoTravelIcon,
-      bg: 'bg-gradient-to-b from-sky-50 to-sky-100/80',
+      bg: 'bg-gradient-to-b from-teal-50 to-teal-100/80',
       show: isModuleEnabled('travel'),
     },
     {
       label: tr('Helpdesk', 'Helpdesk'),
       to: '/app/helpdesk',
       icon: IsoHelpdeskIcon,
-      bg: 'bg-gradient-to-b from-indigo-50 to-indigo-100/80',
+      bg: 'bg-gradient-to-b from-teal-50 to-teal-100/80',
       show: isModuleEnabled('helpdesk'),
-    },
-    {
-      label: tr('Timesheet', 'Timesheets'),
-      to: '/app/timesheets',
-      icon: IsoTimesheetIcon,
-      bg: 'bg-gradient-to-b from-violet-100/85 to-purple-100/90',
-      show: isModuleEnabled('timesheets'),
     },
     {
       label: tr('Survei', 'Surveys'),
       to: '/app/surveys',
       icon: IsoSurveyIcon,
-      bg: 'bg-gradient-to-b from-amber-50 to-amber-100/80',
+      bg: 'bg-gradient-to-b from-teal-50 to-teal-100/80',
       show: isModuleEnabled('surveys'),
-    },
-    {
-      label: tr('Feed', 'Feed'),
-      to: '/app/feed',
-      icon: IsoFeedIcon,
-      bg: 'bg-gradient-to-b from-sky-50 to-sky-100/80',
-      show: isModuleEnabled('feed'),
-    },
-    {
-      label: tr('Direktori', 'Directory'),
-      to: '/app/directory',
-      icon: IsoDirectoryIcon,
-      bg: 'bg-gradient-to-b from-indigo-50 to-indigo-100/85',
-      show: isModuleEnabled('directory'),
     },
     {
       label: tr('Profil', 'Profile'),
@@ -599,6 +581,28 @@ export const EmployeeHome: React.FC = () => {
       icon: IsoProfileIcon,
       bg: 'bg-gradient-to-b from-teal-50 to-teal-100/80',
       show: true,
+    },
+    // Row 4 (Coral / Rose)
+    {
+      label: tr('Kalender', 'Calendar'),
+      to: '/app/calendar',
+      icon: IsoCalendarIcon,
+      bg: 'bg-gradient-to-b from-rose-50 to-rose-100/80',
+      show: true,
+    },
+    {
+      label: tr('Feed', 'Feed'),
+      to: '/app/feed',
+      icon: IsoFeedIcon,
+      bg: 'bg-gradient-to-b from-rose-50 to-rose-100/80',
+      show: isModuleEnabled('feed'),
+    },
+    {
+      label: tr('Direktori', 'Directory'),
+      to: '/app/directory',
+      icon: IsoDirectoryIcon,
+      bg: 'bg-gradient-to-b from-rose-50 to-rose-100/80',
+      show: isModuleEnabled('directory'),
     },
   ].filter((a) => a.show);
 
@@ -695,9 +699,13 @@ export const EmployeeHome: React.FC = () => {
                   <span className={`font-mono text-2xl font-black tracking-tight ${clockInTone}`}>
                     {todayAttendance?.clock_in_time}
                   </span>
-                  {lateMinutes > 0 && (
+                  {lateMinutes > 0 ? (
                     <span className="mt-0.5 text-[10px] font-semibold text-rose-600">
                       {tr(`Terlambat ${lateMinutes}m`, `Late ${lateMinutes}m`)}
+                    </span>
+                  ) : (
+                    <span className="mt-0.5 text-[10px] font-semibold text-emerald-600">
+                      {tr('✓ Tercatat', '✓ Recorded')}
                     </span>
                   )}
                 </>
@@ -745,11 +753,12 @@ export const EmployeeHome: React.FC = () => {
                   disabled={!coords || submitting}
                   onClick={handlePrimaryClockClick}
                   style={coords ? { backgroundColor: palette.primary, color: palette.onPrimary } : undefined}
-                  className={`w-full py-2 px-3 rounded-full text-xs font-bold transition cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed ${
+                  className={`w-full py-2 px-3 rounded-full text-xs font-bold transition cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed inline-flex items-center justify-center gap-1.5 ${
                     !coords ? 'bg-slate-200 text-slate-500 shadow-xs' : 'clay-fab hover:opacity-95 active:scale-95'
                   }`}
                 >
-                  {submitting ? t.common.submitting : tr('Keluar', 'Clock Out')}
+                  <LogOut size={13} />
+                  <span>{submitting ? t.common.submitting : tr('Pulang', 'Clock Out')}</span>
                 </button>
               ) : (
                 <span className="font-mono text-2xl font-black text-slate-300">--:--</span>

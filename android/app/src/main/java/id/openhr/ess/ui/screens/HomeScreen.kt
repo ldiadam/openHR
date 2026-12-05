@@ -55,7 +55,10 @@ import id.openhr.ess.data.model.TodayAttendanceRecord
 import id.openhr.ess.data.repository.EssRepository
 import id.openhr.ess.ui.components.AttendanceMapView
 import id.openhr.ess.ui.components.CameraCaptureDialog
+import id.openhr.ess.ui.components.EssClayButton
 import id.openhr.ess.ui.components.FeedbackBanner
+import id.openhr.ess.ui.components.claySurface
+import id.openhr.ess.ui.components.clayTile
 import id.openhr.ess.ui.components.IsoApprovalIcon
 import id.openhr.ess.ui.components.IsoAttendanceIcon
 import id.openhr.ess.ui.components.IsoCalendarIcon
@@ -67,6 +70,7 @@ import id.openhr.ess.ui.components.IsoPettyCashIcon
 import id.openhr.ess.ui.components.IsoProfileIcon
 import id.openhr.ess.ui.components.IsoRefreshIcon
 import id.openhr.ess.ui.components.IsoTasksIcon
+import id.openhr.ess.ui.components.IsoTimesheetIcon
 import id.openhr.ess.ui.components.IsoTravelIcon
 import id.openhr.ess.ui.components.IsoHelpdeskIcon
 import id.openhr.ess.ui.components.IsoSurveyIcon
@@ -270,7 +274,15 @@ fun HomeScreen(
         }
     }
 
-    fun loadDashboard() {
+    var lastDashboardLoadedAtMs by remember { mutableStateOf(0L) }
+    var lastGpsLockedAtMs by remember { mutableStateOf(0L) }
+
+    fun loadDashboard(force: Boolean = false) {
+        val nowMs = System.currentTimeMillis()
+        if (!force && lastDashboardLoadedAtMs > 0L && (nowMs - lastDashboardLoadedAtMs) < 60_000L) {
+            return
+        }
+        lastDashboardLoadedAtMs = nowMs
         val today = Formatters.localDateString()
         val month = today.substring(0, 7)
         scope.launch {
@@ -341,15 +353,19 @@ fun HomeScreen(
     var previousQueueCount by remember { mutableIntStateOf(offlineQueue.size) }
     LaunchedEffect(offlineQueue.size) {
         if (previousQueueCount > 0 && offlineQueue.isEmpty()) {
-            loadDashboard()
+            loadDashboard(force = true)
         }
         previousQueueCount = offlineQueue.size
     }
 
-    fun detectLocation() {
+    fun detectLocation(force: Boolean = false) {
         if (!hasLocationPermission || !LocationHelper.isLocationEnabled(context)) {
             gpsBlocked = true
             gps = null
+            return
+        }
+        val nowMs = System.currentTimeMillis()
+        if (!force && gps != null && (nowMs - lastGpsLockedAtMs) < 120_000L) {
             return
         }
         scope.launch {
@@ -358,6 +374,7 @@ fun HomeScreen(
             val reading = LocationHelper.getCurrentGps(context)
             if (reading != null) {
                 gps = reading
+                lastGpsLockedAtMs = System.currentTimeMillis()
                 gpsBlocked = false
             } else {
                 gps = null
@@ -420,17 +437,22 @@ fun HomeScreen(
     }
     val dayComplete = !effectiveTodayRecord?.clock_in_time.isNullOrBlank() && !effectiveTodayRecord?.clock_out_time.isNullOrBlank()
 
-    val distanceToOffice = remember(gps, branch) {
+    val isRemoteBranch = branch?.radius_meters == 0
+    val distanceToOffice = remember(gps, branch, isRemoteBranch) {
         val g = gps
         val b = branch
-        if (g != null && b?.latitude != null && b.longitude != null) {
+        if (!isRemoteBranch && g != null && b?.latitude != null && b.longitude != null) {
             Formatters.haversineMeters(g.latitude, g.longitude, b.latitude, b.longitude)
         } else {
             null
         }
     }
     val officeRadius = branch?.radius_meters ?: 150
-    val withinOffice = distanceToOffice != null && distanceToOffice <= officeRadius
+    val withinOffice = if (isRemoteBranch) {
+        true
+    } else {
+        distanceToOffice != null && distanceToOffice <= officeRadius
+    }
 
     fun executeClock(action: String, photoBase64: String? = null, geofenceReason: String? = null) {
         if (!hasLocationPermission || !LocationHelper.isLocationEnabled(context)) {
@@ -455,7 +477,7 @@ fun HomeScreen(
             return
         }
 
-        if (user?.hasGeofenceBypass() != true && geofenceReason.isNullOrBlank() && distanceToOffice != null && distanceToOffice > officeRadius) {
+        if (!isRemoteBranch && user?.hasGeofenceBypass() != true && geofenceReason.isNullOrBlank() && distanceToOffice != null && distanceToOffice > officeRadius) {
             geofenceReasonInput = ""
             geofencePrompt = PendingGeofencePrompt(action, photoBase64, distanceToOffice)
             return
@@ -580,10 +602,10 @@ fun HomeScreen(
     val scrollState = rememberScrollState()
     val locale = if (lang == "id") Locale("id", "ID") else Locale.US
     val greetingText = when (currentTime.hour) {
-        in 0..10 -> tr(lang, "Selamat Pagi!!", "Good Morning!!")
-        in 11..14 -> tr(lang, "Selamat Siang!!", "Good Afternoon!!")
-        in 15..18 -> tr(lang, "Selamat Sore!!", "Good Evening!!")
-        else -> tr(lang, "Selamat Malam!!", "Good Night!!")
+        in 0..10 -> tr(lang, "Selamat Pagi!", "Good Morning!")
+        in 11..14 -> tr(lang, "Selamat Siang!", "Good Afternoon!")
+        in 15..18 -> tr(lang, "Selamat Sore!", "Good Evening!")
+        else -> tr(lang, "Selamat Malam!", "Good Night!")
     }
     val weekdayText = LocalDate.now().format(DateTimeFormatter.ofPattern("EEEE", locale))
     val fullDateText = LocalDate.now().format(DateTimeFormatter.ofPattern("dd MMMM yyyy", locale))
@@ -725,7 +747,7 @@ fun HomeScreen(
                 }
             }
 
-            // Overlapping Today Attendance Card (with Live GPS Map background)
+            // Overlapping Today Attendance Card (map only shown when outside geofence)
             Surface(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -737,7 +759,7 @@ fun HomeScreen(
                 shadowElevation = 6.dp
             ) {
                 Box(modifier = Modifier.fillMaxWidth().height(IntrinsicSize.Min)) {
-                    if (gps != null) {
+                    if (gps != null && withinOffice == false && !isRemoteBranch) {
                         Box(modifier = Modifier.matchParentSize()) {
                             AttendanceMapView(
                                 lat = gps!!.latitude,
@@ -823,17 +845,21 @@ fun HomeScreen(
                                     fontSize = 22.sp,
                                     color = if ((effectiveTodayRecord?.late_minutes ?: 0) > 0) palette.danger else palette.textPrimary
                                 )
+                                Text(
+                                    text = if ((effectiveTodayRecord?.late_minutes ?: 0) > 0) {
+                                        tr(lang, "Terlambat ${effectiveTodayRecord?.late_minutes}m", "Late ${effectiveTodayRecord?.late_minutes}m")
+                                    } else {
+                                        tr(lang, "✓ Tercatat", "✓ Recorded")
+                                    },
+                                    fontSize = 10.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = if ((effectiveTodayRecord?.late_minutes ?: 0) > 0) palette.danger else palette.success
+                                )
                             } else {
-                                Button(
+                                EssClayButton(
                                     onClick = { triggerClockAction() },
                                     enabled = !submitting && securityBlockReason == null,
-                                    shape = CircleShape,
-                                    colors = ButtonDefaults.buttonColors(
-                                        containerColor = if (gps != null) palette.accent else palette.accent.copy(alpha = 0.65f),
-                                        contentColor = palette.onHero
-                                    ),
-                                    contentPadding = PaddingValues(horizontal = 18.dp, vertical = 6.dp),
-                                    modifier = Modifier.height(38.dp).pressScale()
+                                    height = 38.dp
                                 ) {
                                     if (submitting || (gps == null && detectingGps)) {
                                         CircularProgressIndicator(
@@ -894,20 +920,30 @@ fun HomeScreen(
                                     fontSize = 22.sp,
                                     color = palette.textPrimary
                                 )
+                                if ((effectiveTodayRecord?.early_minutes ?: 0) > 0) {
+                                    Text(
+                                        text = tr(lang, "Awal ${effectiveTodayRecord?.early_minutes}m", "Early ${effectiveTodayRecord?.early_minutes}m"),
+                                        fontSize = 10.sp,
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = palette.warning
+                                    )
+                                }
                             } else if (hasClockIn) {
-                                Button(
+                                EssClayButton(
                                     onClick = { triggerClockAction() },
                                     enabled = !submitting && securityBlockReason == null,
-                                    shape = CircleShape,
-                                    colors = ButtonDefaults.buttonColors(
-                                        containerColor = palette.accent,
-                                        contentColor = palette.onHero
-                                    ),
-                                    contentPadding = PaddingValues(horizontal = 18.dp, vertical = 6.dp),
-                                    modifier = Modifier.height(36.dp)
+                                    height = 38.dp
                                 ) {
+                                    if (!submitting) {
+                                        Icon(
+                                            Icons.AutoMirrored.Filled.Logout,
+                                            contentDescription = null,
+                                            modifier = Modifier.size(13.dp)
+                                        )
+                                        Spacer(modifier = Modifier.width(5.dp))
+                                    }
                                     Text(
-                                        text = if (submitting) "..." else tr(lang, "Keluar", "Clock Out"),
+                                        text = if (submitting) "..." else tr(lang, "Pulang", "Clock Out"),
                                         fontWeight = FontWeight.Bold,
                                         fontSize = 12.sp
                                     )
@@ -940,7 +976,7 @@ fun HomeScreen(
                                     )
                                 )
                             } else {
-                                detectLocation()
+                                detectLocation(force = true)
                             }
                         }
                     ) {
@@ -964,6 +1000,7 @@ fun HomeScreen(
                                     dayComplete -> tr(lang, "Presensi hari ini selesai", "Today's attendance complete")
                                     elapsedText != null -> tr(lang, "Presensi masuk $elapsedText yang lalu", "Clocked in $elapsedText ago")
                                     gps == null -> if (detectingGps) tr(lang, "Mendeteksi GPS...", "Detecting GPS...") else tr(lang, "Tap untuk deteksi GPS", "Tap to detect GPS")
+                                    isRemoteBranch -> "Online Workforce (WFA)"
                                     distanceToOffice != null -> if (withinOffice == true) {
                                         tr(lang, "Dalam radius kantor (±${distanceToOffice.roundToInt()}m)", "Inside office (±${distanceToOffice.roundToInt()}m)")
                                     } else {
@@ -977,6 +1014,19 @@ fun HomeScreen(
                             )
                         }
                     }
+                    val sStart = effectiveTodayRecord?.shift_start_time?.take(5)
+                    val sEnd = effectiveTodayRecord?.shift_end_time?.take(5)
+                    val sName = effectiveTodayRecord?.shift_name
+                    if (!sStart.isNullOrBlank() && !sEnd.isNullOrBlank()) {
+                        Text(
+                            text = "Shift: $sStart – $sEnd${if (!sName.isNullOrBlank()) " · $sName" else ""}",
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.Medium,
+                            color = palette.textSecondary,
+                            modifier = Modifier.fillMaxWidth(),
+                            textAlign = TextAlign.Center
+                        )
+                    }
                 }
                 }
             }
@@ -988,6 +1038,28 @@ fun HomeScreen(
                     .offset(y = (-24).dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
+                if (!Formatters.isNetworkConnected(context)) {
+                    Surface(
+                        shape = RoundedCornerShape(14.dp),
+                        color = Color(0xFFFEF3C7),
+                        border = BorderStroke(1.dp, Color(0xFFF59E0B).copy(alpha = 0.4f)),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 9.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Icon(Icons.Default.CloudOff, contentDescription = null, tint = Color(0xFFB45309), modifier = Modifier.size(16.dp))
+                            Text(
+                                text = tr(lang, "Mode Offline · GPS aktif, presensi akan masuk antrean sinkron.", "Offline Mode · GPS active, punches will queue for sync."),
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                color = Color(0xFF92400E)
+                            )
+                        }
+                    }
+                }
                 securityBlockReason?.let { reason ->
                     FeedbackBanner(message = reason, isError = true, autoDismiss = false, onDismiss = {})
                 }
@@ -1000,22 +1072,26 @@ fun HomeScreen(
             val isReviewer = (user?.role ?: "employee") in setOf("owner_admin", "manager", "finance") ||
                 user?.canApproveAny() == true
             val quickItems: List<Pair<Triple<String, Color, @Composable () -> Unit>, () -> Unit>> = listOfNotNull(
-                if (modules.attendance) Triple<String, Color, @Composable () -> Unit>(tr(lang, "Kehadiran", "Attendance"), Color(0xFFF97316)) { IsoAttendanceIcon(44.dp) } to { onNavigateToTab("attendance") } else null,
-                if (modules.leave) Triple<String, Color, @Composable () -> Unit>(tr(lang, "Izin Cuti", "Leave"), Color(0xFF0EA5E9)) { IsoLeavePlaneIcon(44.dp) } to { onNavigateToTab("requests:LEAVE") } else null,
-                if (modules.payroll) Triple<String, Color, @Composable () -> Unit>(tr(lang, "Gaji", "Payslips"), Color(0xFF65A30D)) { IsoWalletIcon(44.dp) } to { onNavigateToTab("payslips") } else null,
-                Triple<String, Color, @Composable () -> Unit>(tr(lang, "Kalender", "Calendar"), Color(0xFFF43F5E)) { IsoCalendarIcon(44.dp) } to { onNavigateToTab("calendar") },
-                if (modules.claims) Triple<String, Color, @Composable () -> Unit>(tr(lang, "Klaim", "Claims"), Color(0xFFF59E0B)) { IsoClaimReceiptIcon(44.dp) } to { onNavigateToTab("requests:REIMBURSEMENT") } else null,
-                if (modules.shifts) Triple<String, Color, @Composable () -> Unit>(tr(lang, "Lembur", "Overtime"), Color(0xFF8B5CF6)) { IsoOvertimeIcon(44.dp) } to { onNavigateToTab("requests:OVERTIME") } else null,
-                if (modules.claims) Triple<String, Color, @Composable () -> Unit>(tr(lang, "Kasbon", "Advance"), Color(0xFF10B981)) { IsoKasbonIcon(44.dp) } to { onNavigateToTab("requests:KASBON") } else null,
-                if (modules.petty_cash) Triple<String, Color, @Composable () -> Unit>(tr(lang, "Petty Cash", "Petty Cash"), Color(0xFF06B6D4)) { IsoPettyCashIcon(44.dp) } to { onNavigateToTab("requests:PETTY_CASH") } else null,
-                if (modules.tasks) Triple<String, Color, @Composable () -> Unit>(tr(lang, "Tugas", "Tasks"), Color(0xFF6366F1)) { IsoTasksIcon(44.dp) } to { onNavigateToTab("requests:TASKS") } else null,
-                if (modules.travel) Triple<String, Color, @Composable () -> Unit>(tr(lang, "SPPD", "Travel"), Color(0xFF0284C7)) { IsoTravelIcon(44.dp) } to { onNavigateToTab("requests:TRAVEL") } else null,
-                if (modules.helpdesk) Triple<String, Color, @Composable () -> Unit>("Helpdesk", Color(0xFF4F46E5)) { IsoHelpdeskIcon(44.dp) } to { onNavigateToTab("requests:HELPDESK") } else null,
-                if (modules.surveys) Triple<String, Color, @Composable () -> Unit>(tr(lang, "Survei", "Surveys"), Color(0xFFF59E0B)) { IsoSurveyIcon(44.dp) } to { onNavigateToTab("requests:SURVEYS") } else null,
-                if (modules.feed) Triple<String, Color, @Composable () -> Unit>("Feed", Color(0xFF0EA5E9)) { IsoFeedIcon(44.dp) } to { onNavigateToTab("requests:FEED") } else null,
-                if (modules.directory) Triple<String, Color, @Composable () -> Unit>(tr(lang, "Direktori", "Directory"), Color(0xFF14B8A6)) { IsoDirectoryIcon(44.dp) } to { onNavigateToTab("requests:DIRECTORY") } else null,
-                if (isReviewer) Triple<String, Color, @Composable () -> Unit>(tr(lang, "Persetujuan", "Approvals"), Color(0xFFF43F5E)) { IsoApprovalIcon(44.dp) } to { onNavigateToTab("requests:APPROVALS") } else null,
-                Triple<String, Color, @Composable () -> Unit>(tr(lang, "Profil", "Profile"), Color(0xFF14B8A6)) { IsoProfileIcon(44.dp) } to { onNavigateToTab("profile") }
+                // Row 1
+                if (modules.attendance) Triple<String, Color, @Composable () -> Unit>(tr(lang, "Kehadiran", "Attendance"), Color(0xFFF59E0B)) { IsoAttendanceIcon(46.dp) } to { onNavigateToTab("attendance") } else null,
+                if (modules.leave) Triple<String, Color, @Composable () -> Unit>(tr(lang, "Izin Cuti", "Leave"), Color(0xFFF59E0B)) { IsoLeavePlaneIcon(46.dp) } to { onNavigateToTab("requests:LEAVE") } else null,
+                if (modules.payroll) Triple<String, Color, @Composable () -> Unit>(tr(lang, "Gaji", "Payslips"), Color(0xFF65A30D)) { IsoWalletIcon(46.dp) } to { onNavigateToTab("payslips") } else null,
+                if (modules.timesheets) Triple<String, Color, @Composable () -> Unit>("Timesheet", Color(0xFFF59E0B)) { IsoTimesheetIcon(46.dp) } to { onNavigateToTab("requests:TIMESHEETS") } else null,
+                // Row 2
+                if (modules.claims) Triple<String, Color, @Composable () -> Unit>(tr(lang, "Klaim", "Claims"), Color(0xFF6366F1)) { IsoClaimReceiptIcon(46.dp) } to { onNavigateToTab("requests:REIMBURSEMENT") } else null,
+                if (modules.shifts) Triple<String, Color, @Composable () -> Unit>(tr(lang, "Lembur", "Overtime"), Color(0xFF6366F1)) { IsoOvertimeIcon(46.dp) } to { onNavigateToTab("requests:OVERTIME") } else null,
+                if (modules.petty_cash) Triple<String, Color, @Composable () -> Unit>(tr(lang, "Petty Cash", "Petty Cash"), Color(0xFF0D9488)) { IsoPettyCashIcon(46.dp) } to { onNavigateToTab("requests:PETTY_CASH") } else null,
+                if (modules.tasks) Triple<String, Color, @Composable () -> Unit>(tr(lang, "Tugas", "Tasks"), Color(0xFF6366F1)) { IsoTasksIcon(46.dp) } to { onNavigateToTab("requests:TASKS") } else null,
+                // Row 3
+                if (modules.travel) Triple<String, Color, @Composable () -> Unit>(tr(lang, "SPPD", "Travel"), Color(0xFF14B8A6)) { IsoTravelIcon(46.dp) } to { onNavigateToTab("requests:TRAVEL") } else null,
+                if (modules.helpdesk) Triple<String, Color, @Composable () -> Unit>("Helpdesk", Color(0xFF14B8A6)) { IsoHelpdeskIcon(46.dp) } to { onNavigateToTab("requests:HELPDESK") } else null,
+                if (modules.surveys) Triple<String, Color, @Composable () -> Unit>(tr(lang, "Survei", "Surveys"), Color(0xFF14B8A6)) { IsoSurveyIcon(46.dp) } to { onNavigateToTab("requests:SURVEYS") } else null,
+                Triple<String, Color, @Composable () -> Unit>(tr(lang, "Profil", "Profile"), Color(0xFF14B8A6)) { IsoProfileIcon(46.dp) } to { onNavigateToTab("profile") },
+                // Row 4
+                Triple<String, Color, @Composable () -> Unit>(tr(lang, "Kalender", "Calendar"), Color(0xFFF43F5E)) { IsoCalendarIcon(46.dp) } to { onNavigateToTab("calendar") },
+                if (modules.feed) Triple<String, Color, @Composable () -> Unit>("Feed", Color(0xFFF43F5E)) { IsoFeedIcon(46.dp) } to { onNavigateToTab("requests:FEED") } else null,
+                if (modules.directory) Triple<String, Color, @Composable () -> Unit>(tr(lang, "Direktori", "Directory"), Color(0xFFF43F5E)) { IsoDirectoryIcon(46.dp) } to { onNavigateToTab("requests:DIRECTORY") } else null,
+                if (isReviewer) Triple<String, Color, @Composable () -> Unit>(tr(lang, "Persetujuan", "Approvals"), Color(0xFFF43F5E)) { IsoApprovalIcon(46.dp) } to { onNavigateToTab("requests:APPROVALS") } else null
             )
 
             Column(
@@ -1036,15 +1112,17 @@ fun HomeScreen(
                                 modifier = Modifier.weight(1f),
                                 horizontalAlignment = Alignment.CenterHorizontally
                             ) {
-                                Surface(
-                                    onClick = action,
-                                    shape = RoundedCornerShape(18.dp),
-                                    color = tint.copy(alpha = 0.08f),
-                                    modifier = Modifier.size(60.dp)
+                                Box(
+                                    modifier = Modifier
+                                        .size(60.dp)
+                                        .clayTile(
+                                            backgroundColor = if (palette.isDark) palette.card else Color.White,
+                                            cornerRadius = 18.dp
+                                        )
+                                        .clickable(onClick = action),
+                                    contentAlignment = Alignment.Center
                                 ) {
-                                    Box(contentAlignment = Alignment.Center) {
-                                        isoIcon()
-                                    }
+                                    isoIcon()
                                 }
                                 Spacer(modifier = Modifier.height(6.dp))
                                 Text(
@@ -1099,6 +1177,16 @@ fun HomeScreen(
                                     )
                                 }
                             }
+                            Text(
+                                text = tr(lang, "Lihat Semua →", "View All →"),
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = palette.accent,
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(8.dp))
+                                    .clickable { onNavigateToTab("requests:ANNOUNCEMENTS") }
+                                    .padding(horizontal = 6.dp, vertical = 2.dp)
+                            )
                         }
 
                         sortedPosts.forEach { post ->
@@ -1218,8 +1306,8 @@ fun HomeScreen(
             useFrontCamera = true,
             lang = lang,
             attendanceTime = "${LocalDate.now().format(DateTimeFormatter.ofPattern("dd/MM/yyyy"))} ${currentTime.format(DateTimeFormatter.ofPattern("HH:mm:ss"))}",
-            distanceMeters = distanceToOffice,
-            isOutsideOffice = withinOffice == false,
+            distanceMeters = if (isRemoteBranch) null else distanceToOffice,
+            isOutsideOffice = if (isRemoteBranch) false else withinOffice == false,
             officeName = branch?.name,
             coordsText = gps?.let { String.format(Locale.US, "%.5f, %.5f", it.latitude, it.longitude) },
             onDismiss = { cameraOpen = false },

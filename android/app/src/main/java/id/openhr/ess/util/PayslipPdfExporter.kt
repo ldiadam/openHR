@@ -8,6 +8,7 @@ import android.graphics.Typeface
 import android.graphics.pdf.PdfDocument
 import androidx.core.content.FileProvider
 import id.openhr.ess.data.model.PayslipDetail
+import id.openhr.ess.data.model.TaxSlip1721Item
 import java.io.File
 import java.io.FileOutputStream
 import kotlin.math.abs
@@ -415,6 +416,141 @@ object PayslipPdfExporter {
         FileOutputStream(file).use { out ->
             doc.writeTo(out)
         }
+        doc.close()
+        return file
+    }
+
+    fun exportTaxSlip1721AndOpen(context: Context, slip: TaxSlip1721Item, lang: String) {
+        val file = generateTaxSlip1721Pdf(context, slip, lang)
+        val uri = FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", file)
+        val openIntent = Intent(Intent.ACTION_VIEW).apply {
+            setDataAndType(uri, "application/pdf")
+            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        }
+        val chooser = Intent.createChooser(
+            openIntent,
+            if (lang == "id") "Buka Bukti Potong 1721-A1" else "Open 1721-A1 Tax Slip"
+        ).apply {
+            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        }
+        context.startActivity(chooser)
+    }
+
+    fun generateTaxSlip1721Pdf(context: Context, slip: TaxSlip1721Item, lang: String): File {
+        fun tr(id: String, en: String) = if (lang == "id") id else en
+        val doc = PdfDocument()
+        val pageWidth = 595
+        val pageHeight = 842
+        val pageInfo = PdfDocument.PageInfo.Builder(pageWidth, pageHeight, 1).create()
+        val page = doc.startPage(pageInfo)
+        val canvas = page.canvas
+
+        val margin = 42f
+        val contentRight = pageWidth - margin
+        val darkFill = Paint().apply { color = Color.rgb(15, 23, 42); style = Paint.Style.FILL }
+        val headerTitle = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.WHITE
+            textSize = 14f
+            typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+        }
+        val headerSub = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.rgb(203, 213, 225)
+            textSize = 9.5f
+        }
+        val sectionPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.rgb(15, 23, 42)
+            textSize = 10.5f
+            typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+        }
+        val bodyPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.rgb(51, 65, 85)
+            textSize = 9.5f
+        }
+        val boldBodyPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.rgb(15, 23, 42)
+            textSize = 9.5f
+            typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+        }
+        val valuePaint = Paint(bodyPaint).apply { textAlign = Paint.Align.RIGHT }
+        val boldValuePaint = Paint(boldBodyPaint).apply { textAlign = Paint.Align.RIGHT }
+        val linePaint = Paint().apply { color = Color.rgb(226, 232, 240); strokeWidth = 1f }
+
+        canvas.drawRect(0f, 0f, pageWidth.toFloat(), 76f, darkFill)
+        canvas.drawText("BUKTI PEMOTONGAN PAJAK PENGHASILAN PASAL 21 (1721-A1)", margin, 32f, headerTitle)
+        canvas.drawText(
+            tr("Tahun Pajak: ${slip.year} · Ringkasan Penghasilan & PPh 21 Tahunan", "Tax Year: ${slip.year} · Annual Income & PPh 21 Summary"),
+            margin,
+            52f,
+            headerSub
+        )
+
+        var y = 104f
+        canvas.drawText("A. IDENTITAS PEMOTONG PAJAK (EMPLOYER)", margin, y, sectionPaint)
+        y += 16f
+        canvas.drawText("${tr("Nama Perusahaan", "Company Name")} : ${slip.company_name ?: "-"}", margin, y, bodyPaint)
+        y += 15f
+        canvas.drawText("NPWP Pemotong : ${slip.company_npwp ?: "-"}", margin, y, bodyPaint)
+        y += 15f
+        canvas.drawText("${tr("Alamat", "Address")} : ${slip.company_address ?: "-"}", margin, y, bodyPaint)
+
+        y += 28f
+        canvas.drawText("B. IDENTITAS PENERIMA PENGHASILAN (EMPLOYEE)", margin, y, sectionPaint)
+        y += 16f
+        canvas.drawText("${tr("Nama Lengkap", "Full Name")} : ${slip.full_name ?: "-"}", margin, y, bodyPaint)
+        canvas.drawText("NIK / ID : ${slip.nik ?: "-"}", pageWidth / 2f, y, bodyPaint)
+        y += 15f
+        canvas.drawText("${tr("Jabatan", "Job Title")} : ${slip.job_title ?: "-"}", margin, y, bodyPaint)
+        canvas.drawText("Status PTKP : ${slip.ptkp_status ?: "TK/0"}", pageWidth / 2f, y, bodyPaint)
+        y += 15f
+        canvas.drawText("NPWP Karyawan : ${slip.employee_npwp ?: "-"}", margin, y, bodyPaint)
+        canvas.drawText("${tr("Masa Pajak", "Tax Period")} : ${slip.months_count} ${tr("Bulan", "Months")}", pageWidth / 2f, y, bodyPaint)
+
+        y += 30f
+        canvas.drawText("C. RINCIAN PENGHASILAN & PEMOTONGAN PPh 21", margin, y, sectionPaint)
+        y += 12f
+
+        val netIncome = maxOf(0.0, slip.total_gross - slip.total_bpjs_tk_employee)
+        val rows = listOf(
+            Triple("1. Gaji Pokok & Tunjangan Tetap (Setahun)", Formatters.formatRupiah(slip.total_base_salary), false),
+            Triple("2. Lembur & Bonus / Tunjangan Lainnya", Formatters.formatRupiah(slip.total_overtime + slip.total_leave_allowance), false),
+            Triple("3. Tunjangan Hari Raya (THR)", Formatters.formatRupiah(slip.total_thr), false),
+            Triple("4. Jumlah Penghasilan Bruto (Gross Income)", Formatters.formatRupiah(slip.total_gross), true),
+            Triple("5. Iuran JHT & JP Ditanggung Karyawan", Formatters.formatRupiah(slip.total_bpjs_tk_employee), false),
+            Triple("6. Iuran BPJS Kesehatan Karyawan", Formatters.formatRupiah(slip.total_bpjs_kes_employee), false),
+            Triple("7. Jumlah Penghasilan Neto (Net Income)", Formatters.formatRupiah(netIncome), true),
+            Triple("8. PPh 21 Terutang & Dipotong (Withheld Tax)", Formatters.formatRupiah(slip.total_pph21), true),
+            Triple("9. Total Take Home Pay Diterima", Formatters.formatRupiah(slip.total_take_home_pay), false)
+        )
+
+        rows.forEach { (label, amountStr, bold) ->
+            canvas.drawLine(margin, y, contentRight, y, linePaint)
+            y += 18f
+            canvas.drawText(label, margin + 4f, y, if (bold) boldBodyPaint else bodyPaint)
+            canvas.drawText(amountStr, contentRight - 4f, y, if (bold) boldValuePaint else valuePaint)
+            y += 8f
+        }
+
+        val footerPaint = Paint(bodyPaint).apply {
+            textSize = 8f
+            textAlign = Paint.Align.CENTER
+            color = Color.rgb(100, 116, 139)
+        }
+        canvas.drawText(
+            tr(
+                "Dokumen ini dihasilkan otomatis oleh OpenHR sebagai ringkasan Bukti Potong 1721-A1 tahunan.",
+                "This document is generated automatically by OpenHR as an annual 1721-A1 tax slip summary."
+            ),
+            pageWidth / 2f,
+            pageHeight - 28f,
+            footerPaint
+        )
+
+        doc.finishPage(page)
+
+        val dir = File(context.cacheDir, "payslips").apply { mkdirs() }
+        val nik = (slip.nik ?: "EMP").replace(Regex("[^A-Za-z0-9_-]"), "")
+        val file = File(dir, "1721-A1_${nik}_${slip.year}.pdf")
+        FileOutputStream(file).use { out -> doc.writeTo(out) }
         doc.close()
         return file
     }

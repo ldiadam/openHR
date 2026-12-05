@@ -119,6 +119,30 @@ fun PayslipsScreen(
         }
     }
 
+    fun openTaxSlip1721() {
+        scope.launch {
+            repository.getTaxSlips(selectedYear)
+                .onSuccess { slips ->
+                    val slip = slips.firstOrNull()
+                    if (slip == null) {
+                        feedback = tr(
+                            lang,
+                            "Belum ada data penggajian terkunci untuk tahun pajak $selectedYear.",
+                            "No locked payroll data for tax year $selectedYear yet."
+                        ) to true
+                    } else {
+                        runCatching { PayslipPdfExporter.exportTaxSlip1721AndOpen(context, slip, lang) }
+                            .onFailure { err ->
+                                feedback = (err.message ?: tr(lang, "Gagal membuat PDF 1721-A1", "Failed to generate 1721-A1 PDF")) to true
+                            }
+                    }
+                }
+                .onFailure { err ->
+                    feedback = (err.message ?: tr(lang, "Gagal mengunduh Bukti Potong 1721-A1", "Failed to download 1721-A1 tax slip")) to true
+                }
+        }
+    }
+
     Column(
         modifier = Modifier
             .fillMaxSize(),
@@ -153,9 +177,34 @@ fun PayslipsScreen(
                 }
 
                 Row(
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
+                    Surface(
+                        onClick = { openTaxSlip1721() },
+                        shape = RoundedCornerShape(12.dp),
+                        color = palette.onHero.copy(alpha = 0.16f)
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 9.dp, vertical = 7.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(4.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.Description,
+                                contentDescription = "1721-A1",
+                                tint = palette.onHero,
+                                modifier = Modifier.size(14.dp)
+                            )
+                            Text(
+                                text = "1721-A1",
+                                color = palette.onHero,
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 11.sp
+                            )
+                        }
+                    }
+
                     Surface(
                         onClick = { sessionStore.setHideSalary(!hideSalary) },
                         shape = RoundedCornerShape(12.dp),
@@ -364,6 +413,8 @@ private fun PayslipDetailDialog(
             color = palette.card
         ) {
             Column(modifier = Modifier.fillMaxSize()) {
+                var showPdfPreview by remember { mutableStateOf(false) }
+
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -373,7 +424,7 @@ private fun PayslipDetailDialog(
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
                     Column(modifier = Modifier.weight(1f)) {
-                        Text(tr(lang, "Pratinjau Slip Gaji (PDF)", "Payslip PDF Preview"), fontWeight = FontWeight.Bold, fontSize = 15.sp, color = palette.textPrimary)
+                        Text(tr(lang, "Detail Slip Gaji", "Payslip Details"), fontWeight = FontWeight.Bold, fontSize = 15.sp, color = palette.textPrimary)
                         Text(payslip.run_title ?: "-", fontSize = 11.sp, color = palette.textSecondary)
                     }
                     Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -385,12 +436,28 @@ private fun PayslipDetailDialog(
                         ) {
                             Icon(Icons.Default.Download, contentDescription = null, modifier = Modifier.size(16.dp))
                             Spacer(modifier = Modifier.width(4.dp))
-                            Text(tr(lang, "Buka / Unduh", "Open / Save"), fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                            Text(tr(lang, "Unduh PDF", "Download PDF"), fontSize = 11.sp, fontWeight = FontWeight.Bold)
                         }
                         IconButton(onClick = onDismiss) {
                             Icon(Icons.Default.Close, contentDescription = "Close", tint = palette.textPrimary)
                         }
                     }
+                }
+
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 6.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    FilterChip(
+                        selected = !showPdfPreview,
+                        onClick = { showPdfPreview = false },
+                        label = { Text(tr(lang, "Rincian", "Breakdown"), fontSize = 11.sp) }
+                    )
+                    FilterChip(
+                        selected = showPdfPreview,
+                        onClick = { showPdfPreview = true },
+                        label = { Text(tr(lang, "Pratinjau PDF", "PDF Preview"), fontSize = 11.sp) }
+                    )
                 }
 
                 Box(
@@ -400,7 +467,75 @@ private fun PayslipDetailDialog(
                         .background(palette.subtleSurface),
                     contentAlignment = Alignment.Center
                 ) {
-                    if (rendering) {
+                    if (!showPdfPreview) {
+                        val breakdown = remember(payslip, lang) { id.openhr.ess.util.PayslipCalculator.compute(payslip, lang) }
+                        Column(
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .verticalScroll(rememberScrollState())
+                                .padding(14.dp),
+                            verticalArrangement = Arrangement.spacedBy(12.dp)
+                        ) {
+                            // Net Take Home Banner
+                            Surface(
+                                shape = RoundedCornerShape(18.dp),
+                                color = Color(0xFF0F172A),
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                    Text(tr(lang, "GAJI BERSIH (TAKE HOME PAY)", "NET TAKE HOME PAY"), fontSize = 10.sp, fontWeight = FontWeight.Bold, color = Color(0xFF94A3B8))
+                                    Text(Formatters.formatRupiah(payslip.take_home_pay), fontSize = 22.sp, fontWeight = FontWeight.Black, color = Color(0xFF34D399))
+                                    Text("${payslip.employee_name ?: "-"} · ${payslip.employee_nik ?: "-"}", fontSize = 11.sp, color = Color(0xFFCBD5E1))
+                                }
+                            }
+                            // Earnings
+                            Surface(shape = RoundedCornerShape(16.dp), color = palette.card, border = BorderStroke(1.dp, palette.cardBorder), modifier = Modifier.fillMaxWidth()) {
+                                Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    Text(tr(lang, "PENDAPATAN (EARNINGS)", "EARNINGS"), fontSize = 11.sp, fontWeight = FontWeight.ExtraBold, color = palette.accent)
+                                    breakdown.earnings.forEach { row ->
+                                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                                            Text(row.label, fontSize = 12.sp, color = palette.textPrimary, modifier = Modifier.weight(1f))
+                                            Text(Formatters.formatRupiah(row.amount), fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = palette.textPrimary)
+                                        }
+                                    }
+                                    HorizontalDivider(color = palette.cardBorder)
+                                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                                        Text(tr(lang, "Total Bruto", "Total Gross"), fontSize = 12.sp, fontWeight = FontWeight.Bold, color = palette.textPrimary)
+                                        Text(Formatters.formatRupiah(breakdown.grossEarningsDisplay), fontSize = 12.sp, fontWeight = FontWeight.ExtraBold, color = palette.accent)
+                                    }
+                                }
+                            }
+                            // Deductions
+                            Surface(shape = RoundedCornerShape(16.dp), color = palette.card, border = BorderStroke(1.dp, palette.cardBorder), modifier = Modifier.fillMaxWidth()) {
+                                Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    Text(tr(lang, "POTONGAN (DEDUCTIONS)", "DEDUCTIONS"), fontSize = 11.sp, fontWeight = FontWeight.ExtraBold, color = palette.danger)
+                                    if (breakdown.deductions.isEmpty()) {
+                                        Text("-", fontSize = 12.sp, color = palette.textMuted)
+                                    } else {
+                                        breakdown.deductions.forEach { row ->
+                                            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                                                Text(row.label, fontSize = 12.sp, color = palette.textPrimary, modifier = Modifier.weight(1f))
+                                                Text(Formatters.formatRupiah(row.amount), fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = palette.danger)
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                            if (breakdown.employerContributions.isNotEmpty()) {
+                                Surface(shape = RoundedCornerShape(16.dp), color = palette.card, border = BorderStroke(1.dp, palette.cardBorder), modifier = Modifier.fillMaxWidth()) {
+                                    Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                        Text(tr(lang, "KONTRIBUSI PERUSAHAAN", "EMPLOYER CONTRIBUTIONS"), fontSize = 11.sp, fontWeight = FontWeight.ExtraBold, color = palette.textSecondary)
+                                        breakdown.employerContributions.forEach { row ->
+                                            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                                                Text(row.label, fontSize = 12.sp, color = palette.textPrimary, modifier = Modifier.weight(1f))
+                                                Text(Formatters.formatRupiah(row.amount), fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = palette.textSecondary)
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    } else if (rendering) {
                         CircularProgressIndicator(color = palette.accent)
                     } else if (pdfBitmaps.isEmpty()) {
                         Text(

@@ -234,7 +234,10 @@ data class ModulesConfig(
     @Serializable(with = FlexibleBooleanSerializer::class) val directory: Boolean = true,
     @Serializable(with = FlexibleBooleanSerializer::class) val benefits: Boolean = true,
     @Serializable(with = FlexibleBooleanSerializer::class) val training: Boolean = true,
-    @Serializable(with = FlexibleBooleanSerializer::class) val disciplinary: Boolean = true
+    @Serializable(with = FlexibleBooleanSerializer::class) val disciplinary: Boolean = true,
+    @Serializable(with = FlexibleBooleanSerializer::class) val timesheets: Boolean = true,
+    @Serializable(with = FlexibleBooleanSerializer::class) val performance: Boolean = true,
+    @Serializable(with = FlexibleBooleanSerializer::class) val assets: Boolean = true
 )
 
 @Serializable
@@ -1100,13 +1103,15 @@ data class TravelRequestItem(
     val id: String,
     val sppd_number: String = "",
     val employee_id: String = "",
-    val full_name: String? = null,
+    val employee_name: String? = null,
     val destination: String = "",
     val purpose: String = "",
-    val start_date: String = "",
-    val end_date: String = "",
-    val per_diem_amount: Double = 0.0,
-    val estimated_cost: Double = 0.0,
+    val departure_date: String = "",
+    val return_date: String = "",
+    val per_diem_rate: Double = 0.0,
+    val per_diem_total: Double = 0.0,
+    val estimated_budget: Double = 0.0,
+    val actual_expense: Double = 0.0,
     val status: String = "pending"
 )
 
@@ -1114,10 +1119,10 @@ data class TravelRequestItem(
 data class CreateTravelBody(
     val destination: String,
     val purpose: String,
-    val start_date: String,
-    val end_date: String,
-    val per_diem_amount: Double = 0.0,
-    val estimated_cost: Double = 0.0
+    val departure_date: String,
+    val return_date: String,
+    val per_diem_rate: Double = 0.0,
+    val estimated_budget: Double = 0.0
 )
 
 @Serializable
@@ -1153,10 +1158,12 @@ data class TicketItem(
     val id: String,
     val ticket_no: String = "",
     val subject: String = "",
+    val description: String = "",
     val category: String = "hr",
-    val priority: String = "medium",
+    val priority: String = "normal",
     val status: String = "open",
-    val requester_name: String? = null,
+    val employee_name: String? = null,
+    val sla_due_at: String? = null,
     val created_at: String = ""
 )
 
@@ -1178,8 +1185,8 @@ data class TicketDetailResponse(
 data class CreateTicketBody(
     val subject: String,
     val category: String = "hr",
-    val priority: String = "medium",
-    val message: String
+    val priority: String = "normal",
+    val description: String
 )
 
 @Serializable
@@ -1200,17 +1207,21 @@ data class SurveyItem(
     val description: String? = null,
     val survey_type: String = "poll",
     val status: String = "active",
+    @Serializable(with = FlexibleBooleanSerializer::class) val is_anonymous: Boolean = true,
     val options: List<String> = emptyList(),
     @Serializable(with = FlexibleBooleanSerializer::class) val has_responded: Boolean = false,
     val my_choice: String? = null,
     val my_score: Int? = null,
-    val response_count: Int = 0
+    val total_responses: Int = 0,
+    val avg_score: Double? = null,
+    val enps_score: Int? = null,
+    val option_counts: Map<String, Int> = emptyMap()
 )
 
 @Serializable
 data class SurveyRespondBody(
-    val choice: String? = null,
-    val score: Int? = null,
+    val selected_option: String? = null,
+    val rating_score: Int? = null,
     val comment: String? = null
 )
 
@@ -1227,19 +1238,33 @@ data class FeedReactorItem(
 )
 
 @Serializable
+data class FeedCommentItem(
+    val id: String = "",
+    val author_name: String? = null,
+    val content: String = "",
+    val created_at: String = ""
+)
+
+@Serializable
 data class FeedPostItem(
     val id: String,
-    val post_type: String = "update",
+    val post_type: String = "post",
+    val author_id: String? = null,
     val author_name: String? = null,
-    val recipient_name: String? = null,
-    val badge: String? = null,
+    val author_title: String? = null,
+    val author_photo_url: String? = null,
+    val kudos_recipient_id: String? = null,
+    val kudos_recipient_name: String? = null,
+    val kudos_badge: String? = null,
     val content: String = "",
+    val image_url: String? = null,
     @Serializable(with = FlexibleBooleanSerializer::class) val is_pinned: Boolean = false,
     val like_count: Int = 0,
     val total_reactions: Int = 0,
     val reaction_counts: Map<String, Int> = emptyMap(),
     val reactors: List<FeedReactorItem> = emptyList(),
     val comment_count: Int = 0,
+    val comments: List<FeedCommentItem> = emptyList(),
     val my_reaction: String? = null,
     val created_at: String = ""
 )
@@ -1256,10 +1281,16 @@ data class FeedReactResponse(
 
 @Serializable
 data class CreateFeedPostBody(
-    val post_type: String = "update",
+    val post_type: String = "post",
     val content: String,
-    val recipient_id: String? = null,
-    val badge: String? = null
+    val kudos_recipient_id: String? = null,
+    val kudos_badge: String? = null,
+    val image_base64: String? = null
+)
+
+@Serializable
+data class FeedCommentBody(
+    val content: String
 )
 
 @Serializable
@@ -1297,8 +1328,25 @@ data class BenefitPlanItem(
     val id: String,
     val name: String = "",
     val category: String = "medical",
-    val annual_cap: Double = 0.0,
+    val annual_limit: Double = 0.0,
+    val level_name: String? = null,
+    val level_code: String? = null,
     val description: String? = null
+)
+
+@Serializable
+data class BenefitBalancesResponse(
+    val balances: List<BenefitBalanceItem> = emptyList()
+)
+
+@Serializable
+data class BenefitBalanceItem(
+    val plan_id: String = "",
+    val plan_name: String = "",
+    val category: String = "medical",
+    val annual_limit: Double = 0.0,
+    val used_amount: Double = 0.0,
+    val remaining_amount: Double = 0.0
 )
 
 @Serializable
@@ -1318,15 +1366,223 @@ data class TrainingItem(
 
 @Serializable
 data class DisciplinaryListResponse(
-    val records: List<DisciplinaryItem> = emptyList()
+    val warnings: List<DisciplinaryItem> = emptyList()
 )
 
 @Serializable
 data class DisciplinaryItem(
     val id: String,
-    val warning_level: String = "SP1",
-    val reason: String = "",
+    val level: String = "SP1",
+    val title: String = "",
+    val category: String? = null,
+    val description: String = "",
     val issued_date: String = "",
-    val valid_until: String? = null,
-    val status: String = "active"
+    val expires_at: String? = null,
+    val effective_status: String = "active",
+    val attachment_key: String? = null
+)
+
+// Timesheets
+@Serializable
+data class TimesheetProjectsResponse(
+    val projects: List<TimesheetProjectItem> = emptyList()
+)
+
+@Serializable
+data class TimesheetProjectItem(
+    val id: String,
+    val code: String = "",
+    val name: String = "",
+    val client_name: String? = null,
+    val hourly_rate: Double = 0.0,
+    val budget_hours: Double = 0.0,
+    val logged_hours: Double = 0.0,
+    val billable_amount: Double = 0.0
+)
+
+@Serializable
+data class TimesheetEntriesResponse(
+    val entries: List<TimesheetEntryItem> = emptyList()
+)
+
+@Serializable
+data class TimesheetEntryItem(
+    val id: String,
+    val project_id: String = "",
+    val project_code: String = "",
+    val project_name: String = "",
+    val employee_name: String? = null,
+    val work_date: String = "",
+    val hours: Double = 0.0,
+    @Serializable(with = FlexibleBooleanSerializer::class) val billable: Boolean = true,
+    val description: String? = null,
+    val status: String = "submitted"
+)
+
+@Serializable
+data class CreateTimesheetEntryBody(
+    val project_id: String,
+    val work_date: String,
+    val hours: Double,
+    val billable: Boolean = true,
+    val description: String = ""
+)
+
+// Tax Slip 1721-A1
+@Serializable
+data class TaxSlipsResponse(
+    val slips: List<TaxSlip1721Item> = emptyList()
+)
+
+@Serializable
+data class TaxSlip1721Item(
+    val year: Int = 0,
+    val company_name: String? = null,
+    val company_npwp: String? = null,
+    val company_address: String? = null,
+    val full_name: String? = null,
+    val nik: String? = null,
+    val job_title: String? = null,
+    val ptkp_status: String? = null,
+    val employee_npwp: String? = null,
+    val months_count: Int = 0,
+    val total_base_salary: Double = 0.0,
+    val total_overtime: Double = 0.0,
+    val total_leave_allowance: Double = 0.0,
+    val total_thr: Double = 0.0,
+    val total_gross: Double = 0.0,
+    val total_bpjs_tk_employee: Double = 0.0,
+    val total_bpjs_kes_employee: Double = 0.0,
+    val total_pph21: Double = 0.0,
+    val total_take_home_pay: Double = 0.0
+)
+
+// Training Certifications
+@Serializable
+data class CertificationsResponse(
+    val certifications: List<CertificationItem> = emptyList()
+)
+
+@Serializable
+data class CertificationItem(
+    val id: String,
+    val name: String = "",
+    val issuing_org: String? = null,
+    val credential_number: String? = null,
+    val issued_date: String? = null,
+    val expires_at: String? = null,
+    val file_key: String? = null
+)
+
+@Serializable
+data class CreateCertificationBody(
+    val name: String,
+    val issuing_org: String = "",
+    val credential_number: String = "",
+    val issued_date: String = "",
+    val expires_at: String? = null,
+    val file_base64: String? = null
+)
+
+// Performance & KPI Goals
+@Serializable
+data class PerformanceResponse(
+    val cycles: List<PerformanceCycleItem> = emptyList(),
+    val goals: List<PerformanceGoalItem> = emptyList(),
+    val reviews: List<PerformanceReviewItem> = emptyList()
+)
+
+@Serializable
+data class PerformanceCycleItem(
+    val id: String,
+    val title: String = "",
+    val cycle_type: String = "annual",
+    val status: String = "active",
+    val start_date: String? = null,
+    val end_date: String? = null
+)
+
+@Serializable
+data class PerformanceGoalItem(
+    val id: String,
+    val cycle_id: String = "",
+    val employee_id: String? = null,
+    val title: String = "",
+    val metric: String? = null,
+    val target_value: String? = null,
+    val actual_value: String? = null,
+    val weight: Double = 0.0,
+    val status: String = "on_track"
+)
+
+@Serializable
+data class PerformanceReviewItem(
+    val id: String,
+    val cycle_id: String = "",
+    val cycle_title: String? = null,
+    val status: String = "pending",
+    val final_score: Double? = null,
+    val final_rating: Double? = null,
+    val self_rating: Double? = null,
+    val manager_rating: Double? = null
+)
+
+@Serializable
+data class CreatePerformanceGoalBody(
+    val cycle_id: String,
+    val employee_id: String? = null,
+    val title: String,
+    val metric: String = "",
+    val target_value: String = "",
+    val actual_value: String = "",
+    val weight: Double = 0.0,
+    val status: String = "on_track"
+)
+
+// Client Visits
+@Serializable
+data class ClientVisitsResponse(
+    val visits: List<ClientVisitItem> = emptyList()
+)
+
+@Serializable
+data class ClientVisitItem(
+    val id: String,
+    val client_name: String = "",
+    val company_name: String? = null,
+    val purpose: String = "",
+    val check_in_at: String? = null,
+    val check_out_at: String? = null,
+    val check_in_lat: Double? = null,
+    val check_in_lng: Double? = null,
+    val status: String = "checked_in"
+)
+
+@Serializable
+data class ClientVisitCheckInBody(
+    val client_name: String,
+    val company_name: String = "",
+    val purpose: String,
+    val latitude: Double? = null,
+    val longitude: Double? = null
+)
+
+// Holidays & Calendar Token
+@Serializable
+data class HolidaysResponse(
+    val holidays: List<HolidayItem> = emptyList()
+)
+
+@Serializable
+data class HolidayItem(
+    val id: String = "",
+    val date: String = "",
+    val name: String = "",
+    @Serializable(with = FlexibleBooleanSerializer::class) val is_cuti_bersama: Boolean = false
+)
+
+@Serializable
+data class CalendarTokenResponse(
+    val token: String = "",
+    val icsUrl: String? = null
 )

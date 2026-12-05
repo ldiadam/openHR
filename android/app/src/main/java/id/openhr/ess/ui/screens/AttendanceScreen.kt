@@ -335,6 +335,168 @@ fun AttendanceScreen(
             }
         }
 
+        var activeTab by remember { mutableStateOf("history") }
+        var visits by remember { mutableStateOf<List<id.openhr.ess.data.model.ClientVisitItem>>(emptyList()) }
+        var visitsLoading by remember { mutableStateOf(false) }
+        var showVisitSheet by remember { mutableStateOf(false) }
+        var visitClient by remember { mutableStateOf("") }
+        var visitCompany by remember { mutableStateOf("") }
+        var visitPurpose by remember { mutableStateOf("") }
+        var visitSubmitting by remember { mutableStateOf(false) }
+
+        fun loadVisits() {
+            visitsLoading = true
+            scope.launch {
+                repository.getClientVisits()
+                    .onSuccess { visits = it }
+                    .onFailure { feedback = (it.message ?: "Error") to true }
+                visitsLoading = false
+            }
+        }
+
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            FilterChip(
+                selected = activeTab == "history",
+                onClick = { activeTab = "history" },
+                label = { Text(tr(lang, "Riwayat Presensi", "Attendance Log"), fontSize = 12.sp) }
+            )
+            FilterChip(
+                selected = activeTab == "visits",
+                onClick = {
+                    activeTab = "visits"
+                    if (visits.isEmpty()) loadVisits()
+                },
+                label = { Text(tr(lang, "Kunjungan Klien", "Client Visits"), fontSize = 12.sp) }
+            )
+        }
+
+        if (activeTab == "visits") {
+            Button(
+                onClick = { showVisitSheet = true },
+                shape = RoundedCornerShape(14.dp),
+                modifier = Modifier.fillMaxWidth().height(44.dp)
+            ) {
+                Icon(Icons.Default.AddLocationAlt, contentDescription = null, modifier = Modifier.size(18.dp))
+                Spacer(Modifier.width(6.dp))
+                Text(tr(lang, "Check-In Kunjungan", "Check-In Visit"), fontWeight = FontWeight.Bold)
+            }
+            PullToRefreshBox(
+                isRefreshing = visitsLoading,
+                onRefresh = { loadVisits() },
+                modifier = Modifier.weight(1f)
+            ) {
+                if (visitsLoading && visits.isEmpty()) {
+                    ListSkeletonCards(count = 3)
+                } else if (visits.isEmpty()) {
+                    Surface(
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(18.dp),
+                        color = palette.card,
+                        border = BorderStroke(1.dp, palette.cardBorder)
+                    ) {
+                        Text(
+                            tr(lang, "Belum ada catatan kunjungan klien.", "No client visits recorded yet."),
+                            color = palette.textSecondary,
+                            fontSize = 12.sp,
+                            modifier = Modifier.padding(24.dp)
+                        )
+                    }
+                } else {
+                    LazyColumn(
+                        verticalArrangement = Arrangement.spacedBy(10.dp),
+                        contentPadding = PaddingValues(bottom = 24.dp),
+                        modifier = Modifier.fillMaxSize()
+                    ) {
+                        items(visits, key = { it.id }) { v ->
+                            Surface(
+                                modifier = Modifier.fillMaxWidth(),
+                                shape = RoundedCornerShape(16.dp),
+                                color = palette.card,
+                                border = BorderStroke(1.dp, palette.cardBorder)
+                            ) {
+                                Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                                        Text(
+                                            "${v.client_name}${if (!v.company_name.isNullOrBlank()) " · ${v.company_name}" else ""}",
+                                            fontWeight = FontWeight.Bold,
+                                            fontSize = 14.sp,
+                                            color = palette.textPrimary,
+                                            modifier = Modifier.weight(1f)
+                                        )
+                                        StatusPill(status = if (v.check_out_at != null) "completed" else v.status, lang = lang)
+                                    }
+                                    Text(v.purpose, fontSize = 12.sp, color = palette.textSecondary)
+                                    Text(
+                                        "In: ${v.check_in_at?.replace("T", " ")?.take(16) ?: "-"}${v.check_out_at?.let { " · Out: ${it.replace("T", " ").take(16)}" } ?: ""}",
+                                        fontSize = 11.sp,
+                                        color = palette.textMuted
+                                    )
+                                    if (v.check_out_at == null) {
+                                        OutlinedButton(
+                                            onClick = {
+                                                scope.launch {
+                                                    repository.checkOutClientVisit(v.id)
+                                                        .onSuccess { msg -> feedback = msg to false; loadVisits() }
+                                                        .onFailure { feedback = (it.message ?: "Error") to true }
+                                                }
+                                            },
+                                            shape = RoundedCornerShape(12.dp),
+                                            modifier = Modifier.align(Alignment.End)
+                                        ) {
+                                            Text(tr(lang, "Check-Out", "Check-Out"), fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            if (showVisitSheet) {
+                ModalBottomSheet(onDismissRequest = { showVisitSheet = false }, containerColor = palette.card) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .navigationBarsPadding()
+                            .imePadding()
+                            .padding(horizontal = 20.dp)
+                            .padding(bottom = 24.dp),
+                        verticalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        Text(tr(lang, "Check-In Kunjungan Klien", "Client Visit Check-In"), fontWeight = FontWeight.ExtraBold, fontSize = 17.sp, color = palette.textPrimary)
+                        OutlinedTextField(value = visitClient, onValueChange = { visitClient = it }, label = { Text(tr(lang, "Nama Klien *", "Client Name *")) }, modifier = Modifier.fillMaxWidth())
+                        OutlinedTextField(value = visitCompany, onValueChange = { visitCompany = it }, label = { Text(tr(lang, "Perusahaan (opsional)", "Company (optional)")) }, modifier = Modifier.fillMaxWidth())
+                        OutlinedTextField(value = visitPurpose, onValueChange = { visitPurpose = it }, label = { Text(tr(lang, "Tujuan Kunjungan *", "Purpose *")) }, minLines = 2, modifier = Modifier.fillMaxWidth())
+                        Button(
+                            enabled = !visitSubmitting && visitClient.isNotBlank() && visitPurpose.isNotBlank(),
+                            onClick = {
+                                visitSubmitting = true
+                                scope.launch {
+                                    repository.checkInClientVisit(
+                                        id.openhr.ess.data.model.ClientVisitCheckInBody(
+                                            client_name = visitClient.trim(),
+                                            company_name = visitCompany.trim(),
+                                            purpose = visitPurpose.trim()
+                                        )
+                                    ).onSuccess { msg ->
+                                        showVisitSheet = false
+                                        visitClient = ""; visitCompany = ""; visitPurpose = ""
+                                        feedback = msg to false
+                                        loadVisits()
+                                    }.onFailure { feedback = (it.message ?: "Error") to true }
+                                    visitSubmitting = false
+                                }
+                            },
+                            modifier = Modifier.fillMaxWidth().height(48.dp),
+                            shape = RoundedCornerShape(14.dp)
+                        ) {
+                            Text(if (visitSubmitting) tr(lang, "Mengirim...", "Submitting...") else tr(lang, "Konfirmasi Check-In", "Confirm Check-In"), fontWeight = FontWeight.Bold)
+                        }
+                    }
+                }
+            }
+        } else {
         PullToRefreshBox(
             isRefreshing = refreshing,
             onRefresh = { loadMonth(selectedMonth, isPullRefresh = true) },
@@ -394,6 +556,7 @@ fun AttendanceScreen(
                     }
                 }
             }
+        }
         }
     }
 

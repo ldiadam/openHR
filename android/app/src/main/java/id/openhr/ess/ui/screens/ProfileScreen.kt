@@ -438,8 +438,33 @@ fun ProfileScreen(
                                     value = if (profile?.is_foreign_worker == true) profile?.passport_number else profile?.ktp_number
                                 )
                                 ProfileRow("NPWP", profile?.npwp_number)
-                                ProfileRow("BPJS Kesehatan", profile?.bpjs_kesehatan_number)
-                                ProfileRow("BPJS TK", profile?.bpjs_tk_number)
+                            }
+                        }
+                        val hasBpjsKes = !profile?.bpjs_kesehatan_number.isNullOrBlank()
+                        val hasBpjsTk = !profile?.bpjs_tk_number.isNullOrBlank() && profile?.has_bpjs_tk != false
+                        if (hasBpjsKes || hasBpjsTk) {
+                            HorizontalDivider(color = palette.cardBorder)
+                            ProfileMenuRow(
+                                icon = Icons.Default.HealthAndSafety,
+                                title = "BPJS",
+                                subtitle = listOfNotNull(
+                                    if (hasBpjsKes) "Kes: ${profile?.bpjs_kesehatan_number}" else null,
+                                    if (hasBpjsTk) "TK: ${profile?.bpjs_tk_number}" else null
+                                ).joinToString(" · "),
+                                expanded = openSection == "bpjs",
+                                onClick = { openSection = if (openSection == "bpjs") null else "bpjs" }
+                            )
+                            if (openSection == "bpjs") {
+                                Column(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .background(palette.subtleSurface.copy(alpha = 0.6f))
+                                        .padding(horizontal = 16.dp, vertical = 10.dp),
+                                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                                ) {
+                                    if (hasBpjsKes) ProfileRow("BPJS Kesehatan", profile?.bpjs_kesehatan_number)
+                                    if (hasBpjsTk) ProfileRow("BPJS Ketenagakerjaan", profile?.bpjs_tk_number)
+                                }
                             }
                         }
                         HorizontalDivider(color = palette.cardBorder)
@@ -463,6 +488,8 @@ fun ProfileScreen(
                                 ProfileRow("Bank", profile?.bank_name)
                                 ProfileRow("SWIFT Code", profile?.bank_swift_code)
                                 ProfileRow(tr(lang, "Cabang", "Branch"), profile?.bank_branch_name)
+                                ProfileRow(tr(lang, "Kode Cabang", "Branch Code"), profile?.bank_branch_code)
+                                ProfileRow(tr(lang, "Alamat Cabang", "Branch Address"), profile?.bank_branch_address)
                                 ProfileRow(tr(lang, "No. Rekening", "Account Number"), profile?.bank_account_number)
                                 ProfileRow(tr(lang, "Atas Nama", "Account Holder"), profile?.bank_account_holder)
                                 TextButton(
@@ -528,7 +555,8 @@ fun ProfileScreen(
                         listOfNotNull(
                             if (modules.benefits) "BENEFITS" to tr(lang, "Benefit & Plafon", "My Benefits") else null,
                             if (modules.training) "TRAINING" to tr(lang, "Pelatihan & Sertifikasi", "My Training") else null,
-                            "ASSETS" to tr(lang, "Aset Saya", "My Assets"),
+                            if (modules.performance) "PERFORMANCE" to tr(lang, "Kinerja & Target KPI", "Performance & KPI") else null,
+                            if (modules.assets) "ASSETS" to tr(lang, "Aset Saya", "My Assets") else null,
                             if (modules.disciplinary) "DISCIPLINARY" to tr(lang, "Riwayat SP", "Disciplinary Records") else null
                         ).forEach { (sectionKey, label) ->
                             ProfileMenuRow(
@@ -969,6 +997,8 @@ fun ProfileScreen(
 
                 OutlinedTextField(value = bankSwift, onValueChange = { bankSwift = it }, label = { Text("SWIFT") }, shape = RoundedCornerShape(14.dp), modifier = Modifier.fillMaxWidth())
                 OutlinedTextField(value = bankBranchName, onValueChange = { bankBranchName = it }, label = { Text(tr(lang, "Cabang", "Branch")) }, shape = RoundedCornerShape(14.dp), modifier = Modifier.fillMaxWidth())
+                OutlinedTextField(value = bankBranchCode, onValueChange = { bankBranchCode = it }, label = { Text(tr(lang, "Kode Cabang", "Branch Code")) }, shape = RoundedCornerShape(14.dp), modifier = Modifier.fillMaxWidth())
+                OutlinedTextField(value = bankBranchAddress, onValueChange = { bankBranchAddress = it }, label = { Text(tr(lang, "Alamat Cabang", "Branch Address")) }, shape = RoundedCornerShape(14.dp), modifier = Modifier.fillMaxWidth())
                 OutlinedTextField(value = bankAccNo, onValueChange = { bankAccNo = it }, label = { Text(tr(lang, "No. Rekening", "Account Number")) }, shape = RoundedCornerShape(14.dp), modifier = Modifier.fillMaxWidth())
                 OutlinedTextField(value = bankAccHolder, onValueChange = { bankAccHolder = it }, label = { Text(tr(lang, "Atas Nama", "Account Holder")) }, shape = RoundedCornerShape(14.dp), modifier = Modifier.fillMaxWidth())
 

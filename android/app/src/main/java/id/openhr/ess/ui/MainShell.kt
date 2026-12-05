@@ -17,16 +17,26 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material.icons.outlined.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
@@ -41,6 +51,7 @@ import id.openhr.ess.data.model.PublicAppVersionResponse
 import id.openhr.ess.data.remote.ApiClient
 import id.openhr.ess.data.repository.EssRepository
 import id.openhr.ess.ui.components.OfflineQueueBanner
+import id.openhr.ess.ui.components.pressScale
 import id.openhr.ess.ui.components.tr
 import id.openhr.ess.ui.screens.*
 import id.openhr.ess.ui.theme.LocalEssPalette
@@ -211,6 +222,15 @@ fun MainShell(
                         .graphicsLayer { translationY = -heroScrollOffsetPx.toFloat() }
                         .clip(RoundedCornerShape(bottomStart = 28.dp, bottomEnd = 28.dp))
                         .background(Brush.linearGradient(listOf(palette.heroStart, palette.heroEnd)))
+                        .drawWithContent {
+                            drawContent()
+                            drawRoundRect(
+                                color = Color(0x280F172A),
+                                topLeft = Offset(0f, size.height - 4.dp.toPx()),
+                                size = Size(size.width, 4.dp.toPx()),
+                                cornerRadius = CornerRadius(28.dp.toPx(), 28.dp.toPx())
+                            )
+                        }
                 )
             }
 
@@ -395,5 +415,134 @@ fun MainShell(
                 }
             }
         )
+    }
+}
+
+@Composable
+private fun EssClayBottomBar(
+    activeTab: EssTab,
+    lang: String,
+    onSelectTab: (EssTab) -> Unit
+) {
+    val palette = LocalEssPalette.current
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 12.dp, vertical = 6.dp)
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(62.dp)
+                .shadow(elevation = 10.dp, shape = RoundedCornerShape(24.dp), ambientColor = Color(0x260F172A), spotColor = Color(0x360F172A))
+                .clip(RoundedCornerShape(24.dp))
+                .background(palette.card)
+                .border(1.dp, if (palette.isDark) palette.cardBorder else Color(0xF5FFFFFF), RoundedCornerShape(24.dp))
+                .padding(horizontal = 6.dp),
+            horizontalArrangement = Arrangement.SpaceAround,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            val leftItems = listOf(
+                Triple(EssTab.HOME, tr(lang, "Beranda", "Home"), Icons.Default.Home),
+                Triple(EssTab.ATTENDANCE, tr(lang, "Presensi", "Attendance"), Icons.Default.AccessTime)
+            )
+            val rightItems = listOf(
+                Triple(EssTab.PAYSLIPS, tr(lang, "Gaji", "Payslips"), Icons.Default.Payments),
+                Triple(EssTab.PROFILE, tr(lang, "Profil", "Profile"), Icons.Default.Person)
+            )
+
+            leftItems.forEach { (tab, label, icon) ->
+                val selected = activeTab == tab
+                Column(
+                    modifier = Modifier
+                        .weight(1f)
+                        .clip(RoundedCornerShape(16.dp))
+                        .clickable { onSelectTab(tab) }
+                        .padding(vertical = 6.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(2.dp)
+                ) {
+                    Icon(
+                        imageVector = icon,
+                        contentDescription = label,
+                        tint = if (selected) palette.accent else palette.textMuted,
+                        modifier = Modifier.size(20.dp)
+                    )
+                    Text(
+                        text = label,
+                        fontSize = 10.sp,
+                        fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                        color = if (selected) palette.accent else palette.textMuted,
+                        maxLines = 1
+                    )
+                }
+            }
+
+            // Center spacer for raised FAB
+            Spacer(modifier = Modifier.weight(1f))
+
+            rightItems.forEach { (tab, label, icon) ->
+                val selected = activeTab == tab
+                Column(
+                    modifier = Modifier
+                        .weight(1f)
+                        .clip(RoundedCornerShape(16.dp))
+                        .clickable { onSelectTab(tab) }
+                        .padding(vertical = 6.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(2.dp)
+                ) {
+                    Icon(
+                        imageVector = icon,
+                        contentDescription = label,
+                        tint = if (selected) palette.accent else palette.textMuted,
+                        modifier = Modifier.size(20.dp)
+                    )
+                    Text(
+                        text = label,
+                        fontSize = 10.sp,
+                        fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                        color = if (selected) palette.accent else palette.textMuted,
+                        maxLines = 1
+                    )
+                }
+            }
+        }
+
+        // Raised Center Clay FAB (Pengajuan / Requests)
+        Column(
+            modifier = Modifier
+                .align(Alignment.TopCenter)
+                .offset(y = (-14).dp),
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(54.dp)
+                    .pressScale(0.95f)
+                    .shadow(elevation = 12.dp, shape = CircleShape, ambientColor = Color(0x450F172A), spotColor = Color(0x550F172A))
+                    .clip(CircleShape)
+                    .background(Brush.linearGradient(listOf(palette.heroStart, palette.heroEnd)))
+                    .border(2.dp, Color.White.copy(alpha = 0.85f), CircleShape)
+                    .drawWithContent {
+                        drawContent()
+                        drawRoundRect(
+                            color = Color(0x3D0F172A),
+                            topLeft = Offset(0f, size.height - 3.5.dp.toPx()),
+                            size = Size(size.width, 3.5.dp.toPx()),
+                            cornerRadius = CornerRadius(size.height / 2f, size.height / 2f)
+                        )
+                    }
+                    .clickable { onSelectTab(EssTab.REQUESTS) },
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    imageVector = Icons.Default.Assignment,
+                    contentDescription = tr(lang, "Pengajuan", "Requests"),
+                    tint = palette.onHero,
+                    modifier = Modifier.size(24.dp)
+                )
+            }
+        }
     }
 }

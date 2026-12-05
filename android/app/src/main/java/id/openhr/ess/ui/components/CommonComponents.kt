@@ -7,22 +7,25 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.CheckCircle
-import androidx.compose.material.icons.filled.CloudOff
-import androidx.compose.material.icons.filled.ErrorOutline
-import androidx.compose.material.icons.filled.Sync
+import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.composed
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
@@ -366,4 +369,191 @@ fun AppTimePickerDialog(
             }
         }
     )
+}
+
+fun Modifier.claySurface(
+    cornerRadius: Dp = 24.dp,
+    lipDp: Dp = 3.dp,
+    shadowDp: Dp = 8.dp
+): Modifier = composed {
+    val palette = LocalEssPalette.current
+    val shape = RoundedCornerShape(cornerRadius)
+    val lipColor = if (palette.isDark) Color(0x45000000) else Color(0x180F172A)
+    val highlightColor = if (palette.isDark) Color(0x18FFFFFF) else Color(0xF5FFFFFF)
+    val borderColor = if (palette.isDark) palette.cardBorder else Color(0xF0FFFFFF)
+    this
+        .shadow(elevation = shadowDp, shape = shape, ambientColor = Color(0x1F0F172A), spotColor = Color(0x280F172A))
+        .clip(shape)
+        .background(
+            Brush.verticalGradient(
+                listOf(
+                    palette.card,
+                    if (palette.isDark) palette.card else Color(0xFFF8FAFC)
+                )
+            )
+        )
+        .border(1.dp, borderColor, shape)
+        .drawWithContent {
+            drawContent()
+            val lipPx = lipDp.toPx()
+            val radiusPx = cornerRadius.toPx()
+            drawRoundRect(
+                color = highlightColor,
+                topLeft = Offset(0f, 0f),
+                size = Size(size.width, 2.dp.toPx()),
+                cornerRadius = CornerRadius(radiusPx, radiusPx)
+            )
+            drawRoundRect(
+                color = lipColor,
+                topLeft = Offset(0f, size.height - lipPx),
+                size = Size(size.width, lipPx),
+                cornerRadius = CornerRadius(radiusPx, radiusPx)
+            )
+        }
+}
+
+fun Modifier.clayTile(
+    backgroundColor: Color,
+    cornerRadius: Dp = 18.dp
+): Modifier = composed {
+    val palette = LocalEssPalette.current
+    val shape = RoundedCornerShape(cornerRadius)
+    val lipColor = if (palette.isDark) Color(0x40000000) else Color(0x160F172A)
+    val borderColor = if (palette.isDark) palette.cardBorder else Color(0xF5FFFFFF)
+    this
+        .pressScale(0.96f)
+        .shadow(elevation = 7.dp, shape = shape, ambientColor = Color(0x200F172A), spotColor = Color(0x2E0F172A))
+        .clip(shape)
+        .background(backgroundColor)
+        .border(1.dp, borderColor, shape)
+        .drawWithContent {
+            drawContent()
+            val lipPx = 3.5.dp.toPx()
+            val radiusPx = cornerRadius.toPx()
+            drawRoundRect(
+                color = Color.White.copy(alpha = if (palette.isDark) 0.12f else 0.72f),
+                topLeft = Offset(0f, 0f),
+                size = Size(size.width, 2.dp.toPx()),
+                cornerRadius = CornerRadius(radiusPx, radiusPx)
+            )
+            drawRoundRect(
+                color = lipColor,
+                topLeft = Offset(0f, size.height - lipPx),
+                size = Size(size.width, lipPx),
+                cornerRadius = CornerRadius(radiusPx, radiusPx)
+            )
+        }
+}
+
+@Composable
+fun EssClayFab(
+    onClick: () -> Unit,
+    label: String,
+    icon: ImageVector = Icons.Default.Add,
+    modifier: Modifier = Modifier
+) {
+    val palette = LocalEssPalette.current
+    val shape = CircleShape
+    Row(
+        modifier = modifier
+            .pressScale(0.96f)
+            .shadow(elevation = 10.dp, shape = shape, ambientColor = Color(0x400F172A), spotColor = Color(0x500F172A))
+            .clip(shape)
+            .background(Brush.linearGradient(listOf(palette.heroStart, palette.heroEnd)))
+            .border(1.dp, Color.White.copy(alpha = 0.34f), shape)
+            .drawWithContent {
+                drawContent()
+                val lipPx = 3.5.dp.toPx()
+                drawRoundRect(
+                    color = Color.White.copy(alpha = 0.30f),
+                    topLeft = Offset(0f, 0f),
+                    size = Size(size.width, 2.dp.toPx()),
+                    cornerRadius = CornerRadius(size.height / 2f, size.height / 2f)
+                )
+                drawRoundRect(
+                    color = Color(0x3D0F172A),
+                    topLeft = Offset(0f, size.height - lipPx),
+                    size = Size(size.width, lipPx),
+                    cornerRadius = CornerRadius(size.height / 2f, size.height / 2f)
+                )
+            }
+            .clickable(onClick = onClick)
+            .padding(horizontal = 18.dp, vertical = 13.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(6.dp)
+    ) {
+        Icon(icon, contentDescription = label, tint = palette.onHero, modifier = Modifier.size(18.dp))
+        Text(label, color = palette.onHero, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+    }
+}
+
+@Composable
+fun EssClayButton(
+    onClick: () -> Unit,
+    enabled: Boolean = true,
+    modifier: Modifier = Modifier,
+    height: Dp = 44.dp,
+    cornerRadius: Dp = 99.dp,
+    disabledColor: Color = Color(0xFFE2E8F0),
+    disabledContentColor: Color = Color(0xFF64748B),
+    content: @Composable RowScope.() -> Unit
+) {
+    val palette = LocalEssPalette.current
+    val shape = RoundedCornerShape(cornerRadius)
+    Box(
+        modifier = modifier
+            .height(height)
+            .then(if (enabled) Modifier.pressScale(0.97f) else Modifier)
+            .then(
+                if (enabled) {
+                    Modifier.shadow(elevation = 8.dp, shape = shape, ambientColor = Color(0x380F172A), spotColor = Color(0x480F172A))
+                } else {
+                    Modifier
+                }
+            )
+            .clip(shape)
+            .background(
+                if (enabled) {
+                    Brush.linearGradient(listOf(palette.heroStart, palette.heroEnd))
+                } else {
+                    Brush.linearGradient(listOf(disabledColor, disabledColor))
+                }
+            )
+            .then(
+                if (enabled) {
+                    Modifier
+                        .border(1.dp, Color.White.copy(alpha = 0.32f), shape)
+                        .drawWithContent {
+                            drawContent()
+                            val lipPx = 3.5.dp.toPx()
+                            val r = cornerRadius.toPx()
+                            drawRoundRect(
+                                color = Color.White.copy(alpha = 0.28f),
+                                topLeft = Offset(0f, 0f),
+                                size = Size(size.width, 2.dp.toPx()),
+                                cornerRadius = CornerRadius(r, r)
+                            )
+                            drawRoundRect(
+                                color = Color(0x3D0F172A),
+                                topLeft = Offset(0f, size.height - lipPx),
+                                size = Size(size.width, lipPx),
+                                cornerRadius = CornerRadius(r, r)
+                            )
+                        }
+                } else {
+                    Modifier
+                }
+            )
+            .clickable(enabled = enabled, onClick = onClick)
+            .padding(horizontal = 14.dp),
+        contentAlignment = Alignment.Center
+    ) {
+        CompositionLocalProvider(LocalContentColor provides if (enabled) palette.onHero else disabledContentColor) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.Center,
+                content = content
+            )
+        }
+    }
 }

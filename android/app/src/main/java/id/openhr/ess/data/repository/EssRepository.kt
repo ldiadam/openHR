@@ -578,11 +578,93 @@ class EssRepository(
         api.getBenefitPlans().plans
     }
 
+    suspend fun getBenefitBalances(): Result<List<BenefitBalanceItem>> = safeCall {
+        api.getBenefitBalances().balances
+    }
+
+    suspend fun addFeedComment(id: String, content: String): Result<String> = safeCall {
+        api.addFeedComment(id, FeedCommentBody(content)).message
+    }
+
+    suspend fun deleteFeedPost(id: String): Result<String> = safeCall {
+        api.deleteFeedPost(id).message
+    }
+
     suspend fun getTrainings(): Result<List<TrainingItem>> = safeCall {
         api.getTrainings().trainings
     }
 
     suspend fun getDisciplinary(): Result<List<DisciplinaryItem>> = safeCall {
-        api.getDisciplinary().records
+        api.getDisciplinary().warnings
+    }
+
+    // Timesheets
+    suspend fun getTimesheetProjects(): Result<List<TimesheetProjectItem>> = safeCall {
+        api.getTimesheetProjects().projects
+    }
+
+    suspend fun getTimesheetEntries(): Result<List<TimesheetEntryItem>> = safeCall {
+        api.getTimesheetEntries().entries
+    }
+
+    suspend fun createTimesheetEntry(body: CreateTimesheetEntryBody): Result<String> = safeCall {
+        api.createTimesheetEntry(body).message
+    }
+
+    suspend fun deleteTimesheetEntry(id: String): Result<String> = safeCall {
+        api.deleteTimesheetEntry(id).message
+    }
+
+    // Tax Slips (1721-A1)
+    suspend fun getTaxSlips(year: Int): Result<List<TaxSlip1721Item>> = safeCall {
+        api.getTaxSlips(year).slips
+    }
+
+    // Certifications
+    suspend fun getCertifications(): Result<List<CertificationItem>> = safeCall {
+        api.getCertifications().certifications
+    }
+
+    suspend fun createCertification(body: CreateCertificationBody): Result<String> = safeCall {
+        api.createCertification(body).message
+    }
+
+    suspend fun deleteCertification(id: String): Result<String> = safeCall {
+        api.deleteCertification(id).message
+    }
+
+    // Performance & KPI
+    suspend fun getPerformance(): Result<PerformanceResponse> = safeCall {
+        api.getPerformance()
+    }
+
+    suspend fun createPerformanceGoal(body: CreatePerformanceGoalBody): Result<String> = safeCall {
+        api.createPerformanceGoal(body).message
+    }
+
+    suspend fun deletePerformanceGoal(id: String): Result<String> = safeCall {
+        api.deletePerformanceGoal(id).message
+    }
+
+    // Client Visits
+    suspend fun getClientVisits(): Result<List<ClientVisitItem>> = safeCall {
+        api.getClientVisits().visits
+    }
+
+    suspend fun checkInClientVisit(body: ClientVisitCheckInBody): Result<String> = safeCall {
+        api.checkInClientVisit(body).message
+    }
+
+    suspend fun checkOutClientVisit(id: String): Result<String> = safeCall {
+        api.checkOutClientVisit(id).message
+    }
+
+    // Holidays & Calendar Token
+    suspend fun getHolidays(year: Int): Result<List<HolidayItem>> = safeCall {
+        api.getHolidays(year).holidays
+    }
+
+    suspend fun getCalendarToken(): Result<CalendarTokenResponse> = safeCall {
+        api.getCalendarToken()
     }
 }

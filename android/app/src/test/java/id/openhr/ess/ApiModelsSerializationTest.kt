@@ -53,11 +53,12 @@ class ApiModelsSerializationTest {
             }
         """.trimIndent()
         val parsed = json.decodeFromString<LoginResponse>(raw)
+        val user = requireNotNull(parsed.user)
         assertEquals("access-jwt", parsed.token)
         assertEquals("refresh-opaque-token", parsed.refreshToken)
-        assertEquals("agus@nusantara.id", parsed.user.email)
-        assertTrue(parsed.user.canApproveAny())
-        assertTrue(parsed.user.hasGeofenceBypass())
-        assertTrue(parsed.user.hasTaskApprovalBypass())
+        assertEquals("agus@nusantara.id", user.email)
+        assertTrue(user.canApproveAny())
+        assertTrue(user.hasGeofenceBypass())
+        assertTrue(user.hasTaskApprovalBypass())
     }
 }

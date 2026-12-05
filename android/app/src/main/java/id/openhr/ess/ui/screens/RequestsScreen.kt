@@ -53,6 +53,7 @@ import id.openhr.ess.data.repository.EssRepository
 import id.openhr.ess.ui.components.AppDatePickerDialog
 import id.openhr.ess.ui.components.AppTimePickerDialog
 import id.openhr.ess.ui.components.CameraCaptureDialog
+import id.openhr.ess.ui.components.EssClayFab
 import id.openhr.ess.ui.components.FeedbackBanner
 import id.openhr.ess.ui.components.ListSkeletonCards
 import id.openhr.ess.ui.components.StatusPill
@@ -82,9 +83,12 @@ private enum class RequestSection {
     DIRECTORY,
     BENEFITS,
     TRAINING,
+    PERFORMANCE,
     DISCIPLINARY,
     ASSETS,
-    DOCUMENTS
+    DOCUMENTS,
+    TIMESHEETS,
+    ANNOUNCEMENTS
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -127,7 +131,6 @@ fun RequestsScreen(
     var claimMonth by remember { mutableStateOf(YearMonth.now()) }
     var loading by remember { mutableStateOf(false) }
     var refreshing by remember { mutableStateOf(false) }
-    var submitting by remember { mutableStateOf(false) }
     var feedback by remember { mutableStateOf<Pair<String, Boolean>?>(null) }
 
     LaunchedEffect(requestedSectionName) {
@@ -150,63 +153,10 @@ fun RequestsScreen(
         mutableStateOf(repository.getCachedReimbursements(Formatters.localMonthString(claimMonth)) ?: emptyList())
     }
     var kasbonList by remember { mutableStateOf(repository.cachedKasbonRequests ?: emptyList()) }
-
-    // Leave Form
-    var leaveTypeId by remember { mutableStateOf("") }
-    var leaveStart by remember { mutableStateOf(Formatters.localDateString()) }
-    var leaveEnd by remember { mutableStateOf(Formatters.localDateString()) }
-    var leaveDays by remember { mutableStateOf("1") }
-    var leaveReason by remember { mutableStateOf("") }
-    var leaveAttachmentBase64 by remember { mutableStateOf<String?>(null) }
-    var leaveAttachmentMime by remember { mutableStateOf<String?>(null) }
-    var leaveAttachmentName by remember { mutableStateOf<String?>(null) }
-
-    // Overtime Form
-    var otDate by remember { mutableStateOf(Formatters.localDateString()) }
-    var otStart by remember { mutableStateOf("18:00") }
-    var otEnd by remember { mutableStateOf("20:00") }
-    var otHours by remember { mutableStateOf("2") }
-    var otHoliday by remember { mutableStateOf(false) }
-    var otReason by remember { mutableStateOf("") }
-
-    // Reimbursement Form
-    var reimbDate by remember { mutableStateOf(Formatters.localDateString()) }
-    var reimbCategory by remember { mutableStateOf("Transport") }
-    var reimbAmount by remember { mutableStateOf("") }
-    var reimbDesc by remember { mutableStateOf("") }
-    var reimbCostCentre by remember { mutableStateOf("") }
-    var reimbProjectRef by remember { mutableStateOf("") }
-    var reimbRemarks by remember { mutableStateOf("") }
-    var receiptPhotoBase64 by remember { mutableStateOf<String?>(null) }
-    var receiptCameraOpen by remember { mutableStateOf(false) }
-
-    // Kasbon Form
-    var kasbonAmount by remember { mutableStateOf("") }
-    var kasbonInstalments by remember { mutableStateOf("1") }
-    var kasbonReason by remember { mutableStateOf("") }
-
-    // Native Pickers inside sheets
-    var activeDatePicker by remember { mutableStateOf<String?>(null) } // "leaveStart", "leaveEnd", "otDate", "reimbDate"
-    var activeTimePicker by remember { mutableStateOf<String?>(null) } // "otStart", "otEnd"
     var previewImageUrl by remember { mutableStateOf<String?>(null) }
 
     val imageLoader = remember(apiClient.okHttpClient) {
         ImageLoader.Builder(context).okHttpClient(apiClient.okHttpClient).build()
-    }
-
-    val leaveFilePicker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
-        uri?.let {
-            val mime = context.contentResolver.getType(it) ?: "image/jpeg"
-            leaveAttachmentBase64 = Formatters.uriToBase64DataUrl(context, it)
-            leaveAttachmentMime = mime
-            leaveAttachmentName = it.lastPathSegment ?: "attachment"
-        }
-    }
-
-    val receiptGalleryPicker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
-        uri?.let {
-            receiptPhotoBase64 = Formatters.uriToBase64DataUrl(context, it)
-        }
     }
 
     fun loadCurrentSection(isPullRefresh: Boolean = false) {
@@ -228,7 +178,6 @@ fun RequestsScreen(
                 RequestSection.LEAVE -> {
                     repository.getLeaveTypes().onSuccess { list ->
                         leaveTypes = list
-                        if (leaveTypeId.isBlank() && list.isNotEmpty()) leaveTypeId = list.first().id
                     }
                     repository.getLeaveBalances().onSuccess { leaveBalances = it }
                     repository.getLeaveRequests().onSuccess { leaveRequests = it }
@@ -258,7 +207,8 @@ fun RequestsScreen(
 
     LaunchedEffect(modules, effectiveSection, isReviewer) {
         val allowed = when (effectiveSection) {
-            RequestSection.ASSETS, RequestSection.DOCUMENTS -> true
+            RequestSection.ASSETS -> modules.assets
+            RequestSection.DOCUMENTS -> true
             RequestSection.TASKS -> modules.tasks
             RequestSection.TRAVEL -> modules.travel
             RequestSection.HELPDESK -> modules.helpdesk
@@ -267,7 +217,10 @@ fun RequestsScreen(
             RequestSection.DIRECTORY -> modules.directory
             RequestSection.BENEFITS -> modules.benefits
             RequestSection.TRAINING -> modules.training
+            RequestSection.PERFORMANCE -> modules.performance
             RequestSection.DISCIPLINARY -> modules.disciplinary
+            RequestSection.TIMESHEETS -> modules.timesheets
+            RequestSection.ANNOUNCEMENTS -> modules.announcements
             RequestSection.APPROVALS -> isReviewer
             RequestSection.LEAVE -> modules.leave
             RequestSection.OVERTIME -> modules.attendance
@@ -478,7 +431,21 @@ fun RequestsScreen(
                         sessionStore = sessionStore,
                         onFeedback = { msg, err -> feedback = msg to err }
                     )
-                } else if (activeSection in setOf(RequestSection.BENEFITS, RequestSection.TRAINING, RequestSection.DISCIPLINARY)) {
+                } else if (activeSection == RequestSection.TIMESHEETS) {
+                    TimesheetsSection(
+                        repository = repository,
+                        sessionStore = sessionStore,
+                        showNewSheet = showFormSheet,
+                        onDismissSheet = { showFormSheet = false },
+                        onFeedback = { msg, err -> feedback = msg to err }
+                    )
+                } else if (activeSection == RequestSection.ANNOUNCEMENTS) {
+                    AnnouncementsSection(
+                        repository = repository,
+                        sessionStore = sessionStore,
+                        onFeedback = { msg, err -> feedback = msg to err }
+                    )
+                } else if (activeSection in setOf(RequestSection.BENEFITS, RequestSection.TRAINING, RequestSection.PERFORMANCE, RequestSection.DISCIPLINARY)) {
                     PersonalHrRecordsSection(
                         repository = repository,
                         sessionStore = sessionStore,
@@ -649,12 +616,20 @@ fun RequestsScreen(
                                                     val receiptFullUrl = if (item.has_receipt && !item.receipt_url.isNullOrBlank()) {
                                                         "$baseUrl${item.receipt_url}?token=$token"
                                                     } else null
+                                                    val extraParts = buildList {
+                                                        if (!item.cost_centre.isNullOrBlank()) add("CC: ${item.cost_centre}")
+                                                        if (!item.project_ref.isNullOrBlank()) add("Proj: ${item.project_ref}")
+                                                        if (item.status == "approved" && !item.payroll_run_id.isNullOrBlank()) {
+                                                            add(tr(lang, "Masuk Payroll", "In Payroll") + (item.payroll_run_title?.let { " ($it)" } ?: ""))
+                                                        }
+                                                        if (!item.remarks.isNullOrBlank()) add(item.remarks)
+                                                    }.joinToString(" · ").ifBlank { null }
                                                     HistoryItemCard(
                                                         title = Formatters.formatRupiah(item.amount),
                                                         subtitle = "${Formatters.formatDisplayDate(item.expense_date ?: item.created_at, lang)} · ${item.category}",
                                                         status = item.status,
                                                         reason = item.description,
-                                                        extraLine = item.remarks,
+                                                        extraLine = extraParts,
                                                         rejectionNote = item.rejection_note,
                                                         receiptThumbUrl = receiptFullUrl,
                                                         imageLoader = imageLoader,
@@ -699,8 +674,9 @@ fun RequestsScreen(
             section = effectiveSection,
             lang = lang,
             modifier = Modifier
-                .align(Alignment.BottomEnd)
-                .padding(16.dp),
+                .align(Alignment.BottomCenter)
+                .navigationBarsPadding()
+                .padding(bottom = 16.dp),
             onClick = {
                 feedback = null
                 showFormSheet = true
@@ -708,7 +684,6 @@ fun RequestsScreen(
         )
     }
 
-    // Creation Modal Bottom Sheet (for Leave, Overtime, Reimbursement, Kasbon)
     if (showFormSheet && section in setOf(
             RequestSection.LEAVE,
             RequestSection.OVERTIME,
@@ -716,9 +691,120 @@ fun RequestsScreen(
             RequestSection.KASBON
         )
     ) {
+        RequestCreationModal(
+            section = section,
+            lang = lang,
+            repository = repository,
+            leaveTypes = leaveTypes,
+            leaveBalances = leaveBalances,
+            onDismiss = { showFormSheet = false },
+            onFeedback = { msg, isErr -> feedback = msg to isErr },
+            onSubmitted = { loadCurrentSection() }
+        )
+    }
+
+    previewImageUrl?.let { url ->
+        AlertDialog(
+            onDismissRequest = { previewImageUrl = null },
+            containerColor = palette.card,
+            title = { Text(tr(lang, "Bukti Struk Pembayaran", "Receipt Proof"), fontWeight = FontWeight.Bold, color = palette.textPrimary) },
+            text = {
+                AsyncImage(
+                    model = ImageRequest.Builder(context).data(url).crossfade(true).build(),
+                    imageLoader = imageLoader,
+                    contentDescription = "Receipt",
+                    contentScale = ContentScale.Fit,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(320.dp)
+                        .clip(RoundedCornerShape(14.dp))
+                        .background(Color.Black)
+                )
+            },
+            confirmButton = {
+                TextButton(onClick = { previewImageUrl = null }) {
+                    Text(tr(lang, "Tutup", "Close"))
+                }
+            }
+        )
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun RequestCreationModal(
+    section: RequestSection,
+    lang: String,
+    repository: EssRepository,
+    leaveTypes: List<LeaveTypeItem>,
+    leaveBalances: List<LeaveBalanceItem>,
+    onDismiss: () -> Unit,
+    onFeedback: (String, Boolean) -> Unit,
+    onSubmitted: () -> Unit
+) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val palette = LocalEssPalette.current
+
+    var submitting by remember { mutableStateOf(false) }
+
+    // Leave Form
+    var leaveTypeId by remember(leaveTypes) { mutableStateOf(leaveTypes.firstOrNull()?.id ?: "") }
+    var leaveStart by remember { mutableStateOf(Formatters.localDateString()) }
+    var leaveEnd by remember { mutableStateOf(Formatters.localDateString()) }
+    var leaveDays by remember { mutableStateOf("1") }
+    var leaveReason by remember { mutableStateOf("") }
+    var leaveAttachmentBase64 by remember { mutableStateOf<String?>(null) }
+    var leaveAttachmentMime by remember { mutableStateOf<String?>(null) }
+    var leaveAttachmentName by remember { mutableStateOf<String?>(null) }
+
+    // Overtime Form
+    var otDate by remember { mutableStateOf(Formatters.localDateString()) }
+    var otStart by remember { mutableStateOf("18:00") }
+    var otEnd by remember { mutableStateOf("20:00") }
+    var otHours by remember { mutableStateOf("2") }
+    var otHoliday by remember { mutableStateOf(false) }
+    var otReason by remember { mutableStateOf("") }
+
+    // Reimbursement Form
+    var reimbDate by remember { mutableStateOf(Formatters.localDateString()) }
+    var reimbCategory by remember { mutableStateOf("Transport") }
+    var reimbAmount by remember { mutableStateOf("") }
+    var reimbDesc by remember { mutableStateOf("") }
+    var reimbCostCentre by remember { mutableStateOf("") }
+    var reimbProjectRef by remember { mutableStateOf("") }
+    var reimbRemarks by remember { mutableStateOf("") }
+    var receiptPhotoBase64 by remember { mutableStateOf<String?>(null) }
+    var receiptCameraOpen by remember { mutableStateOf(false) }
+
+    // Kasbon Form
+    var kasbonAmount by remember { mutableStateOf("") }
+    var kasbonInstalments by remember { mutableStateOf("1") }
+    var kasbonReason by remember { mutableStateOf("") }
+
+    // Native Pickers inside sheets
+    var activeDatePicker by remember { mutableStateOf<String?>(null) }
+    var activeTimePicker by remember { mutableStateOf<String?>(null) }
+
+    val leaveFilePicker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
+        uri?.let {
+            val mime = context.contentResolver.getType(it) ?: "image/jpeg"
+            leaveAttachmentBase64 = Formatters.uriToBase64DataUrl(context, it)
+            leaveAttachmentMime = mime
+            leaveAttachmentName = it.lastPathSegment ?: "attachment"
+        }
+    }
+
+    val receiptGalleryPicker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
+        uri?.let {
+            receiptPhotoBase64 = Formatters.uriToBase64DataUrl(context, it)
+        }
+    }
+
+    run {
         val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
         ModalBottomSheet(
-            onDismissRequest = { showFormSheet = false },
+            onDismissRequest = onDismiss,
             sheetState = sheetState,
             containerColor = palette.card,
             contentColor = palette.textPrimary,
@@ -843,9 +929,14 @@ fun RequestsScreen(
                         Button(
                             enabled = !submitting && leaveTypeId.isNotBlank() && leaveReason.isNotBlank(),
                             onClick = {
+                                val todayStr = Formatters.localDateString()
                                 val days = leaveDays.toDoubleOrNull() ?: 0.0
+                                if (leaveStart < todayStr || leaveEnd < todayStr) {
+                                    onFeedback(tr(lang, "Tanggal cuti tidak boleh di masa lalu.", "Leave dates cannot be in the past."), true)
+                                    return@Button
+                                }
                                 if (days <= 0 || leaveEnd < leaveStart) {
-                                    feedback = tr(lang, "Periksa tanggal dan jumlah hari cuti.", "Check leave dates and total days.") to true
+                                    onFeedback(tr(lang, "Periksa tanggal dan jumlah hari cuti.", "Check leave dates and total days."), true)
                                     return@Button
                                 }
                                 scope.launch {
@@ -861,14 +952,14 @@ fun RequestsScreen(
                                             attachment_mime = leaveAttachmentMime
                                         )
                                     ).onSuccess { msg ->
-                                        feedback = msg to false
-                                        showFormSheet = false
+                                        onFeedback(msg, false)
+                                        onDismiss()
                                         leaveReason = ""
                                         leaveAttachmentBase64 = null
                                         leaveAttachmentName = null
-                                        loadCurrentSection()
+                                        onSubmitted()
                                     }.onFailure { err ->
-                                        feedback = (err.message ?: "Error") to true
+                                        onFeedback(err.message ?: "Error", true)
                                     }
                                     submitting = false
                                 }
@@ -933,7 +1024,7 @@ fun RequestsScreen(
                             onClick = {
                                 val hrs = otHours.toDoubleOrNull() ?: 0.0
                                 if (hrs <= 0) {
-                                    feedback = tr(lang, "Durasi lembur harus > 0.", "Planned hours must be > 0.") to true
+                                    onFeedback(tr(lang, "Durasi lembur harus > 0.", "Planned hours must be > 0."), true)
                                     return@Button
                                 }
                                 scope.launch {
@@ -948,12 +1039,12 @@ fun RequestsScreen(
                                             is_holiday_or_rest_day = otHoliday
                                         )
                                     ).onSuccess { msg ->
-                                        feedback = msg to false
-                                        showFormSheet = false
+                                        onFeedback(msg, false)
+                                        onDismiss()
                                         otReason = ""
-                                        loadCurrentSection()
+                                        onSubmitted()
                                     }.onFailure { err ->
-                                        feedback = (err.message ?: "Error") to true
+                                        onFeedback(err.message ?: "Error", true)
                                     }
                                     submitting = false
                                 }
@@ -1096,17 +1187,17 @@ fun RequestsScreen(
                                             receipt_photo_base64 = receiptPhotoBase64
                                         )
                                     ).onSuccess { msg ->
-                                        feedback = msg to false
-                                        showFormSheet = false
+                                        onFeedback(msg, false)
+                                        onDismiss()
                                         reimbDesc = ""
                                         reimbAmount = ""
                                         reimbRemarks = ""
                                         reimbCostCentre = ""
                                         reimbProjectRef = ""
                                         receiptPhotoBase64 = null
-                                        loadCurrentSection()
+                                        onSubmitted()
                                     }.onFailure { err ->
-                                        feedback = (err.message ?: "Error") to true
+                                        onFeedback(err.message ?: "Error", true)
                                     }
                                     submitting = false
                                 }
@@ -1159,13 +1250,13 @@ fun RequestsScreen(
                                             total_instalments = instalments
                                         )
                                     ).onSuccess { msg ->
-                                        feedback = msg to false
-                                        showFormSheet = false
+                                        onFeedback(msg, false)
+                                        onDismiss()
                                         kasbonAmount = ""
                                         kasbonReason = ""
-                                        loadCurrentSection()
+                                        onSubmitted()
                                     }.onFailure { err ->
-                                        feedback = (err.message ?: "Error") to true
+                                        onFeedback(err.message ?: "Error", true)
                                     }
                                     submitting = false
                                 }
@@ -1202,15 +1293,27 @@ fun RequestsScreen(
                         leaveStart = picked
                         if (leaveEnd < picked) leaveEnd = picked
                         runCatching {
-                            val diff = ChronoUnit.DAYS.between(LocalDate.parse(picked), LocalDate.parse(leaveEnd)) + 1
-                            if (diff >= 1) leaveDays = diff.toString()
+                            var cur = LocalDate.parse(picked)
+                            val end = LocalDate.parse(leaveEnd)
+                            var workDays = 0
+                            while (!cur.isAfter(end)) {
+                                if (cur.dayOfWeek != java.time.DayOfWeek.SATURDAY && cur.dayOfWeek != java.time.DayOfWeek.SUNDAY) workDays++
+                                cur = cur.plusDays(1)
+                            }
+                            leaveDays = workDays.coerceAtLeast(1).toString()
                         }
                     }
                     "leaveEnd" -> {
                         leaveEnd = picked
                         runCatching {
-                            val diff = ChronoUnit.DAYS.between(LocalDate.parse(leaveStart), LocalDate.parse(picked)) + 1
-                            if (diff >= 1) leaveDays = diff.toString()
+                            var cur = LocalDate.parse(leaveStart)
+                            val end = LocalDate.parse(picked)
+                            var workDays = 0
+                            while (!cur.isAfter(end)) {
+                                if (cur.dayOfWeek != java.time.DayOfWeek.SATURDAY && cur.dayOfWeek != java.time.DayOfWeek.SUNDAY) workDays++
+                                cur = cur.plusDays(1)
+                            }
+                            leaveDays = workDays.coerceAtLeast(1).toString()
                         }
                     }
                     "otDate" -> otDate = picked
@@ -1252,32 +1355,6 @@ fun RequestsScreen(
             onCaptured = { base64 ->
                 receiptCameraOpen = false
                 receiptPhotoBase64 = base64
-            }
-        )
-    }
-
-    previewImageUrl?.let { url ->
-        AlertDialog(
-            onDismissRequest = { previewImageUrl = null },
-            containerColor = palette.card,
-            title = { Text(tr(lang, "Bukti Struk Pembayaran", "Receipt Proof"), fontWeight = FontWeight.Bold, color = palette.textPrimary) },
-            text = {
-                AsyncImage(
-                    model = ImageRequest.Builder(context).data(url).crossfade(true).build(),
-                    imageLoader = imageLoader,
-                    contentDescription = "Receipt",
-                    contentScale = ContentScale.Fit,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(320.dp)
-                        .clip(RoundedCornerShape(14.dp))
-                        .background(Color.Black)
-                )
-            },
-            confirmButton = {
-                TextButton(onClick = { previewImageUrl = null }) {
-                    Text(tr(lang, "Tutup", "Close"))
-                }
             }
         )
     }
@@ -1477,7 +1554,10 @@ private fun requestsHeroTitle(section: RequestSection, lang: String): String = w
     RequestSection.DIRECTORY -> tr(lang, "Direktori Karyawan", "Employee Directory")
     RequestSection.BENEFITS -> tr(lang, "Benefit & Klaim Medis", "Benefits & Medical")
     RequestSection.TRAINING -> tr(lang, "Pelatihan & Sertifikasi", "Training & Certifications")
+    RequestSection.PERFORMANCE -> tr(lang, "Kinerja & Target KPI", "Performance & KPI")
     RequestSection.DISCIPLINARY -> tr(lang, "Catatan Disipliner", "Disciplinary Records")
+    RequestSection.TIMESHEETS -> tr(lang, "Timesheet & Proyek", "Timesheets & Projects")
+    RequestSection.ANNOUNCEMENTS -> tr(lang, "Pengumuman Perusahaan", "Company Announcements")
 }
 
 @Composable
@@ -1497,28 +1577,21 @@ private fun RequestsCreateFab(
             RequestSection.TASKS,
             RequestSection.TRAVEL,
             RequestSection.HELPDESK,
-            RequestSection.FEED
+            RequestSection.FEED,
+            RequestSection.TIMESHEETS
         )
     ) return
 
-    ExtendedFloatingActionButton(
+    EssClayFab(
         onClick = onClick,
-        icon = { Icon(Icons.Default.Add, contentDescription = null) },
-        text = {
-            Text(
-                when (section) {
-                    RequestSection.TASKS -> tr(lang, "Tugas Baru", "New Task")
-                    RequestSection.TRAVEL -> tr(lang, "Ajukan SPPD", "New Travel")
-                    RequestSection.HELPDESK -> tr(lang, "Buat Tiket", "New Ticket")
-                    RequestSection.FEED -> tr(lang, "Posting", "New Post")
-                    else -> tr(lang, "Ajukan Baru", "New Request")
-                },
-                fontWeight = FontWeight.Bold
-            )
+        label = when (section) {
+            RequestSection.TASKS -> tr(lang, "Tugas Baru", "New Task")
+            RequestSection.TRAVEL -> tr(lang, "Ajukan SPPD", "New Travel")
+            RequestSection.HELPDESK -> tr(lang, "Buat Tiket", "New Ticket")
+            RequestSection.FEED -> tr(lang, "Posting", "New Post")
+            RequestSection.TIMESHEETS -> tr(lang, "Catat Jam", "Log Time")
+            else -> tr(lang, "Ajukan Baru", "New Request")
         },
-        containerColor = palette.accent,
-        contentColor = Color.White,
-        shape = RoundedCornerShape(18.dp),
-        modifier = modifier.pressScale()
+        modifier = modifier
     )
 }

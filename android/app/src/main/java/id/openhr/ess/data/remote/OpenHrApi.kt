@@ -2,6 +2,7 @@ package id.openhr.ess.data.remote
 
 import id.openhr.ess.data.model.*
 import retrofit2.http.Body
+import retrofit2.http.DELETE
 import retrofit2.http.GET
 import retrofit2.http.POST
 import retrofit2.http.PUT
@@ -348,6 +349,12 @@ interface OpenHrApi {
     @POST("api/feed/{id}/react")
     suspend fun reactFeedPost(@Path("id") id: String, @Body body: FeedReactBody): FeedReactResponse
 
+    @POST("api/feed/{id}/comments")
+    suspend fun addFeedComment(@Path("id") id: String, @Body body: FeedCommentBody): SimpleMessageResponse
+
+    @DELETE("api/feed/{id}")
+    suspend fun deleteFeedPost(@Path("id") id: String): SimpleMessageResponse
+
     // Employee Directory
     @GET("api/employees/directory")
     suspend fun getDirectory(): DirectoryResponse
@@ -356,9 +363,66 @@ interface OpenHrApi {
     @GET("api/benefits/plans")
     suspend fun getBenefitPlans(): BenefitPlansResponse
 
+    @GET("api/benefits/balances")
+    suspend fun getBenefitBalances(): BenefitBalancesResponse
+
     @GET("api/training")
     suspend fun getTrainings(): TrainingListResponse
 
     @GET("api/disciplinary")
     suspend fun getDisciplinary(): DisciplinaryListResponse
+
+    // Timesheets
+    @GET("api/timesheets/projects")
+    suspend fun getTimesheetProjects(): TimesheetProjectsResponse
+
+    @GET("api/timesheets/entries")
+    suspend fun getTimesheetEntries(): TimesheetEntriesResponse
+
+    @POST("api/timesheets/entries")
+    suspend fun createTimesheetEntry(@Body body: CreateTimesheetEntryBody): SimpleMessageResponse
+
+    @DELETE("api/timesheets/entries/{id}")
+    suspend fun deleteTimesheetEntry(@Path("id") id: String): SimpleMessageResponse
+
+    // Tax Slips (1721-A1)
+    @GET("api/payroll/tax-slips")
+    suspend fun getTaxSlips(@Query("year") year: Int): TaxSlipsResponse
+
+    // Certifications
+    @GET("api/training/certifications")
+    suspend fun getCertifications(): CertificationsResponse
+
+    @POST("api/training/certifications")
+    suspend fun createCertification(@Body body: CreateCertificationBody): SimpleMessageResponse
+
+    @DELETE("api/training/certifications/{id}")
+    suspend fun deleteCertification(@Path("id") id: String): SimpleMessageResponse
+
+    // Performance & KPI
+    @GET("api/performance")
+    suspend fun getPerformance(): PerformanceResponse
+
+    @POST("api/performance/goals")
+    suspend fun createPerformanceGoal(@Body body: CreatePerformanceGoalBody): SimpleMessageResponse
+
+    @DELETE("api/performance/goals/{id}")
+    suspend fun deletePerformanceGoal(@Path("id") id: String): SimpleMessageResponse
+
+    // Client Visits
+    @GET("api/client-visits")
+    suspend fun getClientVisits(@Query("scope") scope: String = "mine"): ClientVisitsResponse
+
+    @POST("api/client-visits/check-in")
+    suspend fun checkInClientVisit(@Body body: ClientVisitCheckInBody): SimpleMessageResponse
+
+    @POST("api/client-visits/{id}/check-out")
+    suspend fun checkOutClientVisit(@Path("id") id: String): SimpleMessageResponse
+
+    // Holidays & Calendar Token
+    @GET("api/leave/holidays")
+    suspend fun getHolidays(@Query("year") year: Int): HolidaysResponse
+
+    @GET("api/auth/calendar-token")
+    suspend fun getCalendarToken(): CalendarTokenResponse
 }

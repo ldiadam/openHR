@@ -61,8 +61,9 @@ private fun emptyFeatureCollection(): String =
     """{"type":"FeatureCollection","features":[]}"""
 
 private fun computeZoom(lat: Double, lng: Double, office: BranchInfo?): Double {
-    if (office?.latitude == null || office.longitude == null) return 15.5
-    val dist = Formatters.haversineMeters(lat, lng, office.latitude, office.longitude)
+    val isPhysicalOffice = office?.latitude != null && office.longitude != null && (office.radius_meters ?: 150) > 0
+    if (!isPhysicalOffice) return 15.8
+    val dist = Formatters.haversineMeters(lat, lng, office!!.latitude!!, office.longitude!!)
     val radius = (office.radius_meters ?: 150).toDouble()
     val span = max(dist + radius * 2.0, 150.0)
     return when {
@@ -76,13 +77,14 @@ private fun computeZoom(lat: Double, lng: Double, office: BranchInfo?): Double {
 }
 
 private fun updateMapOverlays(style: Style, lat: Double, lng: Double, office: BranchInfo?) {
-    val fenceJson = if (office?.latitude != null && office.longitude != null) {
-        geofenceGeoJson(office.latitude, office.longitude, (office.radius_meters ?: 150).toDouble())
+    val isPhysicalOffice = office?.latitude != null && office.longitude != null && (office.radius_meters ?: 150) > 0
+    val fenceJson = if (isPhysicalOffice) {
+        geofenceGeoJson(office!!.latitude!!, office.longitude!!, (office.radius_meters ?: 150).toDouble())
     } else {
         emptyFeatureCollection()
     }
-    val officeJson = if (office?.latitude != null && office.longitude != null) {
-        pointGeoJson(office.latitude, office.longitude)
+    val officeJson = if (isPhysicalOffice) {
+        pointGeoJson(office!!.latitude!!, office.longitude!!)
     } else {
         emptyFeatureCollection()
     }
