@@ -397,8 +397,8 @@ export const Layout: React.FC<{ children: React.ReactNode }> = ({ children }) =>
     <div
       className={
         isEmployee
-          ? 'min-h-screen bg-slate-100 flex flex-col items-center ess-no-select'
-          : 'min-h-screen bg-slate-50 flex flex-col md:flex-row'
+          ? 'min-h-screen bg-slate-100 flex flex-col items-center ess-no-select overscroll-y-none'
+          : 'min-h-screen bg-slate-50 flex flex-col md:flex-row overscroll-y-none'
       }
     >
       {/* Offline Alert Bar */}
