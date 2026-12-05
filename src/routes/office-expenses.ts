@@ -1,5 +1,5 @@
 import { Hono } from 'hono';
-import { Bindings } from '../types';
+import { Bindings, UserRole } from '../types';
 import { AuthContext, authMiddleware, requireRole } from '../middleware/auth';
 import { makeId } from '../utils/id';
 
@@ -20,7 +20,7 @@ export const OFFICE_EXPENSE_FREQUENCIES = ['monthly', 'quarterly', 'yearly'] as 
 export const OFFICE_EXPENSE_METHODS = ['transfer', 'auto_debit', 'virtual_account', 'cash', 'card'] as const;
 export const OFFICE_EXPENSE_STATUSES = ['planned', 'paid', 'skipped'] as const;
 
-const ALLOWED_ROLES = ['owner_admin', 'finance', 'manager'];
+const ALLOWED_ROLES: UserRole[] = ['owner_admin', 'finance', 'manager'];
 
 function isValidMonth(month: unknown): month is string {
   return typeof month === 'string' && /^\d{4}-(0[1-9]|1[0-2])$/.test(month);

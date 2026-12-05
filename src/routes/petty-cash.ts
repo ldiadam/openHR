@@ -669,7 +669,7 @@ const handleUpdateExpense = async (c: any) => {
     `SELECT * FROM petty_cash_expenses WHERE id = ? AND request_id = ?`
   )
     .bind(expenseId, id)
-    .first<any>();
+    .first();
   if (!existing) return c.json({ error: 'Pengeluaran tidak ditemukan.' }, 404);
 
   const expenseDate = String(body.expense_date ?? existing.expense_date).slice(0, 10);
@@ -739,7 +739,7 @@ pettyCashRoutes.delete('/requests/:id/expenses/:expenseId', async (c) => {
     `SELECT id FROM petty_cash_expenses WHERE id = ? AND request_id = ?`
   )
     .bind(expenseId, id)
-    .first<any>();
+    .first();
   if (!expense) return c.json({ error: 'Pengeluaran tidak ditemukan.' }, 404);
 
   const receipts = await c.env.DB.prepare(
@@ -783,7 +783,7 @@ pettyCashRoutes.post('/requests/:id/expenses/:expenseId/receipts', async (c) => 
     `SELECT id FROM petty_cash_expenses WHERE id = ? AND request_id = ?`
   )
     .bind(expenseId, id)
-    .first<any>();
+    .first();
   if (!expense) return c.json({ error: 'Pengeluaran tidak ditemukan.' }, 404);
 
   const receiptIds: string[] = [];

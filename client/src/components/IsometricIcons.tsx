@@ -6,7 +6,7 @@ interface IsoIconProps {
 
 const IsoImg: React.FC<{ src: string; alt: string; size?: number }> = ({ src, alt, size = 44 }) => (
   <img
-    src={`/icons/iso/${src}.webp`}
+    src={`/icons/iso/${src}.webp?v=2`}
     alt={alt}
     width={size}
     height={size}
