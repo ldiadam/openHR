@@ -548,76 +548,90 @@ export const HRLeave: React.FC = () => {
 
       {/* TAB 3: HOLIDAYS */}
       {activeTab === 'holidays' && (
-        <div className="bg-white rounded-3xl border border-slate-200/80 shadow-2xs overflow-hidden">
-          <div className="overflow-x-auto">
-            <table className="w-full text-left text-xs text-slate-600">
-              <thead className="bg-slate-50 text-[11px] uppercase tracking-wider text-slate-500 border-b border-slate-200">
-                <tr>
-                  <th className="py-3 px-4 font-bold">{tr('Tanggal', 'Date')}</th>
-                  <th className="py-3 px-4 font-bold">{tr('Nama Hari Libur', 'Holiday Name')}</th>
-                  <th className="py-3 px-4 font-bold">{tr('Kategori', 'Category')}</th>
-                  <th className="py-3 px-4 font-bold">{tr('Potong Cuti Tahunan?', 'Deduct Annual Leave?')}</th>
-                  {isOwnerAdmin && <th className="py-3 px-4 font-bold text-right">{tr('Aksi', 'Action')}</th>}
-                </tr>
-              </thead>
-              {loading ? (
+        <Card>
+          <CardContent className="p-4 sm:p-5">
+            {loading ? (
+              <table className="w-full">
                 <TableSkeleton rows={6} columns={isOwnerAdmin ? 5 : 4} />
-              ) : (
-              <tbody className="divide-y divide-slate-100">
-                {holidays.map((h) => (
-                  <tr key={h.id}>
-                    <td className="py-3 px-4 font-bold text-slate-900">{formatDate(h.date)}</td>
-                    <td className="py-3 px-4 font-medium">{h.name}</td>
-                    <td className="py-3 px-4">
-                      <span className={`text-[10px] font-bold px-2 py-0.5 rounded ${
-                        h.type === 'cuti_bersama' ? 'bg-amber-100 text-amber-800' : 'bg-blue-100 text-blue-800'
-                      }`}>
+              </table>
+            ) : (
+              <DataTable
+                data={holidays}
+                getRowKey={(h) => h.id}
+                searchPlaceholder={tr('Cari nama hari libur...', 'Search holiday name...')}
+                searchText={(h) => `${h.name || ''} ${h.date || ''}`}
+                emptyMessage={tr('Belum ada hari libur pada tahun ini.', 'No holidays for this year yet.')}
+                columns={[
+                  {
+                    id: 'date',
+                    header: tr('Tanggal', 'Date'),
+                    sortValue: (h) => h.date || '',
+                    cell: (h) => <span className="font-semibold text-zinc-900">{formatDate(h.date)}</span>,
+                  },
+                  {
+                    id: 'name',
+                    header: tr('Nama Hari Libur', 'Holiday Name'),
+                    sortValue: (h) => h.name || '',
+                    cell: (h) => <span className="font-medium">{h.name}</span>,
+                  },
+                  {
+                    id: 'category',
+                    header: tr('Kategori', 'Category'),
+                    cell: (h) => (
+                      <Badge variant={h.type === 'cuti_bersama' ? 'warning' : 'info'}>
                         {h.type === 'cuti_bersama' ? tr('Cuti Bersama', 'Collective Leave') : tr('Libur Nasional', 'National Holiday')}
-                      </span>
-                    </td>
-                    <td className="py-3 px-4">
-                      {h.is_cuti_bersama_deducts_leave === 1 ? (
+                      </Badge>
+                    ),
+                  },
+                  {
+                    id: 'deducts',
+                    header: tr('Potong Cuti Tahunan?', 'Deduct Annual Leave?'),
+                    cell: (h) =>
+                      h.is_cuti_bersama_deducts_leave === 1 ? (
                         <span className="text-rose-600 font-semibold">{tr('Ya (Memotong Saldo Cuti)', 'Yes (Deducts Leave Balance)')}</span>
                       ) : (
-                        <span className="text-slate-400">{tr('Tidak', 'No')}</span>
-                      )}
-                    </td>
-                    {isOwnerAdmin && (
-                      <td className="py-3 px-4 text-right whitespace-nowrap">
-                        <div className="inline-flex items-center gap-1">
-                          <button
-                            type="button"
-                            onClick={() => openEditHolidayModal(h)}
-                            className="p-1.5 rounded-lg text-slate-500 hover:bg-slate-100 cursor-pointer"
-                            title={tr('Edit', 'Edit')}
-                          >
-                            <Edit size={14} />
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => handleDeleteHoliday(h.id, h.name)}
-                            className="p-1.5 rounded-lg text-rose-500 hover:bg-rose-50 cursor-pointer"
-                            title={tr('Hapus', 'Delete')}
-                          >
-                            <Trash2 size={14} />
-                          </button>
-                        </div>
-                      </td>
-                    )}
-                  </tr>
-                ))}
-                {!holidays.length && (
-                  <tr>
-                    <td colSpan={isOwnerAdmin ? 5 : 4} className="py-10 text-center text-xs text-slate-400">
-                      {tr('Belum ada hari libur pada tahun ini.', 'No holidays for this year yet.')}
-                    </td>
-                  </tr>
-                )}
-              </tbody>
-              )}
-            </table>
-          </div>
-        </div>
+                        <span className="text-zinc-400">{tr('Tidak', 'No')}</span>
+                      ),
+                  },
+                  ...(isOwnerAdmin
+                    ? [
+                        {
+                          id: 'actions',
+                          header: tr('Aksi', 'Action'),
+                          headerClassName: 'text-right',
+                          className: 'text-right',
+                          cell: (h: any) => (
+                            <div className="inline-flex items-center gap-1">
+                              <Button
+                                type="button"
+                                variant="ghost"
+                                size="sm"
+                                className="h-7 w-7 p-0 text-zinc-500"
+                                onClick={() => openEditHolidayModal(h)}
+                                title={tr('Edit', 'Edit')}
+                              >
+                                <Edit size={14} />
+                              </Button>
+                              <Button
+                                type="button"
+                                variant="ghost"
+                                size="sm"
+                                className="h-7 w-7 p-0 text-rose-500 hover:bg-rose-50"
+                                onClick={() => handleDeleteHoliday(h.id, h.name)}
+                                title={tr('Hapus', 'Delete')}
+                              >
+                                <Trash2 size={14} />
+                              </Button>
+                            </div>
+                          ),
+                        },
+                      ]
+                    : []),
+                ]}
+              />
+            )}
+          </CardContent>
+        </Card>
       )}
 
       {/* TAB 4: LEAVE TYPES CRUD */}

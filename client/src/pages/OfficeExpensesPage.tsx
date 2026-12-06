@@ -21,6 +21,15 @@ import { apiFetch } from '../api';
 import { useLanguage } from '../context/LanguageContext';
 import { useCompany } from '../context/CompanyContext';
 import { generateOfficeExpenseReportPdf } from '../utils/officeExpensePdf';
+import { Card, CardContent } from '@/components/ui/card';
+import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import {
+  Table,
+  TableBody,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from '@/components/ui/table';
 
 const CATEGORY_OPTIONS = [
   { value: 'rent', id: 'Sewa Kantor', en: 'Office Rent' },
@@ -500,27 +509,15 @@ export const OfficeExpensesPage: React.FC = () => {
           </p>
         </div>
 
-        <div className="flex items-center gap-2 rounded-xl border border-slate-200 bg-white p-1">
-          <button
-            type="button"
-            onClick={() => setTab('monthly')}
-            className={`rounded-lg px-3 py-1.5 text-xs font-semibold transition cursor-pointer ${
-              tab === 'monthly' ? 'bg-slate-900 text-white' : 'text-slate-600 hover:bg-slate-100'
-            }`}
-          >
-            {tr('Rencana Bulanan', 'Monthly Plan')}
-          </button>
-          <button
-            type="button"
-            onClick={() => setTab('plans')}
-            className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition cursor-pointer ${
-              tab === 'plans' ? 'bg-slate-900 text-white' : 'text-slate-600 hover:bg-slate-100'
-            }`}
-          >
-            <Repeat size={13} />
-            {tr('Template Rutin', 'Recurring Templates')} ({plans.length})
-          </button>
-        </div>
+        <Tabs value={tab} onValueChange={(v) => setTab(v as any)}>
+          <TabsList>
+            <TabsTrigger value="monthly">{tr('Rencana Bulanan', 'Monthly Plan')}</TabsTrigger>
+            <TabsTrigger value="plans" className="gap-1.5">
+              <Repeat size={13} />
+              {tr('Template Rutin', 'Recurring Templates')} ({plans.length})
+            </TabsTrigger>
+          </TabsList>
+        </Tabs>
       </div>
 
       {msg && (
@@ -735,20 +732,21 @@ export const OfficeExpensesPage: React.FC = () => {
               )}
             </div>
           ) : (
-            <div className="overflow-x-auto rounded-2xl border border-slate-200 bg-white shadow-2xs">
-              <table className="w-full text-left text-xs">
-                <thead className="border-b border-slate-200 bg-slate-50 text-[11px] uppercase text-slate-500">
-                  <tr>
-                    <th className="px-4 py-3">{tr('Pengeluaran', 'Expense')}</th>
-                    <th className="px-4 py-3">{tr('Jatuh Tempo', 'Due Date')}</th>
-                    <th className="px-4 py-3">{tr('Metode', 'Method')}</th>
-                    <th className="px-4 py-3 text-right">{tr('Rencana', 'Planned')}</th>
-                    <th className="px-4 py-3 text-right">{tr('Aktual', 'Actual')}</th>
-                    <th className="px-4 py-3">{tr('Status', 'Status')}</th>
-                    <th className="px-4 py-3 text-right">{tr('Aksi', 'Actions')}</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-slate-100">
+            <Card>
+              <CardContent className="p-0 overflow-x-auto">
+                <Table>
+                  <TableHeader>
+                    <TableRow>
+                      <TableHead className="px-4">{tr('Pengeluaran', 'Expense')}</TableHead>
+                      <TableHead className="px-4">{tr('Jatuh Tempo', 'Due Date')}</TableHead>
+                      <TableHead className="px-4">{tr('Metode', 'Method')}</TableHead>
+                      <TableHead className="px-4 text-right">{tr('Rencana', 'Planned')}</TableHead>
+                      <TableHead className="px-4 text-right">{tr('Aktual', 'Actual')}</TableHead>
+                      <TableHead className="px-4">{tr('Status', 'Status')}</TableHead>
+                      <TableHead className="px-4 text-right">{tr('Aksi', 'Actions')}</TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
                   {filteredEntries.map((row) => {
                     const isOverdue = row.status === 'planned' && String(row.due_date || '') < todayISO;
                     return (
@@ -862,9 +860,10 @@ export const OfficeExpensesPage: React.FC = () => {
                       </tr>
                     );
                   })}
-                </tbody>
-              </table>
-            </div>
+                  </TableBody>
+                </Table>
+              </CardContent>
+            </Card>
           )}
         </>
       ) : (

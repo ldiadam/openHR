@@ -683,63 +683,86 @@ export const HRShifts: React.FC = () => {
 
       {/* SHIFT SWAPS TAB */}
       {activeTab === 'swaps' && (
-        <div className="bg-white rounded-3xl border border-slate-200/80 shadow-2xs overflow-hidden">
-          <div className="overflow-x-auto">
-            <table className="w-full text-left text-xs text-slate-600">
-              <thead className="bg-slate-50 text-[11px] uppercase tracking-wider text-slate-500 border-b border-slate-200">
-                <tr>
-                  <th className="py-3 px-4 font-bold">{tr('Pengaju', 'Requester')}</th>
-                  <th className="py-3 px-4 font-bold">{tr('Rekan Pengganti', 'Target Colleague')}</th>
-                  <th className="py-3 px-4 font-bold">{tr('Tanggal Tukar', 'Dates')}</th>
-                  <th className="py-3 px-4 font-bold">{tr('Persetujuan Rekan', 'Peer Consent')}</th>
-                  <th className="py-3 px-4 font-bold">{tr('Status HR', 'HR Status')}</th>
-                  <th className="py-3 px-4 font-bold text-right">{tr('Aksi', 'Actions')}</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-100">
-                {swaps.length === 0 ? (
-                  <tr>
-                    <td colSpan={6} className="py-10 text-center text-slate-400">
-                      {tr('Belum ada pengajuan tukar shift.', 'No shift swap requests yet.')}
-                    </td>
-                  </tr>
-                ) : (
-                  swaps.map((sw) => (
-                    <tr key={sw.id}>
-                      <td className="py-3 px-4 font-bold text-slate-900">{sw.requester_name}</td>
-                      <td className="py-3 px-4 font-semibold text-slate-800">{sw.target_name}</td>
-                      <td className="py-3 px-4 font-mono">
-                        {formatDate(sw.requester_date)} ↔ {formatDate(sw.target_date)}
-                      </td>
-                      <td className="py-3 px-4 uppercase font-bold">{sw.target_status}</td>
-                      <td className="py-3 px-4 uppercase font-bold">{sw.hr_status}</td>
-                      <td className="py-3 px-4 text-right">
-                        {sw.hr_status === 'pending' && (
-                          <div className="inline-flex gap-1.5">
-                            <button
-                              type="button"
-                              onClick={() => handleReviewSwap(sw.id, 'approved')}
-                              className="bg-emerald-600 text-white font-bold px-2.5 py-1 rounded-lg hover:bg-emerald-700 cursor-pointer"
-                            >
-                              {tr('Setujui', 'Approve')}
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => handleReviewSwap(sw.id, 'rejected')}
-                              className="bg-rose-600 text-white font-bold px-2.5 py-1 rounded-lg hover:bg-rose-700 cursor-pointer"
-                            >
-                              {tr('Tolak', 'Reject')}
-                            </button>
-                          </div>
-                        )}
-                      </td>
-                    </tr>
-                  ))
-                )}
-              </tbody>
-            </table>
-          </div>
-        </div>
+        <Card>
+          <CardContent className="p-4 sm:p-5">
+            <DataTable
+              data={swaps}
+              getRowKey={(sw) => sw.id}
+              searchPlaceholder={tr('Cari pengaju atau rekan pengganti...', 'Search requester or colleague...')}
+              searchText={(sw) => `${sw.requester_name || ''} ${sw.target_name || ''} ${sw.requester_date || ''} ${sw.target_date || ''}`}
+              emptyMessage={tr('Belum ada pengajuan tukar shift.', 'No shift swap requests yet.')}
+              columns={[
+                {
+                  id: 'requester',
+                  header: tr('Pengaju', 'Requester'),
+                  sortValue: (sw) => sw.requester_name || '',
+                  cell: (sw) => <span className="font-semibold text-zinc-900">{sw.requester_name}</span>,
+                },
+                {
+                  id: 'target',
+                  header: tr('Rekan Pengganti', 'Target Colleague'),
+                  sortValue: (sw) => sw.target_name || '',
+                  cell: (sw) => <span className="font-medium text-zinc-800">{sw.target_name}</span>,
+                },
+                {
+                  id: 'dates',
+                  header: tr('Tanggal Tukar', 'Dates'),
+                  cell: (sw) => (
+                    <span className="font-mono text-xs">
+                      {formatDate(sw.requester_date)} ↔ {formatDate(sw.target_date)}
+                    </span>
+                  ),
+                },
+                {
+                  id: 'peer',
+                  header: tr('Persetujuan Rekan', 'Peer Consent'),
+                  cell: (sw) => (
+                    <Badge variant={sw.target_status === 'approved' ? 'success' : sw.target_status === 'rejected' ? 'destructive' : 'secondary'}>
+                      {sw.target_status}
+                    </Badge>
+                  ),
+                },
+                {
+                  id: 'hr',
+                  header: tr('Status HR', 'HR Status'),
+                  cell: (sw) => (
+                    <Badge variant={sw.hr_status === 'approved' ? 'success' : sw.hr_status === 'rejected' ? 'destructive' : 'warning'}>
+                      {sw.hr_status}
+                    </Badge>
+                  ),
+                },
+                {
+                  id: 'actions',
+                  header: tr('Aksi', 'Actions'),
+                  headerClassName: 'text-right',
+                  className: 'text-right',
+                  cell: (sw) =>
+                    sw.hr_status === 'pending' ? (
+                      <div className="inline-flex gap-1.5">
+                        <Button
+                          type="button"
+                          size="sm"
+                          className="h-7 px-2.5 text-xs bg-emerald-600 hover:bg-emerald-700"
+                          onClick={() => handleReviewSwap(sw.id, 'approved')}
+                        >
+                          {tr('Setujui', 'Approve')}
+                        </Button>
+                        <Button
+                          type="button"
+                          size="sm"
+                          variant="destructive"
+                          className="h-7 px-2.5 text-xs"
+                          onClick={() => handleReviewSwap(sw.id, 'rejected')}
+                        >
+                          {tr('Tolak', 'Reject')}
+                        </Button>
+                      </div>
+                    ) : null,
+                },
+              ]}
+            />
+          </CardContent>
+        </Card>
       )}
 
       {/* PATTERN MODAL */}

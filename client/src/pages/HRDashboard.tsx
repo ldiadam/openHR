@@ -109,15 +109,14 @@ export const HRDashboard: React.FC = () => {
   ].filter((m) => m.show);
 
   const metricSkeletons = (
-    <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
+    <div className="grid grid-cols-2 md:grid-cols-5 gap-3">
       {[0, 1, 2, 3, 4].map((index) => (
-        <div
-          key={index}
-          className="rounded-3xl border border-slate-200/80 bg-white p-4 shadow-2xs"
-        >
-          <div className="h-2.5 w-20 animate-pulse rounded bg-slate-200" />
-          <div className="mt-2.5 h-7 w-10 animate-pulse rounded bg-slate-200" />
-        </div>
+        <Card key={index}>
+          <CardContent className="p-4">
+            <div className="h-2.5 w-20 animate-pulse rounded bg-zinc-200" />
+            <div className="mt-2.5 h-7 w-10 animate-pulse rounded bg-zinc-200" />
+          </CardContent>
+        </Card>
       ))}
     </div>
   );
@@ -193,37 +192,39 @@ export const HRDashboard: React.FC = () => {
 
       {/* Contract Expiry Alerts (30 & 7 days warning) */}
       {contractAlerts.length > 0 && (
-        <div className="bg-amber-50 border-2 border-amber-300 rounded-3xl p-5 shadow-xs">
-          <div className="flex items-center gap-2 text-amber-900 font-bold text-sm mb-3">
-            <AlertTriangle size={18} className="text-amber-600" />
-            <span>{t.dashboard.contractAlerts} ({contractAlerts.length})</span>
-          </div>
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
-            {contractAlerts.map((a) => (
-              <div
-                key={a.id}
-                className={`p-3 rounded-2xl bg-white border flex items-center justify-between shadow-2xs ${
-                  a.severity === 'danger' ? 'border-rose-400' : 'border-amber-300'
-                }`}
-              >
-                <div>
-                  <h4 className="font-bold text-xs text-slate-900">{a.full_name}</h4>
-                  <p className="text-[11px] text-slate-500">
-                    {a.job_title} • {a.employment_status}
-                  </p>
-                  <p className="text-[10px] text-slate-400 mt-0.5">
-                    {t.employees.contractEnd}: {formatDate(a.contract_end_date)}
-                  </p>
-                </div>
-                <span className="text-[10px] font-bold">
+        <Card className="border-amber-300 bg-amber-50/70">
+          <CardHeader className="pb-3">
+            <CardTitle className="flex items-center gap-2 text-amber-900 text-sm">
+              <AlertTriangle size={16} className="text-amber-600" />
+              <span>{t.dashboard.contractAlerts} ({contractAlerts.length})</span>
+            </CardTitle>
+          </CardHeader>
+          <CardContent>
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
+              {contractAlerts.map((a) => (
+                <div
+                  key={a.id}
+                  className={`p-3 rounded-lg bg-white border flex items-center justify-between ${
+                    a.severity === 'danger' ? 'border-rose-300' : 'border-amber-200'
+                  }`}
+                >
+                  <div>
+                    <h4 className="font-semibold text-xs text-zinc-900">{a.full_name}</h4>
+                    <p className="text-[11px] text-zinc-500">
+                      {a.job_title} • {a.employment_status}
+                    </p>
+                    <p className="text-[10px] text-zinc-400 mt-0.5">
+                      {t.employees.contractEnd}: {formatDate(a.contract_end_date)}
+                    </p>
+                  </div>
                   <Badge variant={a.severity === 'danger' ? 'destructive' : 'warning'}>
                     {a.days_left} {t.employees.daysRemaining}
                   </Badge>
-                </span>
-              </div>
-            ))}
-          </div>
-        </div>
+                </div>
+              ))}
+            </div>
+          </CardContent>
+        </Card>
       )}
 
       {/* Today's Attendance Metric Cards */}

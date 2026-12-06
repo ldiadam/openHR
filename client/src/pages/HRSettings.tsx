@@ -28,6 +28,9 @@ import { useLanguage } from '../context/LanguageContext';
 import { useCompany } from '../context/CompanyContext';
 import { LocationPickerMap } from '../components/LocationPickerMap';
 import { FormTemplatesManager } from '../components/FormTemplatesManager';
+import { Badge } from '@/components/ui/badge';
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import { DataTable } from '@/components/ui/data-table';
 import {
   DEFAULT_PRIMARY_COLOR,
   generateThemePalette,
@@ -648,21 +651,23 @@ export const HRSettings: React.FC = () => {
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-3 rounded-3xl border border-slate-200/80 bg-white px-6 py-5 shadow-2xs">
-        <div className="flex items-center gap-3.5">
-          <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-slate-900 text-white shadow-xs">
-            <Settings size={20} />
+      <Card>
+        <CardContent className="flex flex-wrap items-center justify-between gap-3 px-6 py-5">
+          <div className="flex items-center gap-3.5">
+            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-zinc-900 text-white shadow-2xs">
+              <Settings size={18} />
+            </div>
+            <div>
+              <h1 className="text-xl font-bold tracking-tight text-zinc-950">{t.settings.title}</h1>
+              <p className="text-xs text-zinc-500">{t.settings.subtitle}</p>
+            </div>
           </div>
-          <div>
-            <h1 className="text-xl font-black tracking-tight text-slate-900">{t.settings.title}</h1>
-            <p className="text-xs text-slate-500">{t.settings.subtitle}</p>
-          </div>
-        </div>
-        <div className="inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs font-bold text-slate-700">
-          <activeNavMeta.icon size={14} className="text-blue-600" />
-          <span>{activeNavMeta.label}</span>
-        </div>
-      </div>
+          <Badge variant="outline" className="gap-2 px-3 py-1.5 text-xs font-semibold">
+            <activeNavMeta.icon size={14} className="text-zinc-700" />
+            <span>{activeNavMeta.label}</span>
+          </Badge>
+        </CardContent>
+      </Card>
 
       {msg && (
         <div
@@ -701,7 +706,7 @@ export const HRSettings: React.FC = () => {
 
       <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-[264px_1fr]">
         {/* Desktop Grouped Sidebar */}
-        <aside className="hidden rounded-3xl border border-slate-200/80 bg-white p-3 shadow-2xs lg:sticky lg:top-6 lg:block">
+        <Card className="hidden p-3 lg:sticky lg:top-20 lg:block">
           <div className="space-y-4">
             {settingsNavGroups.map((group) => (
               <div key={group.groupLabel} className="space-y-1">
@@ -742,7 +747,7 @@ export const HRSettings: React.FC = () => {
               </div>
             ))}
           </div>
-        </aside>
+        </Card>
 
         <div className="min-w-0 space-y-6">
 
@@ -2914,40 +2919,62 @@ export const HRSettings: React.FC = () => {
 
       {/* TAB 4: AUDIT LOGS */}
       {!loading && activeTab === 'audit' && (
-        <div className="bg-white rounded-3xl border border-slate-200/80 shadow-2xs overflow-hidden">
-          <div className="p-4 border-b border-slate-100 flex items-center justify-between">
-            <h3 className="font-bold text-sm text-slate-900">{tr('Jejak Audit Sistem (Audit Log)', 'System Audit Trail (Audit Log)')}</h3>
-            <span className="text-xs text-slate-400">{tr('Pencatatan perubahan gaji, koreksi presensi, dan penguncian payroll', 'Record of salary changes, attendance corrections, and payroll locking')}</span>
-          </div>
-          <div className="overflow-x-auto">
-            <table className="w-full text-left text-xs text-slate-600">
-              <thead className="bg-slate-50 text-[11px] uppercase tracking-wider text-slate-500 border-b border-slate-200">
-                <tr>
-                  <th className="py-3 px-4 font-bold">{tr('Waktu', 'Time')}</th>
-                  <th className="py-3 px-4 font-bold">{tr('Pengguna', 'User')}</th>
-                  <th className="py-3 px-4 font-bold">{tr('Aksi', 'Action')}</th>
-                  <th className="py-3 px-4 font-bold">{tr('Entitas', 'Entity')}</th>
-                  <th className="py-3 px-4 font-bold">{tr('Detail Perubahan', 'Change Details')}</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-100">
-                {auditLogs.map((log) => (
-                  <tr key={log.id}>
-                    <td className="py-3 px-4 text-slate-400 font-mono text-[11px]">
+        <Card>
+          <CardHeader className="border-b border-zinc-100 pb-4">
+            <CardTitle className="text-sm">{tr('Jejak Audit Sistem (Audit Log)', 'System Audit Trail (Audit Log)')}</CardTitle>
+            <CardDescription className="text-xs">
+              {tr('Pencatatan perubahan gaji, koreksi presensi, dan penguncian payroll', 'Record of salary changes, attendance corrections, and payroll locking')}
+            </CardDescription>
+          </CardHeader>
+          <CardContent className="p-4 sm:p-5">
+            <DataTable
+              data={auditLogs}
+              getRowKey={(log) => log.id}
+              searchPlaceholder={tr('Cari pengguna, aksi, atau entitas...', 'Search user, action, or entity...')}
+              searchText={(log) => `${log.user_email || ''} ${log.action || ''} ${log.entity_type || ''} ${log.new_values || ''} ${log.old_values || ''}`}
+              emptyMessage={tr('Belum ada log audit.', 'No audit logs yet.')}
+              columns={[
+                {
+                  id: 'time',
+                  header: tr('Waktu', 'Time'),
+                  sortValue: (log) => log.created_at || '',
+                  cell: (log) => (
+                    <span className="text-zinc-500 font-mono text-[11px] whitespace-nowrap">
                       {new Date(log.created_at).toLocaleString('id-ID')}
-                    </td>
-                    <td className="py-3 px-4 font-bold text-slate-800">{log.user_email || 'System'}</td>
-                    <td className="py-3 px-4 font-semibold text-blue-600">{log.action}</td>
-                    <td className="py-3 px-4 text-slate-700">{log.entity_type}</td>
-                    <td className="py-3 px-4 font-mono text-[10px] text-slate-500 max-w-xs truncate">
+                    </span>
+                  ),
+                },
+                {
+                  id: 'user',
+                  header: tr('Pengguna', 'User'),
+                  sortValue: (log) => log.user_email || '',
+                  cell: (log) => <span className="font-semibold text-zinc-900">{log.user_email || 'System'}</span>,
+                },
+                {
+                  id: 'action',
+                  header: tr('Aksi', 'Action'),
+                  sortValue: (log) => log.action || '',
+                  cell: (log) => <Badge variant="info" className="font-mono text-[10px]">{log.action}</Badge>,
+                },
+                {
+                  id: 'entity',
+                  header: tr('Entitas', 'Entity'),
+                  sortValue: (log) => log.entity_type || '',
+                  cell: (log) => <span className="text-zinc-700">{log.entity_type}</span>,
+                },
+                {
+                  id: 'details',
+                  header: tr('Detail Perubahan', 'Change Details'),
+                  cell: (log) => (
+                    <span className="font-mono text-[10px] text-zinc-500 max-w-xs block truncate">
                       {log.new_values || log.old_values || '-'}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        </div>
+                    </span>
+                  ),
+                },
+              ]}
+            />
+          </CardContent>
+        </Card>
       )}
         </div>
       </div>

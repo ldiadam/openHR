@@ -14,6 +14,10 @@ import { PageSkeleton } from '../components/Skeleton';
 import { useLanguage } from '../context/LanguageContext';
 import { useCompany } from '../context/CompanyContext';
 import { generateCombinedReceiptsPdf, ClaimItemForPdf } from '../utils/claimPdf';
+import { Button } from '@/components/ui/button';
+import { Badge } from '@/components/ui/badge';
+import { Card, CardContent } from '@/components/ui/card';
+import { DataTable } from '@/components/ui/data-table';
 
 export const HRKasbon: React.FC = () => {
   const { t, tr, formatDate, formatCurrency } = useLanguage();
@@ -295,124 +299,148 @@ export const HRKasbon: React.FC = () => {
         )}
       </div>
 
-      {/* Reimbursements Table */}
-      <div className="bg-white rounded-3xl border border-slate-200/80 shadow-2xs overflow-hidden">
-        <div className="overflow-x-auto">
-          <table className="w-full text-left text-xs text-slate-600">
-            <thead className="bg-slate-50 text-[11px] uppercase tracking-wider text-slate-500 border-b border-slate-200">
-              <tr>
-                <th className="py-3 px-4 font-bold">{tr('Tanggal', 'Date')}</th>
-                <th className="py-3 px-4 font-bold">{tr('Karyawan', 'Employee')}</th>
-                <th className="py-3 px-4 font-bold">{tr('Kategori', 'Category')}</th>
-                <th className="py-3 px-4 font-bold">{tr('Deskripsi', 'Description')}</th>
-                <th className="py-3 px-4 font-bold">{tr('Nominal', 'Amount')}</th>
-                <th className="py-3 px-4 font-bold">{tr('Remarks / Ref', 'Remarks / Ref')}</th>
-                <th className="py-3 px-4 font-bold">{tr('Bukti Struk', 'Receipt Proof')}</th>
-                <th className="py-3 px-4 font-bold">{tr('Status', 'Status')}</th>
-                <th className="py-3 px-4 font-bold text-right">{tr('Aksi', 'Action')}</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-slate-100">
-              {loading ? (
-                <tr>
-                  <td colSpan={9} className="py-8 text-center text-xs text-slate-400">
-                    {tr('Memuat data klaim...', 'Loading claim data...')}
-                  </td>
-                </tr>
-              ) : reimbursements.length === 0 ? (
-                <tr>
-                  <td colSpan={9} className="py-8 text-center text-xs text-slate-400">
-                    {tr('Tidak ada klaim pengeluaran pada filter yang dipilih.', 'No expense claims match the selected filter.')}
-                  </td>
-                </tr>
-              ) : (
-                reimbursements.map((r, idx) => (
-                  <tr key={r.id} className="hover:bg-slate-50/50 transition">
-                    <td className="py-3 px-4 font-medium text-slate-700 whitespace-nowrap">
-                      {formatDate(r.expense_date || r.created_at)}
-                    </td>
-                    <td className="py-3 px-4">
-                      <div className="font-bold text-slate-900">{r.full_name}</div>
-                      <div className="text-[10px] text-slate-400 font-mono">{r.nik}</div>
-                    </td>
-                    <td className="py-3 px-4 font-semibold text-slate-800">
-                      <span className="bg-slate-100 px-2 py-0.5 rounded border border-slate-200">
-                        {r.category}
-                      </span>
-                    </td>
-                    <td className="py-3 px-4 text-slate-800 max-w-xs">{r.description}</td>
-                    <td className="py-3 px-4 font-black text-emerald-700 whitespace-nowrap">
-                      {formatCurrency(r.amount)}
-                    </td>
-                    <td className="py-3 px-4 max-w-xs">
+      {/* Reimbursements DataTable */}
+      <Card>
+        <CardContent className="p-4 sm:p-5">
+          {loading ? (
+            <div className="py-8 text-center text-xs text-zinc-400">
+              {tr('Memuat data klaim...', 'Loading claim data...')}
+            </div>
+          ) : (
+            <DataTable
+              data={reimbursements}
+              getRowKey={(r) => r.id}
+              searchPlaceholder={tr('Cari karyawan, kategori, atau deskripsi...', 'Search employee, category, or description...')}
+              searchText={(r) => `${r.full_name || ''} ${r.nik || ''} ${r.category || ''} ${r.description || ''} ${r.remarks || ''} ${r.cost_centre || ''}`}
+              emptyMessage={tr('Tidak ada klaim pengeluaran pada filter yang dipilih.', 'No expense claims match the selected filter.')}
+              columns={[
+                {
+                  id: 'date',
+                  header: tr('Tanggal', 'Date'),
+                  sortValue: (r) => r.expense_date || r.created_at || '',
+                  cell: (r) => <span className="whitespace-nowrap text-zinc-700">{formatDate(r.expense_date || r.created_at)}</span>,
+                },
+                {
+                  id: 'employee',
+                  header: tr('Karyawan', 'Employee'),
+                  sortValue: (r) => r.full_name || '',
+                  cell: (r) => (
+                    <div>
+                      <div className="font-semibold text-zinc-900">{r.full_name}</div>
+                      <div className="text-[10px] text-zinc-400 font-mono">{r.nik}</div>
+                    </div>
+                  ),
+                },
+                {
+                  id: 'category',
+                  header: tr('Kategori', 'Category'),
+                  sortValue: (r) => r.category || '',
+                  cell: (r) => <Badge variant="secondary">{r.category}</Badge>,
+                },
+                {
+                  id: 'description',
+                  header: tr('Deskripsi', 'Description'),
+                  cell: (r) => <span className="text-zinc-800 max-w-xs block">{r.description}</span>,
+                },
+                {
+                  id: 'amount',
+                  header: tr('Nominal', 'Amount'),
+                  sortValue: (r) => Number(r.amount || 0),
+                  cell: (r) => <span className="font-bold text-emerald-700 whitespace-nowrap">{formatCurrency(r.amount)}</span>,
+                },
+                {
+                  id: 'remarks',
+                  header: tr('Remarks / Ref', 'Remarks / Ref'),
+                  cell: (r) => (
+                    <div className="max-w-xs">
                       {r.remarks && <p className="text-[11px] text-blue-700 font-medium">"{r.remarks}"</p>}
                       {r.cost_centre && (
-                        <p className="text-[10px] text-slate-500">
+                        <p className="text-[10px] text-zinc-500">
                           {r.cost_centre} {r.project_ref ? `| ${r.project_ref}` : ''}
                         </p>
                       )}
-                    </td>
-                    <td className="py-3 px-4 whitespace-nowrap">
-                      {r.has_receipt && r.receipt_url ? (
-                        <button
-                          type="button"
-                          onClick={() => setPreviewPhoto(r.receipt_url)}
-                          className="inline-flex items-center gap-1 bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-300 px-2 py-1 rounded-lg font-bold text-[11px] transition cursor-pointer"
+                    </div>
+                  ),
+                },
+                {
+                  id: 'receipt',
+                  header: tr('Bukti Struk', 'Receipt Proof'),
+                  cell: (r) =>
+                    r.has_receipt && r.receipt_url ? (
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="outline"
+                        className="h-7 px-2 text-[11px] text-emerald-700 border-emerald-200 hover:bg-emerald-50"
+                        onClick={() => setPreviewPhoto(r.receipt_url)}
+                      >
+                        <Eye size={12} />
+                        <span>{tr('Lihat Struk', 'View Receipt')}</span>
+                      </Button>
+                    ) : (
+                      <span className="text-zinc-400 text-[11px] italic">{tr('Tidak ada struk', 'No receipt')}</span>
+                    ),
+                },
+                {
+                  id: 'status',
+                  header: 'Status',
+                  sortValue: (r) => r.status || '',
+                  cell: (r) => reimbStatusBadge(r),
+                },
+                {
+                  id: 'actions',
+                  header: tr('Aksi', 'Action'),
+                  headerClassName: 'text-right',
+                  className: 'text-right',
+                  cell: (r) =>
+                    r.status === 'pending' ? (
+                      <div className="flex justify-end gap-1.5">
+                        <Button
+                          size="sm"
+                          className="h-7 px-2.5 text-xs bg-emerald-600 hover:bg-emerald-700"
+                          onClick={() => handleReviewReimb(r.id, 'approved')}
                         >
-                          <Eye size={13} />
-                          <span>{tr('Lihat Struk', 'View Receipt')}</span>
-                        </button>
-                      ) : (
-                        <span className="text-slate-400 text-[11px] italic">{tr('Tidak ada struk', 'No receipt')}</span>
-                      )}
-                    </td>
-                    <td className="py-3 px-4 whitespace-nowrap">{reimbStatusBadge(r)}</td>
-                    <td className="py-3 px-4 text-right whitespace-nowrap">
-                      {r.status === 'pending' ? (
-                        <div className="flex justify-end gap-1.5">
-                          <button
-                            onClick={() => handleReviewReimb(r.id, 'approved')}
-                            className="bg-emerald-600 hover:bg-emerald-700 text-white font-bold px-2.5 py-1 rounded-lg text-xs cursor-pointer shadow-xs"
-                          >
-                            {tr('Setujui', 'Approve')}
-                          </button>
-                          <button
-                            onClick={() => handleReviewReimb(r.id, 'rejected')}
-                            className="bg-rose-600 hover:bg-rose-700 text-white font-bold px-2.5 py-1 rounded-lg text-xs cursor-pointer shadow-xs"
-                          >
-                            {tr('Tolak', 'Reject')}
-                          </button>
-                        </div>
-                      ) : r.status === 'approved' ? (
-                        <div className="flex justify-end gap-1.5">
-                          <button
-                            type="button"
-                            onClick={() => {
-                              const empName = (r.full_name || 'Staff').replace(/\s+/g, '_');
-                              const filename = `Claim_Expenses_${empName}_${selectedMonth || 'All'}.xlsx`;
-                              downloadFile(
-                                `/kasbon/claims/export-excel?employee_id=${r.employee_id}&month=${selectedMonth}&status=approved&include_salary=${includeSalary ? 'true' : 'false'}`,
-                                filename
-                              );
-                            }}
-                            title={`${tr('Unduh Claim Sheet Excel', 'Download Claim Sheet Excel')} (${r.full_name})`}
-                            className="inline-flex items-center gap-1 bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-300 px-2 py-1 rounded-lg font-bold text-[11px] transition cursor-pointer"
-                          >
-                            <FileSpreadsheet size={13} />
-                            <span>{tr('Claim Excel', 'Claim Excel')}</span>
-                          </button>
-                        </div>
-                      ) : (
-                        <span className="text-[11px] text-slate-400">-</span>
-                      )}
-                    </td>
-                  </tr>
-                ))
-              )}
-            </tbody>
-          </table>
-        </div>
-      </div>
+                          {tr('Setujui', 'Approve')}
+                        </Button>
+                        <Button
+                          size="sm"
+                          variant="destructive"
+                          className="h-7 px-2.5 text-xs"
+                          onClick={() => handleReviewReimb(r.id, 'rejected')}
+                        >
+                          {tr('Tolak', 'Reject')}
+                        </Button>
+                      </div>
+                    ) : r.status === 'approved' ? (
+                      <div className="flex justify-end">
+                        <Button
+                          type="button"
+                          size="sm"
+                          variant="outline"
+                          className="h-7 px-2 text-[11px] text-emerald-700 border-emerald-200 hover:bg-emerald-50"
+                          onClick={() => {
+                            const empName = (r.full_name || 'Staff').replace(/\s+/g, '_');
+                            const filename = `Claim_Expenses_${empName}_${selectedMonth || 'All'}.xlsx`;
+                            downloadFile(
+                              `/kasbon/claims/export-excel?employee_id=${r.employee_id}&month=${selectedMonth}&status=approved&include_salary=${includeSalary ? 'true' : 'false'}`,
+                              filename
+                            );
+                          }}
+                          title={`${tr('Unduh Claim Sheet Excel', 'Download Claim Sheet Excel')} (${r.full_name})`}
+                        >
+                          <FileSpreadsheet size={12} />
+                          <span>Claim Excel</span>
+                        </Button>
+                      </div>
+                    ) : (
+                      <span className="text-[11px] text-zinc-400">-</span>
+                    ),
+                },
+              ]}
+            />
+          )}
+        </CardContent>
+      </Card>
 
       {/* Image Preview Modal */}
       {previewPhoto && (

@@ -2,6 +2,8 @@ import React, { useEffect, useRef, useState } from 'react';
 import { Monitor, QrCode, Camera, CheckCircle2, AlertCircle, LogIn, LogOut, RotateCcw } from 'lucide-react';
 import { apiFetch } from '../api';
 import { useLanguage } from '../context/LanguageContext';
+import { Button } from '@/components/ui/button';
+import { Card, CardContent } from '@/components/ui/card';
 
 export const KioskPage: React.FC = () => {
   const { tr } = useLanguage();
@@ -135,16 +137,17 @@ export const KioskPage: React.FC = () => {
 
       <div className="grid grid-cols-1 md:grid-cols-12 gap-6">
         {/* Camera Preview */}
-        <div className="md:col-span-5 bg-white rounded-3xl border border-slate-200 p-4 space-y-3 shadow-xs">
-          <div className="flex items-center justify-between text-xs font-bold text-slate-600">
+        <Card className="md:col-span-5">
+          <CardContent className="p-4 space-y-3">
+          <div className="flex items-center justify-between text-xs font-semibold text-zinc-600">
             <span className="inline-flex items-center gap-1.5">
               <Camera size={15} /> {tr('Kamera Verifikasi', 'Verification Camera')}
             </span>
-            <button type="button" onClick={capturePhoto} className="text-blue-600 hover:underline cursor-pointer">
+            <Button type="button" variant="link" size="sm" className="h-auto p-0" onClick={capturePhoto}>
               {tr('Ambil Foto', 'Snap Photo')}
-            </button>
+            </Button>
           </div>
-          <div className="aspect-square rounded-2xl overflow-hidden bg-slate-900 relative flex items-center justify-center">
+          <div className="aspect-square rounded-xl overflow-hidden bg-zinc-900 relative flex items-center justify-center">
             {photoBase64 ? (
               <img src={photoBase64} alt="Captured" className="w-full h-full object-cover" />
             ) : (
@@ -152,18 +155,22 @@ export const KioskPage: React.FC = () => {
             )}
           </div>
           {photoBase64 && (
-            <button
+            <Button
               type="button"
+              variant="outline"
+              size="sm"
+              className="w-full"
               onClick={() => setPhotoBase64(null)}
-              className="w-full rounded-xl border border-slate-200 py-1.5 text-xs font-semibold text-slate-600 hover:bg-slate-50 cursor-pointer"
             >
               {tr('Ulangi Foto', 'Retake Photo')}
-            </button>
+            </Button>
           )}
-        </div>
+          </CardContent>
+        </Card>
 
         {/* Scanner / Input */}
-        <div className="md:col-span-7 bg-white rounded-3xl border border-slate-200 p-6 space-y-5 shadow-xs">
+        <Card className="md:col-span-7">
+          <CardContent className="p-6 space-y-5">
           <form onSubmit={handleLookup} className="space-y-3">
             <label className="block text-xs font-bold text-slate-700">
               {tr('NIK Karyawan / URL QR ID Card', 'Employee NIK / ID Card QR String')}
@@ -253,7 +260,8 @@ export const KioskPage: React.FC = () => {
               </div>
             </div>
           )}
-        </div>
+          </CardContent>
+        </Card>
       </div>
     </div>
   );

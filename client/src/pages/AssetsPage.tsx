@@ -5,6 +5,17 @@ import { apiFetch } from '../api';
 import { useAuth } from '../context/AuthContext';
 import { EssSubpageShell } from '../components/EssSubpageShell';
 import { useLanguage } from '../context/LanguageContext';
+import { Button } from '@/components/ui/button';
+import { Badge } from '@/components/ui/badge';
+import { Card, CardContent } from '@/components/ui/card';
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from '@/components/ui/table';
 
 export const AssetsPage: React.FC = () => {
   const { user } = useAuth();
@@ -320,62 +331,66 @@ export const AssetsPage: React.FC = () => {
           )}
         </div>
       ) : (
-      <div className="overflow-x-auto rounded-2xl border border-slate-200 bg-white">
-        <table className="w-full text-left text-xs">
-          <thead className="bg-slate-50 text-[11px] font-bold uppercase text-slate-500">
-            <tr>
-              <th className="px-4 py-3">Tag</th>
-              <th className="px-4 py-3">{tr('Nama Aset', 'Asset')}</th>
-              <th className="px-4 py-3">{tr('Kategori', 'Category')}</th>
-              <th className="px-4 py-3">Serial</th>
-              <th className="px-4 py-3">{tr('Pemegang', 'Holder')}</th>
-              <th className="px-4 py-3">Status</th>
-              {canManage && <th className="px-4 py-3 text-right">{tr('Aksi', 'Action')}</th>}
-            </tr>
-          </thead>
-          <tbody className="divide-y divide-slate-100">
-            {loading ? (
-              Array.from({ length: 4 }).map((_, i) => (
-                <tr key={i} className="animate-pulse">
-                  <td colSpan={canManage ? 7 : 6} className="px-4 py-3"><div className="h-4 rounded bg-slate-100" /></td>
-                </tr>
-              ))
-            ) : assets.length === 0 ? (
-              <tr><td colSpan={canManage ? 7 : 6} className="p-8 text-center text-slate-400">{tr('Belum ada data aset.', 'No assets found.')}</td></tr>
-            ) : (
-              assets.map((a) => (
-                <tr key={a.id} onClick={() => openDetail(a.id)} className={canManage ? 'cursor-pointer hover:bg-slate-50' : ''}>
-                  <td className="px-4 py-3 font-mono font-bold text-slate-800">{a.asset_tag}</td>
-                  <td className="px-4 py-3 font-semibold text-slate-900">{a.name}</td>
-                  <td className="px-4 py-3 uppercase text-slate-500">{a.category}</td>
-                  <td className="px-4 py-3 font-mono text-slate-500">{a.serial_number || '-'}</td>
-                  <td className="px-4 py-3">{a.holder_name || (canManage ? '-' : user?.name)}</td>
-                  <td className="px-4 py-3">
-                    <span className={`rounded-full px-2.5 py-0.5 text-[10px] font-bold uppercase ${statusBadge[a.status] || statusBadge.available}`}>{a.status}</span>
-                  </td>
-                  {canManage && (
-                    <td className="px-4 py-3 text-right" onClick={(e) => e.stopPropagation()}>
-                      <div className="inline-flex items-center gap-1.5">
-                        <button type="button" onClick={() => openEdit(a)} className="rounded-lg border border-slate-200 p-1.5 text-slate-500 hover:bg-slate-100" title={tr('Ubah', 'Edit')}><Pencil size={12} /></button>
-                        <button type="button" onClick={() => handleDelete(a)} className="rounded-lg border border-slate-200 p-1.5 text-slate-500 hover:bg-rose-50 hover:text-rose-600" title={tr('Hapus', 'Delete')}><Trash2 size={12} /></button>
-                        {a.status === 'available' ? (
-                          <button type="button" onClick={() => setAssignTarget(a)} className="inline-flex items-center gap-1 rounded-lg bg-blue-600 px-2.5 py-1 text-[11px] font-bold text-white hover:bg-blue-700">
-                            <UserPlus size={12} /> {tr('Serahkan', 'Assign')}
-                          </button>
-                        ) : a.status === 'assigned' ? (
-                          <button type="button" onClick={() => handleReturn(a.id)} className="inline-flex items-center gap-1 rounded-lg border border-slate-300 bg-white px-2.5 py-1 text-[11px] font-bold text-slate-700 hover:bg-slate-50">
-                            <RotateCcw size={12} /> {tr('Kembalikan', 'Return')}
-                          </button>
-                        ) : null}
-                      </div>
-                    </td>
-                  )}
-                </tr>
-              ))
-            )}
-          </tbody>
-        </table>
-      </div>
+      <Card>
+        <CardContent className="p-0 overflow-x-auto">
+          <Table>
+            <TableHeader>
+              <TableRow>
+                <TableHead className="px-4">Tag</TableHead>
+                <TableHead className="px-4">{tr('Nama Aset', 'Asset')}</TableHead>
+                <TableHead className="px-4">{tr('Kategori', 'Category')}</TableHead>
+                <TableHead className="px-4">Serial</TableHead>
+                <TableHead className="px-4">{tr('Pemegang', 'Holder')}</TableHead>
+                <TableHead className="px-4">Status</TableHead>
+                {canManage && <TableHead className="px-4 text-right">{tr('Aksi', 'Action')}</TableHead>}
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {loading ? (
+                Array.from({ length: 4 }).map((_, i) => (
+                  <TableRow key={i} className="animate-pulse">
+                    <TableCell colSpan={canManage ? 7 : 6} className="px-4 py-3"><div className="h-4 rounded bg-zinc-100" /></TableCell>
+                  </TableRow>
+                ))
+              ) : assets.length === 0 ? (
+                <TableRow><TableCell colSpan={canManage ? 7 : 6} className="p-8 text-center text-zinc-400">{tr('Belum ada data aset.', 'No assets found.')}</TableCell></TableRow>
+              ) : (
+                assets.map((a) => (
+                  <TableRow key={a.id} onClick={() => openDetail(a.id)} className={canManage ? 'cursor-pointer' : ''}>
+                    <TableCell className="px-4 font-mono font-semibold text-zinc-800">{a.asset_tag}</TableCell>
+                    <TableCell className="px-4 font-semibold text-zinc-900">{a.name}</TableCell>
+                    <TableCell className="px-4 uppercase text-zinc-500">{a.category}</TableCell>
+                    <TableCell className="px-4 font-mono text-zinc-500">{a.serial_number || '-'}</TableCell>
+                    <TableCell className="px-4">{a.holder_name || (canManage ? '-' : user?.name)}</TableCell>
+                    <TableCell className="px-4">
+                      <Badge variant={a.status === 'available' ? 'success' : a.status === 'assigned' ? 'info' : 'warning'} className="uppercase text-[10px]">
+                        {a.status}
+                      </Badge>
+                    </TableCell>
+                    {canManage && (
+                      <TableCell className="px-4 text-right" onClick={(e) => e.stopPropagation()}>
+                        <div className="inline-flex items-center gap-1.5">
+                          <Button type="button" size="sm" variant="outline" className="h-7 w-7 p-0" onClick={() => openEdit(a)} title={tr('Ubah', 'Edit')}><Pencil size={12} /></Button>
+                          <Button type="button" size="sm" variant="outline" className="h-7 w-7 p-0 text-rose-600 hover:bg-rose-50" onClick={() => handleDelete(a)} title={tr('Hapus', 'Delete')}><Trash2 size={12} /></Button>
+                          {a.status === 'available' ? (
+                            <Button type="button" size="sm" className="h-7 px-2.5 text-[11px]" onClick={() => setAssignTarget(a)}>
+                              <UserPlus size={12} /> {tr('Serahkan', 'Assign')}
+                            </Button>
+                          ) : a.status === 'assigned' ? (
+                            <Button type="button" size="sm" variant="outline" className="h-7 px-2.5 text-[11px]" onClick={() => handleReturn(a.id)}>
+                              <RotateCcw size={12} /> {tr('Kembalikan', 'Return')}
+                            </Button>
+                          ) : null}
+                        </div>
+                      </TableCell>
+                    )}
+                  </TableRow>
+                ))
+              )}
+            </TableBody>
+          </Table>
+        </CardContent>
+      </Card>
       )}
 
       {/* Add / Edit Asset Modal */}

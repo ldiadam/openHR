@@ -4,6 +4,9 @@ import { UserMinus, Plus, CheckSquare, Square, AlertTriangle, CheckCircle2, Tras
 import { jsPDF } from 'jspdf';
 import { apiFetch } from '../api';
 import { useLanguage } from '../context/LanguageContext';
+import { Button } from '@/components/ui/button';
+import { Badge } from '@/components/ui/badge';
+import { Card, CardContent } from '@/components/ui/card';
 
 export const OffboardingPage: React.FC = () => {
   const { tr } = useLanguage();
@@ -176,9 +179,9 @@ export const OffboardingPage: React.FC = () => {
             {tr('Pantau pengembalian aset, serah-terima tugas, pelunasan kasbon, dan sertifikat clearance PDF.', 'Track asset return, task handover, kasbon settlement, and clearance PDF.')}
           </p>
         </div>
-        <button type="button" onClick={() => setShowNew(true)} className="inline-flex items-center gap-1.5 rounded-xl bg-slate-900 px-4 py-2.5 text-xs font-bold text-white hover:bg-slate-800">
+        <Button type="button" onClick={() => setShowNew(true)}>
           <Plus size={15} /> {tr('Mulai Offboarding', 'Initiate Offboarding')}
-        </button>
+        </Button>
       </div>
 
       {notice && (
@@ -198,32 +201,34 @@ export const OffboardingPage: React.FC = () => {
           cases.map((c) => {
             const hasBlockers = c.blockers.unreturnedAssets > 0 || c.blockers.openTasks > 0 || c.blockers.kasbonBalance > 0;
             return (
-              <div key={c.id} onClick={() => openCase(c.id)} className="cursor-pointer rounded-2xl border border-slate-200 bg-white p-4 hover:border-blue-300">
-                <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
-                  <div>
-                    <div className="flex items-center gap-2">
-                      <span className="font-mono text-[11px] font-bold text-slate-500">{c.nik}</span>
-                      <span className="text-sm font-bold text-slate-900">{c.full_name}</span>
-                      <span className={`rounded-full px-2 py-0.5 text-[10px] font-bold uppercase ${c.status === 'completed' ? 'bg-emerald-100 text-emerald-700' : 'bg-amber-100 text-amber-800'}`}>
-                        {c.status}
-                      </span>
+              <Card key={c.id} onClick={() => openCase(c.id)} className="cursor-pointer hover:border-zinc-400 transition">
+                <CardContent className="p-4">
+                  <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+                    <div>
+                      <div className="flex items-center gap-2">
+                        <span className="font-mono text-[11px] font-semibold text-zinc-500">{c.nik}</span>
+                        <span className="text-sm font-semibold text-zinc-900">{c.full_name}</span>
+                        <Badge variant={c.status === 'completed' ? 'success' : 'warning'} className="uppercase text-[10px]">
+                          {c.status}
+                        </Badge>
+                      </div>
+                      <p className="text-xs text-zinc-500 mt-0.5">
+                        {c.job_title} · {c.department_name || '-'} · {tr('Hari Terakhir', 'Last Day')}: <strong>{c.last_working_day}</strong>
+                      </p>
                     </div>
-                    <p className="text-xs text-slate-500">
-                      {c.job_title} · {c.department_name || '-'} · {tr('Hari Terakhir', 'Last Day')}: <strong>{c.last_working_day}</strong>
-                    </p>
+                    <div className="flex flex-wrap items-center gap-2 text-[11px]">
+                      {hasBlockers && c.status !== 'completed' && (
+                        <Badge variant="destructive" className="gap-1">
+                          <AlertTriangle size={12} /> {c.blockers.unreturnedAssets} assets · {c.blockers.openTasks} tasks
+                        </Badge>
+                      )}
+                      <Badge variant="secondary">
+                        Checklist {c.completed_items}/{c.total_items}
+                      </Badge>
+                    </div>
                   </div>
-                  <div className="flex flex-wrap items-center gap-2 text-[11px]">
-                    {hasBlockers && c.status !== 'completed' && (
-                      <span className="inline-flex items-center gap-1 rounded-full bg-rose-50 px-2.5 py-1 font-bold text-rose-700">
-                        <AlertTriangle size={12} /> {c.blockers.unreturnedAssets} assets · {c.blockers.openTasks} tasks
-                      </span>
-                    )}
-                    <span className="rounded-full bg-slate-100 px-2.5 py-1 font-bold text-slate-700">
-                      Checklist {c.completed_items}/{c.total_items}
-                    </span>
-                  </div>
-                </div>
-              </div>
+                </CardContent>
+              </Card>
             );
           })
         )}

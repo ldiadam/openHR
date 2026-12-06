@@ -18,6 +18,8 @@ import {
 import { apiFetch, formatRupiah } from '../api';
 import { useLanguage } from '../context/LanguageContext';
 import { OrgChartView } from '../components/OrgChartView';
+import { Button } from '@/components/ui/button';
+import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import {
   ApprovalScope,
   DEFAULT_LEVEL_BYPASS,
@@ -326,34 +328,23 @@ export const LevelBuilder: React.FC = () => {
         </div>
 
         <div className="flex items-center gap-2">
-          <div className="inline-flex rounded-xl bg-slate-100 p-1">
-            <button
-              onClick={() => setActiveTab('levels')}
-              className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors ${
-                activeTab === 'levels' ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-600 hover:text-slate-900'
-              }`}
-            >
-              <Layers size={14} />
-              <span>{tr('Level Builder', 'Level Builder')}</span>
-            </button>
-            <button
-              onClick={() => setActiveTab('chart')}
-              className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors ${
-                activeTab === 'chart' ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-600 hover:text-slate-900'
-              }`}
-            >
-              <Network size={14} />
-              <span>{tr('Bagan Organisasi', 'Org Chart')}</span>
-            </button>
-          </div>
+          <Tabs value={activeTab} onValueChange={(v) => setActiveTab(v as any)}>
+            <TabsList>
+              <TabsTrigger value="levels" className="gap-1.5">
+                <Layers size={14} />
+                <span>{tr('Level Builder', 'Level Builder')}</span>
+              </TabsTrigger>
+              <TabsTrigger value="chart" className="gap-1.5">
+                <Network size={14} />
+                <span>{tr('Bagan Organisasi', 'Org Chart')}</span>
+              </TabsTrigger>
+            </TabsList>
+          </Tabs>
           {activeTab === 'levels' && (
-            <button
-              onClick={startNewLevel}
-              className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-blue-600 text-white text-sm font-semibold hover:bg-blue-700 shadow-sm"
-            >
-              <Plus size={16} />
+            <Button onClick={startNewLevel} size="sm">
+              <Plus size={15} />
               <span>{tr('Tambah Level', 'New Level')}</span>
-            </button>
+            </Button>
           )}
         </div>
       </div>

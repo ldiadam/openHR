@@ -6,6 +6,7 @@ import { useLanguage } from '../context/LanguageContext';
 import { EssSubpageShell } from '../components/EssSubpageShell';
 import { TableSkeleton } from '../components/Skeleton';
 import { fileToDownscaledDataUrl } from '../utils/image';
+import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
 
 export const TrainingPage: React.FC = () => {
   const { isOwnerAdmin: rawOwnerAdmin, isManager } = useAuth();
@@ -270,20 +271,16 @@ export const TrainingPage: React.FC = () => {
           </button>
         </div>
       ) : (
-      <div className="flex border-b border-slate-200 gap-6 text-xs font-bold text-slate-500">
-        <button
-          onClick={() => setTab('trainings')}
-          className={`pb-3 border-b-2 -mb-px cursor-pointer ${tab === 'trainings' ? 'border-blue-600 text-blue-600' : 'border-transparent hover:text-slate-800'}`}
-        >
-          {tr('Program Pelatihan', 'Training Programs')} ({trainings.length})
-        </button>
-        <button
-          onClick={() => setTab('certifications')}
-          className={`pb-3 border-b-2 -mb-px cursor-pointer ${tab === 'certifications' ? 'border-blue-600 text-blue-600' : 'border-transparent hover:text-slate-800'}`}
-        >
-          {tr('Sertifikasi & Lisensi', 'Certifications & Licenses')} ({certifications.length})
-        </button>
-      </div>
+      <Tabs value={tab} onValueChange={(v) => setTab(v as any)}>
+        <TabsList>
+          <TabsTrigger value="trainings">
+            {tr('Program Pelatihan', 'Training Programs')} ({trainings.length})
+          </TabsTrigger>
+          <TabsTrigger value="certifications">
+            {tr('Sertifikasi & Lisensi', 'Certifications & Licenses')} ({certifications.length})
+          </TabsTrigger>
+        </TabsList>
+      </Tabs>
       )}
 
       {tab === 'trainings' && isEss && (

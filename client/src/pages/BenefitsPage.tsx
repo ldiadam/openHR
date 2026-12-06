@@ -4,6 +4,10 @@ import { apiFetch } from '../api';
 import { useAuth } from '../context/AuthContext';
 import { useLanguage } from '../context/LanguageContext';
 import { EssSubpageShell } from '../components/EssSubpageShell';
+import { Button } from '@/components/ui/button';
+import { Badge } from '@/components/ui/badge';
+import { Card, CardContent } from '@/components/ui/card';
+import { DataTable } from '@/components/ui/data-table';
 
 export const BenefitsPage: React.FC = () => {
   const { isOwnerAdmin: rawOwnerAdmin } = useAuth();
@@ -152,56 +156,72 @@ export const BenefitsPage: React.FC = () => {
           )}
         </div>
       ) : (
-      <div className="bg-white rounded-3xl border border-slate-200/80 shadow-2xs overflow-hidden">
-        <div className="overflow-x-auto">
-          <table className="w-full text-left text-xs text-slate-600">
-            <thead className="bg-slate-50 text-[11px] uppercase tracking-wider text-slate-500 border-b border-slate-200">
-              <tr>
-                <th className="py-3 px-4 font-bold">{tr('Nama Plafon', 'Plan Name')}</th>
-                <th className="py-3 px-4 font-bold">{tr('Kategori Klaim', 'Claim Category')}</th>
-                <th className="py-3 px-4 font-bold">{tr('Target Level', 'Target Level')}</th>
-                <th className="py-3 px-4 font-bold">{tr('Batas Tahunan', 'Annual Limit')}</th>
-                {isOwnerAdmin && <th className="py-3 px-4 font-bold text-right">{tr('Aksi', 'Action')}</th>}
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-slate-100">
-              {plans.map((p) => (
-                <tr key={p.id}>
-                  <td className="py-3 px-4">
-                    <div className="font-bold text-slate-900">{p.name}</div>
-                    {p.description && <div className="text-[11px] text-slate-400">{p.description}</div>}
-                  </td>
-                  <td className="py-3 px-4 font-mono font-semibold">{p.category}</td>
-                  <td className="py-3 px-4">{p.level_name ? `${p.level_code} · ${p.level_name}` : tr('Semua Karyawan', 'All Employees')}</td>
-                  <td className="py-3 px-4 font-black text-emerald-700">{formatCurrency(p.annual_limit)}</td>
-                  {isOwnerAdmin && (
-                    <td className="py-3 px-4 text-right">
-                      <button
-                        type="button"
-                        onClick={async () => {
-                          if (!window.confirm(tr('Hapus plafon benefit ini?', 'Delete this benefit plan?'))) return;
-                          await apiFetch(`/benefits/plans/${p.id}`, { method: 'DELETE' });
-                          load();
-                        }}
-                        className="text-rose-600 hover:text-rose-800 cursor-pointer"
-                      >
-                        <Trash2 size={14} />
-                      </button>
-                    </td>
-                  )}
-                </tr>
-              ))}
-              {!plans.length && (
-                <tr>
-                  <td colSpan={5} className="py-10 text-center text-xs text-slate-400">
-                    {tr('Belum ada plafon benefit.', 'No benefit plans configured yet.')}
-                  </td>
-                </tr>
-              )}
-            </tbody>
-          </table>
-        </div>
-      </div>
+      <Card>
+        <CardContent className="p-4 sm:p-5">
+          <DataTable
+            data={plans}
+            getRowKey={(p) => p.id}
+            searchPlaceholder={tr('Cari nama plafon atau kategori...', 'Search plan name or category...')}
+            searchText={(p) => `${p.name || ''} ${p.category || ''} ${p.description || ''} ${p.level_name || ''}`}
+            emptyMessage={tr('Belum ada plafon benefit.', 'No benefit plans configured yet.')}
+            columns={[
+              {
+                id: 'name',
+                header: tr('Nama Plafon', 'Plan Name'),
+                sortValue: (p) => p.name || '',
+                cell: (p) => (
+                  <div>
+                    <div className="font-semibold text-zinc-900">{p.name}</div>
+                    {p.description && <div className="text-[11px] text-zinc-400">{p.description}</div>}
+                  </div>
+                ),
+              },
+              {
+                id: 'category',
+                header: tr('Kategori Klaim', 'Claim Category'),
+                sortValue: (p) => p.category || '',
+                cell: (p) => <Badge variant="secondary" className="font-mono">{p.category}</Badge>,
+              },
+              {
+                id: 'level',
+                header: tr('Target Level', 'Target Level'),
+                cell: (p) => p.level_name ? `${p.level_code} · ${p.level_name}` : tr('Semua Karyawan', 'All Employees'),
+              },
+              {
+                id: 'limit',
+                header: tr('Batas Tahunan', 'Annual Limit'),
+                sortValue: (p) => Number(p.annual_limit || 0),
+                cell: (p) => <span className="font-bold text-emerald-700">{formatCurrency(p.annual_limit)}</span>,
+              },
+              ...(isOwnerAdmin
+                ? [
+                    {
+                      id: 'actions',
+                      header: tr('Aksi', 'Action'),
+                      headerClassName: 'text-right',
+                      className: 'text-right',
+                      cell: (p: any) => (
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="sm"
+                          className="h-7 w-7 p-0 text-rose-600 hover:bg-rose-50"
+                          onClick={async () => {
+                            if (!window.confirm(tr('Hapus plafon benefit ini?', 'Delete this benefit plan?'))) return;
+                            await apiFetch(`/benefits/plans/${p.id}`, { method: 'DELETE' });
+                            load();
+                          }}
+                        >
+                          <Trash2 size={14} />
+                        </Button>
+                      ),
+                    },
+                  ]
+                : []),
+            ]}
+          />
+        </CardContent>
+      </Card>
       )}
 
       {showModal && (

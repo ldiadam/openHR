@@ -20,6 +20,17 @@ import { generatePettyCashPdf } from '../utils/pettyCashPdf';
 import { PettyCashHistory } from '../components/PettyCashHistory';
 import { TableSkeleton } from '../components/Skeleton';
 import { useLockBodyScroll } from '../hooks/useLockBodyScroll';
+import { Button } from '@/components/ui/button';
+import { Card, CardContent } from '@/components/ui/card';
+import { DataTable } from '@/components/ui/data-table';
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from '@/components/ui/table';
 
 const isExcelReceipt = (mime?: string, name?: string) => {
   const m = String(mime || '').toLowerCase();
@@ -395,71 +406,90 @@ export const HRPettyCash: React.FC = () => {
         </div>
       </div>
 
-      <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white">
-        <table className="w-full text-left text-[11px]">
-          <thead className="border-b border-slate-200 bg-slate-50 text-[10px] uppercase tracking-wider text-slate-500">
-            <tr>
-              <th className="px-4 py-2.5 font-bold">{tr('Referensi', 'Reference')}</th>
-              <th className="px-3 py-2.5 font-bold">{tr('Pemohon', 'Employee')}</th>
-              <th className="px-3 py-2.5 font-bold">{tr('Tujuan', 'Purpose')}</th>
-              <th className="px-3 py-2.5 text-right font-bold">{tr('Dana', 'Cash')}</th>
-              <th className="px-3 py-2.5 text-right font-bold">{tr('Realisasi', 'Realized')}</th>
-              <th className="px-3 py-2.5 font-bold">{tr('Status', 'Status')}</th>
-              <th className="px-4 py-2.5 text-right font-bold">{tr('Aksi', 'Action')}</th>
-            </tr>
-          </thead>
+      <Card>
+        <CardContent className="p-4 sm:p-5">
           {loading ? (
-            <TableSkeleton rows={5} columns={7} />
+            <table className="w-full">
+              <TableSkeleton rows={5} columns={7} />
+            </table>
           ) : (
-            <tbody className="divide-y divide-slate-100">
-              {filtered.length === 0 ? (
-                <tr>
-                  <td colSpan={7} className="px-4 py-10 text-center text-slate-400">
-                    <Wallet size={22} className="mx-auto mb-2 text-slate-300" />
-                    {tr('Tidak ada pengajuan petty cash.', 'No petty cash requests.')}
-                  </td>
-                </tr>
-              ) : (
-                filtered.map((row) => (
-                  <tr
-                    key={row.id}
-                    className="cursor-pointer hover:bg-slate-50"
-                    onClick={() => openDetail(row.id)}
-                  >
-                    <td className="px-4 py-2.5 font-mono text-[10px] font-bold text-slate-700">
-                      {row.reference_no || '—'}
-                    </td>
-                    <td className="px-3 py-2.5">
-                      <div className="font-bold text-slate-900">{row.full_name}</div>
-                      <div className="text-[10px] text-slate-400">{row.department_name || '—'}</div>
-                    </td>
-                    <td className="max-w-[220px] truncate px-3 py-2.5 text-slate-700">{row.purpose}</td>
-                    <td className="whitespace-nowrap px-3 py-2.5 text-right text-slate-700">
-                      {formatCurrency(Number(row.disbursed_amount ?? row.requested_amount ?? 0))}
-                    </td>
-                    <td className="whitespace-nowrap px-3 py-2.5 text-right text-slate-700">
-                      {formatCurrency(Number(row.total_realized || 0))}
-                    </td>
-                    <td className="px-3 py-2.5">{statusBadge(row.status)}</td>
-                    <td className="px-4 py-2.5 text-right">
-                      <button
-                        type="button"
-                        onClick={(event) => {
-                          event.stopPropagation();
-                          openDetail(row.id);
-                        }}
-                        className="inline-flex items-center gap-1 rounded-lg bg-slate-100 px-2 py-1 text-[10px] font-bold text-slate-700 hover:bg-slate-200"
-                      >
-                        <Eye size={11} /> {tr('Buka', 'Open')}
-                      </button>
-                    </td>
-                  </tr>
-                ))
-              )}
-            </tbody>
+            <DataTable
+              data={filtered}
+              getRowKey={(row) => row.id}
+              onRowClick={(row) => openDetail(row.id)}
+              searchPlaceholder={tr('Cari nama, departemen, atau referensi...', 'Search name, department, or reference...')}
+              searchText={(row) => `${row.reference_no || ''} ${row.full_name || ''} ${row.department_name || ''} ${row.purpose || ''}`}
+              emptyMessage={tr('Tidak ada pengajuan petty cash.', 'No petty cash requests.')}
+              columns={[
+                {
+                  id: 'ref',
+                  header: tr('Referensi', 'Reference'),
+                  sortValue: (row) => row.reference_no || '',
+                  cell: (row) => <span className="font-mono text-[11px] font-semibold text-zinc-700">{row.reference_no || '—'}</span>,
+                },
+                {
+                  id: 'employee',
+                  header: tr('Pemohon', 'Employee'),
+                  sortValue: (row) => row.full_name || '',
+                  cell: (row) => (
+                    <div>
+                      <div className="font-semibold text-zinc-900">{row.full_name}</div>
+                      <div className="text-[10px] text-zinc-400">{row.department_name || '—'}</div>
+                    </div>
+                  ),
+                },
+                {
+                  id: 'purpose',
+                  header: tr('Tujuan', 'Purpose'),
+                  cell: (row) => <span className="max-w-[220px] truncate block text-zinc-700">{row.purpose}</span>,
+                },
+                {
+                  id: 'cash',
+                  header: tr('Dana', 'Cash'),
+                  headerClassName: 'text-right',
+                  className: 'text-right whitespace-nowrap',
+                  sortValue: (row) => Number(row.disbursed_amount ?? row.requested_amount ?? 0),
+                  cell: (row) => formatCurrency(Number(row.disbursed_amount ?? row.requested_amount ?? 0)),
+                },
+                {
+                  id: 'realized',
+                  header: tr('Realisasi', 'Realized'),
+                  headerClassName: 'text-right',
+                  className: 'text-right whitespace-nowrap',
+                  sortValue: (row) => Number(row.total_realized || 0),
+                  cell: (row) => formatCurrency(Number(row.total_realized || 0)),
+                },
+                {
+                  id: 'status',
+                  header: 'Status',
+                  sortValue: (row) => row.status || '',
+                  cell: (row) => statusBadge(row.status),
+                },
+                {
+                  id: 'actions',
+                  header: tr('Aksi', 'Action'),
+                  headerClassName: 'text-right',
+                  className: 'text-right',
+                  cell: (row) => (
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="outline"
+                      className="h-7 px-2 text-[11px]"
+                      onClick={(event) => {
+                        event.stopPropagation();
+                        openDetail(row.id);
+                      }}
+                    >
+                      <Eye size={12} /> {tr('Buka', 'Open')}
+                    </Button>
+                  ),
+                },
+              ]}
+            />
           )}
-        </table>
-      </div>
+        </CardContent>
+      </Card>
 
       {openId && (
         <div
@@ -670,19 +700,19 @@ export const HRPettyCash: React.FC = () => {
                         {tr('Belum ada pengeluaran.', 'No expenses yet.')}
                       </p>
                     ) : (
-                      <div className="overflow-hidden rounded-xl border border-slate-200">
-                        <table className="w-full text-left text-[11px]">
-                          <thead className="border-b border-slate-200 bg-slate-50 text-[9px] uppercase tracking-wider text-slate-500">
-                            <tr>
-                              <th className="px-3 py-2 font-bold">{tr('Tanggal', 'Date')}</th>
-                              <th className="px-3 py-2 font-bold">{tr('Kategori', 'Category')}</th>
-                              <th className="px-3 py-2 font-bold">{tr('Deskripsi', 'Description')}</th>
-                              <th className="px-3 py-2 text-right font-bold">{tr('Nominal', 'Amount')}</th>
-                              <th className="px-3 py-2 text-right font-bold">{tr('Bukti', 'Receipts')}</th>
-                              <th className="px-3 py-2 text-right font-bold">{tr('Aksi', 'Action')}</th>
-                            </tr>
-                          </thead>
-                          <tbody className="divide-y divide-slate-100">
+                      <div className="overflow-hidden rounded-xl border border-zinc-200">
+                        <Table className="text-[11px]">
+                          <TableHeader>
+                            <TableRow>
+                              <TableHead className="px-3 py-2 text-[10px]">{tr('Tanggal', 'Date')}</TableHead>
+                              <TableHead className="px-3 py-2 text-[10px]">{tr('Kategori', 'Category')}</TableHead>
+                              <TableHead className="px-3 py-2 text-[10px]">{tr('Deskripsi', 'Description')}</TableHead>
+                              <TableHead className="px-3 py-2 text-right text-[10px]">{tr('Nominal', 'Amount')}</TableHead>
+                              <TableHead className="px-3 py-2 text-right text-[10px]">{tr('Bukti', 'Receipts')}</TableHead>
+                              <TableHead className="px-3 py-2 text-right text-[10px]">{tr('Aksi', 'Action')}</TableHead>
+                            </TableRow>
+                          </TableHeader>
+                          <TableBody>
                             {detail.expenses.map((expense: any) => (
                               <tr key={expense.id}>
                                 <td className="whitespace-nowrap px-3 py-2 text-slate-600">
@@ -754,8 +784,8 @@ export const HRPettyCash: React.FC = () => {
                                 </td>
                               </tr>
                             ))}
-                          </tbody>
-                        </table>
+                          </TableBody>
+                        </Table>
                       </div>
                     )}
                     <div className="pt-2">

@@ -266,69 +266,81 @@ export const HRAttendance: React.FC = () => {
               className="text-xs border border-slate-300 rounded-xl px-3 py-1.5 bg-white font-medium shadow-2xs"
             />
           </div>
-          <div className="bg-white rounded-3xl border border-slate-200/80 shadow-2xs overflow-hidden">
-            <div className="overflow-x-auto">
-              <table className="w-full text-left text-xs text-slate-600">
-                <thead className="bg-slate-50 text-[11px] uppercase tracking-wider text-slate-500 border-b border-slate-200">
-                  <tr>
-                    <th className="py-3 px-4 font-bold">{tr('Karyawan', 'Employee')}</th>
-                    <th className="py-3 px-4 font-bold">{tr('Klien / Perusahaan', 'Client / Company')}</th>
-                    <th className="py-3 px-4 font-bold">{tr('Check-In / Out', 'In / Out')}</th>
-                    <th className="py-3 px-4 font-bold">{tr('Tujuan & Catatan', 'Purpose & Notes')}</th>
-                    <th className="py-3 px-4 font-bold">{tr('Lokasi GPS', 'GPS Location')}</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-slate-100">
-                  {clientVisits.map((v) => (
-                    <tr key={v.id} className="hover:bg-slate-50/70">
-                      <td className="py-3 px-4">
-                        <div className="font-bold text-slate-900">{v.full_name}</div>
-                        <div className="text-[11px] text-slate-400">{v.nik} · {v.department_name || '-'}</div>
-                      </td>
-                      <td className="py-3 px-4">
-                        <div className="font-bold text-slate-800">{v.client_name}</div>
-                        {v.company_name && <div className="text-[11px] text-slate-500">{v.company_name}</div>}
-                      </td>
-                      <td className="py-3 px-4 font-mono">
+          <Card>
+            <CardContent className="p-4 sm:p-5">
+              <DataTable
+                data={clientVisits}
+                getRowKey={(v) => v.id}
+                searchPlaceholder={tr('Cari karyawan, klien, atau tujuan...', 'Search employee, client, or purpose...')}
+                searchText={(v) => `${v.full_name || ''} ${v.nik || ''} ${v.client_name || ''} ${v.company_name || ''} ${v.purpose || ''}`}
+                emptyMessage={tr('Belum ada kunjungan klien pada tanggal ini.', 'No client visits logged on this date.')}
+                columns={[
+                  {
+                    id: 'employee',
+                    header: tr('Karyawan', 'Employee'),
+                    sortValue: (v) => v.full_name || '',
+                    cell: (v) => (
+                      <div>
+                        <div className="font-semibold text-zinc-900">{v.full_name}</div>
+                        <div className="text-[11px] text-zinc-400">{v.nik} · {v.department_name || '-'}</div>
+                      </div>
+                    ),
+                  },
+                  {
+                    id: 'client',
+                    header: tr('Klien / Perusahaan', 'Client / Company'),
+                    sortValue: (v) => v.client_name || '',
+                    cell: (v) => (
+                      <div>
+                        <div className="font-semibold text-zinc-800">{v.client_name}</div>
+                        {v.company_name && <div className="text-[11px] text-zinc-500">{v.company_name}</div>}
+                      </div>
+                    ),
+                  },
+                  {
+                    id: 'time',
+                    header: tr('Check-In / Out', 'In / Out'),
+                    cell: (v) => (
+                      <div className="font-mono space-y-1">
                         <div>{String(v.check_in_time || '').slice(0, 5)} → {v.check_out_time ? String(v.check_out_time).slice(0, 5) : '--:--'}</div>
-                        <span className={`mt-1 inline-block rounded-full px-2 py-0.5 text-[10px] font-bold ${
-                          v.status === 'completed' ? 'bg-emerald-50 text-emerald-700' : 'bg-blue-50 text-blue-700'
-                        }`}>
+                        <Badge variant={v.status === 'completed' ? 'success' : 'info'}>
                           {v.status === 'completed' ? tr('Selesai', 'Completed') : tr('Sedang Berkunjung', 'On Site')}
-                        </span>
-                      </td>
-                      <td className="py-3 px-4 max-w-xs">
-                        {v.purpose && <div className="font-medium text-slate-800">{v.purpose}</div>}
-                        {v.notes && <div className="text-[11px] text-slate-500">{v.notes}</div>}
-                      </td>
-                      <td className="py-3 px-4">
-                        {v.check_in_lat && v.check_in_lng ? (
-                          <a
-                            href={`https://www.google.com/maps?q=${v.check_in_lat},${v.check_in_lng}`}
-                            target="_blank"
-                            rel="noreferrer"
-                            className="inline-flex items-center gap-1 rounded-lg bg-blue-50 px-2 py-1 font-mono text-[10px] font-bold text-blue-700 hover:bg-blue-100"
-                          >
-                            <MapPin size={11} />
-                            {Number(v.check_in_lat).toFixed(4)}, {Number(v.check_in_lng).toFixed(4)}
-                          </a>
-                        ) : (
-                          <span className="text-slate-400">-</span>
-                        )}
-                      </td>
-                    </tr>
-                  ))}
-                  {!clientVisits.length && (
-                    <tr>
-                      <td colSpan={5} className="py-10 text-center text-xs text-slate-400">
-                        {tr('Belum ada kunjungan klien pada tanggal ini.', 'No client visits logged on this date.')}
-                      </td>
-                    </tr>
-                  )}
-                </tbody>
-              </table>
-            </div>
-          </div>
+                        </Badge>
+                      </div>
+                    ),
+                  },
+                  {
+                    id: 'purpose',
+                    header: tr('Tujuan & Catatan', 'Purpose & Notes'),
+                    cell: (v) => (
+                      <div className="max-w-xs">
+                        {v.purpose && <div className="font-medium text-zinc-800">{v.purpose}</div>}
+                        {v.notes && <div className="text-[11px] text-zinc-500">{v.notes}</div>}
+                      </div>
+                    ),
+                  },
+                  {
+                    id: 'gps',
+                    header: tr('Lokasi GPS', 'GPS Location'),
+                    cell: (v) =>
+                      v.check_in_lat && v.check_in_lng ? (
+                        <a
+                          href={`https://www.google.com/maps?q=${v.check_in_lat},${v.check_in_lng}`}
+                          target="_blank"
+                          rel="noreferrer"
+                          className="inline-flex items-center gap-1 rounded-md bg-blue-50 px-2 py-1 font-mono text-[10px] font-semibold text-blue-700 hover:bg-blue-100"
+                        >
+                          <MapPin size={11} />
+                          {Number(v.check_in_lat).toFixed(4)}, {Number(v.check_in_lng).toFixed(4)}
+                        </a>
+                      ) : (
+                        <span className="text-zinc-400">-</span>
+                      ),
+                  },
+                ]}
+              />
+            </CardContent>
+          </Card>
         </div>
       )}
 

@@ -6,6 +6,10 @@ import { useLanguage } from '../context/LanguageContext';
 import { EssSubpageShell } from '../components/EssSubpageShell';
 import { TableSkeleton } from '../components/Skeleton';
 import { fileToDownscaledDataUrl } from '../utils/image';
+import { Button } from '@/components/ui/button';
+import { Badge } from '@/components/ui/badge';
+import { Card, CardContent } from '@/components/ui/card';
+import { DataTable } from '@/components/ui/data-table';
 
 export const DisciplinaryPage: React.FC = () => {
   const { isOwnerAdmin: rawOwnerAdmin, isManager } = useAuth();
@@ -223,101 +227,110 @@ export const DisciplinaryPage: React.FC = () => {
           )}
         </div>
       ) : (
-      <div className="bg-white rounded-3xl border border-slate-200/80 shadow-2xs overflow-hidden">
-        <div className="overflow-x-auto">
-          <table className="w-full text-left text-xs text-slate-600">
-            <thead className="bg-slate-50 text-[11px] uppercase tracking-wider text-slate-500 border-b border-slate-200">
-              <tr>
-                <th className="py-3 px-4 font-bold">{tr('Karyawan', 'Employee')}</th>
-                <th className="py-3 px-4 font-bold">{tr('Level', 'Level')}</th>
-                <th className="py-3 px-4 font-bold">{tr('Pelanggaran', 'Infraction')}</th>
-                <th className="py-3 px-4 font-bold">{tr('Tanggal Terbit & Berlaku', 'Issued & Valid Until')}</th>
-                <th className="py-3 px-4 font-bold">{tr('Status', 'Status')}</th>
-                <th className="py-3 px-4 font-bold text-right">{tr('Aksi', 'Actions')}</th>
-              </tr>
-            </thead>
-            {loading ? (
+      <Card>
+        <CardContent className="p-4 sm:p-5">
+          {loading ? (
+            <table className="w-full">
               <TableSkeleton rows={6} columns={6} />
-            ) : (
-              <tbody className="divide-y divide-slate-100">
-                {warnings.map((w) => (
-                  <tr key={w.id}>
-                    <td className="py-3 px-4">
-                      <div className="font-bold text-slate-900">{w.full_name}</div>
-                      <div className="text-[11px] text-slate-400">{w.nik} · {w.department_name || '-'}</div>
-                    </td>
-                    <td className="py-3 px-4">
-                      <span className={`inline-block rounded-full border px-2.5 py-0.5 text-[10px] font-black uppercase ${levelBadge(w.level)}`}>
-                        {w.level}
-                      </span>
-                    </td>
-                    <td className="py-3 px-4 max-w-xs">
-                      <div className="font-bold text-slate-800">{w.title}</div>
-                      <div className="text-[11px] text-slate-500 capitalize">{w.category} · {w.description || ''}</div>
-                    </td>
-                    <td className="py-3 px-4">
+            </table>
+          ) : (
+            <DataTable
+              data={warnings}
+              getRowKey={(w) => w.id}
+              searchPlaceholder={tr('Cari karyawan, pelanggaran, atau level...', 'Search employee, infraction, or level...')}
+              searchText={(w) => `${w.full_name || ''} ${w.nik || ''} ${w.title || ''} ${w.category || ''} ${w.level || ''}`}
+              emptyMessage={tr('Belum ada catatan disipliner.', 'No disciplinary records yet.')}
+              columns={[
+                {
+                  id: 'employee',
+                  header: tr('Karyawan', 'Employee'),
+                  sortValue: (w) => w.full_name || '',
+                  cell: (w) => (
+                    <div>
+                      <div className="font-semibold text-zinc-900">{w.full_name}</div>
+                      <div className="text-[11px] text-zinc-400">{w.nik} · {w.department_name || '-'}</div>
+                    </div>
+                  ),
+                },
+                {
+                  id: 'level',
+                  header: tr('Level', 'Level'),
+                  sortValue: (w) => w.level || '',
+                  cell: (w) => (
+                    <Badge variant="destructive" className="uppercase text-[10px]">
+                      {w.level}
+                    </Badge>
+                  ),
+                },
+                {
+                  id: 'infraction',
+                  header: tr('Pelanggaran', 'Infraction'),
+                  cell: (w) => (
+                    <div className="max-w-xs">
+                      <div className="font-semibold text-zinc-800">{w.title}</div>
+                      <div className="text-[11px] text-zinc-500 capitalize">{w.category} · {w.description || ''}</div>
+                    </div>
+                  ),
+                },
+                {
+                  id: 'dates',
+                  header: tr('Tanggal Terbit & Berlaku', 'Issued & Valid Until'),
+                  sortValue: (w) => w.issued_date || '',
+                  cell: (w) => (
+                    <div>
                       <div>{formatDate(w.issued_date)}</div>
                       {w.expires_at && (
-                        <div className="text-[10px] text-slate-400">{tr('s/d', 'until')} {formatDate(w.expires_at)}</div>
+                        <div className="text-[10px] text-zinc-400">{tr('s/d', 'until')} {formatDate(w.expires_at)}</div>
                       )}
-                    </td>
-                    <td className="py-3 px-4">
-                      <span className={`rounded-full px-2 py-0.5 text-[10px] font-bold uppercase ${
-                        w.effective_status === 'active'
-                          ? 'bg-rose-50 text-rose-700'
-                          : w.effective_status === 'revoked'
-                            ? 'bg-slate-100 text-slate-500'
-                            : 'bg-amber-50 text-amber-700'
-                      }`}>
-                        {w.effective_status}
-                      </span>
-                    </td>
-                    <td className="py-3 px-4 text-right">
-                      <div className="inline-flex items-center gap-2">
-                        {w.attachment_key && (
+                    </div>
+                  ),
+                },
+                {
+                  id: 'status',
+                  header: 'Status',
+                  sortValue: (w) => w.effective_status || '',
+                  cell: (w) => (
+                    <Badge variant={w.effective_status === 'active' ? 'destructive' : w.effective_status === 'revoked' ? 'secondary' : 'warning'} className="uppercase text-[10px]">
+                      {w.effective_status}
+                    </Badge>
+                  ),
+                },
+                {
+                  id: 'actions',
+                  header: tr('Aksi', 'Actions'),
+                  headerClassName: 'text-right',
+                  className: 'text-right',
+                  cell: (w) => (
+                    <div className="inline-flex items-center gap-1.5">
+                      {w.attachment_key && (
+                        <Button asChild size="sm" variant="outline" className="h-7 px-2 text-[11px]">
                           <a
                             href={`/api/disciplinary/${w.id}/attachment?token=${encodeURIComponent(getToken() || '')}`}
                             target="_blank"
                             rel="noreferrer"
-                            className="inline-flex items-center gap-1 text-blue-600 font-bold hover:underline"
                           >
-                            <FileText size={13} /> PDF
+                            <FileText size={12} /> PDF
                           </a>
-                        )}
-                        {canManage && w.effective_status === 'active' && (
-                          <button
-                            type="button"
-                            onClick={() => handleRevoke(w.id)}
-                            className="text-amber-700 font-bold hover:underline cursor-pointer"
-                          >
-                            {tr('Cabut', 'Revoke')}
-                          </button>
-                        )}
-                        {isOwnerAdmin && (
-                          <button
-                            type="button"
-                            onClick={() => handleDelete(w.id)}
-                            className="text-rose-600 hover:text-rose-800 cursor-pointer"
-                          >
-                            <Trash2 size={14} />
-                          </button>
-                        )}
-                      </div>
-                    </td>
-                  </tr>
-                ))}
-                {!warnings.length && (
-                  <tr>
-                    <td colSpan={6} className="py-10 text-center text-xs text-slate-400">
-                      {tr('Belum ada catatan disipliner.', 'No disciplinary records yet.')}
-                    </td>
-                  </tr>
-                )}
-              </tbody>
-            )}
-          </table>
-        </div>
-      </div>
+                        </Button>
+                      )}
+                      {canManage && w.effective_status === 'active' && (
+                        <Button type="button" size="sm" variant="outline" className="h-7 px-2 text-[11px] text-amber-700" onClick={() => handleRevoke(w.id)}>
+                          {tr('Cabut', 'Revoke')}
+                        </Button>
+                      )}
+                      {isOwnerAdmin && (
+                        <Button type="button" size="sm" variant="ghost" className="h-7 w-7 p-0 text-rose-600 hover:bg-rose-50" onClick={() => handleDelete(w.id)}>
+                          <Trash2 size={14} />
+                        </Button>
+                      )}
+                    </div>
+                  ),
+                },
+              ]}
+            />
+          )}
+        </CardContent>
+      </Card>
       )}
 
       {showModal && (

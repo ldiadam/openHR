@@ -26,6 +26,18 @@ import { API_BASE, apiFetch, getToken } from '../api';
 import { useLanguage } from '../context/LanguageContext';
 import { useCompany } from '../context/CompanyContext';
 import { buildOfferLetterPdf } from '../utils/offerLetterPdf';
+import { Button } from '@/components/ui/button';
+import { Badge } from '@/components/ui/badge';
+import { Card, CardContent } from '@/components/ui/card';
+import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from '@/components/ui/table';
 
 const STAGES = ['applied', 'screening', 'interview', 'offer', 'hired', 'rejected'] as const;
 
@@ -684,17 +696,19 @@ export const RecruitmentPage: React.FC = () => {
 
       {/* Main Tabs */}
       <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
-        <div className="flex gap-1 rounded-2xl border border-slate-200 bg-white p-1.5 text-xs font-bold w-fit">
-          <button type="button" onClick={() => setTab('pipeline')} className={`rounded-xl px-3 py-1.5 ${tab === 'pipeline' ? 'bg-slate-900 text-white' : 'text-slate-600'}`}>
-            {tr('Lowongan & Pipeline', 'Jobs & Pipeline')} ({candidates.length})
-          </button>
-          <button type="button" onClick={() => setTab('calendar')} className={`inline-flex items-center gap-1.5 rounded-xl px-3 py-1.5 ${tab === 'calendar' ? 'bg-slate-900 text-white' : 'text-slate-600'}`}>
-            <CalendarIcon size={13} /> {tr('Kalender Interview', 'Interview Calendar')} ({candidates.filter((c) => c.interview_at).length})
-          </button>
-          <button type="button" onClick={() => setTab('onboarding')} className={`inline-flex items-center gap-1.5 rounded-xl px-3 py-1.5 ${tab === 'onboarding' ? 'bg-slate-900 text-white' : 'text-slate-600'}`}>
-            <ClipboardCheck size={13} /> {tr('Tracker Onboarding', 'Onboarding Tracker')} ({hires.length})
-          </button>
-        </div>
+        <Tabs value={tab} onValueChange={(v) => setTab(v as any)}>
+          <TabsList className="flex-wrap h-auto">
+            <TabsTrigger value="pipeline">
+              {tr('Lowongan & Pipeline', 'Jobs & Pipeline')} ({candidates.length})
+            </TabsTrigger>
+            <TabsTrigger value="calendar" className="gap-1.5">
+              <CalendarIcon size={13} /> {tr('Kalender Interview', 'Interview Calendar')} ({candidates.filter((c) => c.interview_at).length})
+            </TabsTrigger>
+            <TabsTrigger value="onboarding" className="gap-1.5">
+              <ClipboardCheck size={13} /> {tr('Tracker Onboarding', 'Onboarding Tracker')} ({hires.length})
+            </TabsTrigger>
+          </TabsList>
+        </Tabs>
 
         {tab === 'pipeline' && (
           <div className="flex flex-wrap items-center gap-2">
@@ -871,82 +885,87 @@ export const RecruitmentPage: React.FC = () => {
             </div>
           ) : (
             /* Candidate Pipeline Table */
-            <div className="overflow-x-auto rounded-2xl border border-slate-200 bg-white">
-              <table className="w-full text-left text-xs">
-                <thead className="bg-slate-50 text-[11px] font-bold uppercase text-slate-500">
-                  <tr>
-                    <th className="px-4 py-3">{tr('Kandidat', 'Candidate')}</th>
-                    <th className="px-4 py-3">{tr('Posisi', 'Position')}</th>
-                    <th className="px-4 py-3">{tr('Kontak', 'Contact')}</th>
-                    <th className="px-4 py-3">CV</th>
-                    <th className="px-4 py-3">{tr('Tahap', 'Stage')}</th>
-                    <th className="px-4 py-3 text-right">{tr('Aksi', 'Action')}</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-slate-100">
-                  {filteredCandidates.length === 0 ? (
-                    <tr><td colSpan={6} className="p-8 text-center text-slate-400">{tr('Belum ada kandidat.', 'No candidates yet.')}</td></tr>
-                  ) : (
-                    filteredCandidates.map((c) => (
-                      <tr key={c.id} className="hover:bg-slate-50">
-                        <td className="px-4 py-3">
-                          <div className="font-bold text-slate-900">{c.full_name}</div>
-                          {c.interview_notes && <div className="line-clamp-1 text-[11px] text-slate-400">{c.interview_notes}</div>}
-                        </td>
-                        <td className="px-4 py-3 text-slate-600">{c.job_title}</td>
-                        <td className="px-4 py-3 text-slate-500">{[c.email, c.phone].filter(Boolean).join(' · ') || '-'}</td>
-                        <td className="px-4 py-3">
-                          {c.resume_name ? (
-                            <button type="button" onClick={() => viewResume(c)} className="inline-flex items-center gap-1 rounded-lg bg-blue-50 px-2 py-1 text-[11px] font-bold text-blue-700 hover:bg-blue-100">
-                              <FileText size={11} /> {c.resume_name}
-                            </button>
-                          ) : (
-                            <span className="text-slate-400">-</span>
-                          )}
-                        </td>
-                        <td className="px-4 py-3">
-                          <select
-                            disabled={c.stage === 'hired'}
-                            value={c.stage}
-                            onChange={(e) => moveStage(c.id, e.target.value)}
-                            className="rounded-lg border border-slate-200 bg-white px-2 py-1 text-[11px] font-bold uppercase"
-                          >
-                            {STAGES.map((s) => <option key={s} value={s}>{s}</option>)}
-                          </select>
-                        </td>
-                        <td className="px-4 py-3 text-right">
-                          <div className="inline-flex items-center gap-1.5">
-                            <button type="button" onClick={() => openEditCand(c)} className="rounded-lg border border-slate-200 p-1.5 text-slate-500 hover:bg-slate-100" title={tr('Ubah', 'Edit')}>
-                              <Pencil size={12} />
-                            </button>
-                            <button type="button" onClick={() => handleDeleteCandidate(c)} className="rounded-lg border border-slate-200 p-1.5 text-slate-500 hover:bg-rose-50 hover:text-rose-600" title={tr('Hapus', 'Delete')}>
-                              <Trash2 size={12} />
-                            </button>
-                            {c.stage !== 'hired' && c.stage !== 'rejected' ? (
-                              <button
-                                type="button"
-                                onClick={() => hireCandidate(c)}
-                                className="inline-flex items-center gap-1 rounded-lg bg-emerald-600 px-3 py-1 text-[11px] font-bold text-white hover:bg-emerald-700"
-                              >
-                                <CheckCircle2 size={12} /> {tr('Rekrut', 'Hire')}
-                              </button>
-                            ) : c.stage === 'hired' ? (
-                              <button
-                                type="button"
-                                onClick={() => cancelHire(c)}
-                                className="inline-flex items-center gap-1 rounded-lg border border-rose-200 bg-rose-50 px-2.5 py-1 text-[11px] font-bold text-rose-700 hover:bg-rose-100"
-                              >
-                                <RotateCcw size={11} /> {tr('Batalkan Rekrut', 'Cancel Hire')}
-                              </button>
-                            ) : null}
-                          </div>
-                        </td>
-                      </tr>
-                    ))
-                  )}
-                </tbody>
-              </table>
-            </div>
+            <Card>
+              <CardContent className="p-0 overflow-x-auto">
+                <Table>
+                  <TableHeader>
+                    <TableRow>
+                      <TableHead className="px-4">{tr('Kandidat', 'Candidate')}</TableHead>
+                      <TableHead className="px-4">{tr('Posisi', 'Position')}</TableHead>
+                      <TableHead className="px-4">{tr('Kontak', 'Contact')}</TableHead>
+                      <TableHead className="px-4">CV</TableHead>
+                      <TableHead className="px-4">{tr('Tahap', 'Stage')}</TableHead>
+                      <TableHead className="px-4 text-right">{tr('Aksi', 'Action')}</TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {filteredCandidates.length === 0 ? (
+                      <TableRow><TableCell colSpan={6} className="p-8 text-center text-zinc-400">{tr('Belum ada kandidat.', 'No candidates yet.')}</TableCell></TableRow>
+                    ) : (
+                      filteredCandidates.map((c) => (
+                        <TableRow key={c.id}>
+                          <TableCell className="px-4">
+                            <div className="font-semibold text-zinc-900">{c.full_name}</div>
+                            {c.interview_notes && <div className="line-clamp-1 text-[11px] text-zinc-400">{c.interview_notes}</div>}
+                          </TableCell>
+                          <TableCell className="px-4 text-zinc-600">{c.job_title}</TableCell>
+                          <TableCell className="px-4 text-zinc-500">{[c.email, c.phone].filter(Boolean).join(' · ') || '-'}</TableCell>
+                          <TableCell className="px-4">
+                            {c.resume_name ? (
+                              <Button type="button" size="sm" variant="outline" className="h-7 px-2 text-[11px] text-blue-700" onClick={() => viewResume(c)}>
+                                <FileText size={11} /> {c.resume_name}
+                              </Button>
+                            ) : (
+                              <span className="text-zinc-400">-</span>
+                            )}
+                          </TableCell>
+                          <TableCell className="px-4">
+                            <select
+                              disabled={c.stage === 'hired'}
+                              value={c.stage}
+                              onChange={(e) => moveStage(c.id, e.target.value)}
+                              className="rounded-md border border-zinc-200 bg-white px-2 py-1 text-[11px] font-semibold uppercase"
+                            >
+                              {STAGES.map((s) => <option key={s} value={s}>{s}</option>)}
+                            </select>
+                          </TableCell>
+                          <TableCell className="px-4 text-right">
+                            <div className="inline-flex items-center gap-1.5">
+                              <Button type="button" size="sm" variant="outline" className="h-7 w-7 p-0" onClick={() => openEditCand(c)} title={tr('Ubah', 'Edit')}>
+                                <Pencil size={12} />
+                              </Button>
+                              <Button type="button" size="sm" variant="outline" className="h-7 w-7 p-0 text-rose-600 hover:bg-rose-50" onClick={() => handleDeleteCandidate(c)} title={tr('Hapus', 'Delete')}>
+                                <Trash2 size={12} />
+                              </Button>
+                              {c.stage !== 'hired' && c.stage !== 'rejected' ? (
+                                <Button
+                                  type="button"
+                                  size="sm"
+                                  className="h-7 px-2.5 text-[11px] bg-emerald-600 hover:bg-emerald-700"
+                                  onClick={() => hireCandidate(c)}
+                                >
+                                  <CheckCircle2 size={12} /> {tr('Rekrut', 'Hire')}
+                                </Button>
+                              ) : c.stage === 'hired' ? (
+                                <Button
+                                  type="button"
+                                  size="sm"
+                                  variant="outline"
+                                  className="h-7 px-2.5 text-[11px] text-rose-700 border-rose-200 bg-rose-50 hover:bg-rose-100"
+                                  onClick={() => cancelHire(c)}
+                                >
+                                  <RotateCcw size={11} /> {tr('Batalkan Rekrut', 'Cancel Hire')}
+                                </Button>
+                              ) : null}
+                            </div>
+                          </TableCell>
+                        </TableRow>
+                      ))
+                    )}
+                  </TableBody>
+                </Table>
+              </CardContent>
+            </Card>
           )}
         </>
       ) : tab === 'calendar' ? (

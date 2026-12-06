@@ -19,6 +19,11 @@ import { SignaturePad } from '../components/SignaturePad';
 import { generateLeaveFormPdf } from '../utils/leaveFormPdf';
 import { TableSkeleton } from '../components/Skeleton';
 import { useLockBodyScroll } from '../hooks/useLockBodyScroll';
+import { Button } from '@/components/ui/button';
+import { Badge } from '@/components/ui/badge';
+import { Card, CardContent } from '@/components/ui/card';
+import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import { DataTable } from '@/components/ui/data-table';
 
 /**
  * Approval inbox for the multi-stage leave application.
@@ -367,134 +372,157 @@ export const LeaveApprovals: React.FC<{ embedded?: boolean }> = ({ embedded = fa
       )}
 
       <div className="flex flex-wrap items-center gap-2">
-        <div className="flex flex-wrap gap-1">
-          {FILTERS.map((item) => (
-            <button
-              key={item.key}
-              onClick={() => setFilter(item.key)}
-              className={`rounded-lg px-2.5 py-1.5 text-[11px] font-bold transition ${
-                filter === item.key
-                  ? 'bg-slate-900 text-white'
-                  : 'bg-white text-slate-600 hover:bg-slate-100'
-              }`}
-            >
-              {tr(item.id, item.en)}
-            </button>
-          ))}
-        </div>
-        <div className="relative ml-auto">
-          <Search size={13} className="absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400" />
-          <input
-            value={search}
-            onChange={(event) => setSearch(event.target.value)}
-            placeholder={tr('Cari nama / referensi', 'Search name / reference')}
-            className="w-52 rounded-xl border border-slate-300 py-1.5 pl-8 pr-2 text-[11px] focus:border-blue-500 focus:outline-none"
-          />
-        </div>
+        <Tabs value={filter} onValueChange={setFilter}>
+          <TabsList className="flex-wrap h-auto">
+            {FILTERS.map((item) => (
+              <TabsTrigger key={item.key} value={item.key}>
+                {tr(item.id, item.en)}
+              </TabsTrigger>
+            ))}
+          </TabsList>
+        </Tabs>
       </div>
 
-      <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white">
-        <table className="w-full text-left text-[11px]">
-          <thead className="border-b border-slate-200 bg-slate-50 text-[10px] uppercase tracking-wider text-slate-500">
-            <tr>
-              <th className="px-4 py-2.5 font-bold">{tr('Referensi', 'Reference')}</th>
-              <th className="px-3 py-2.5 font-bold">{tr('Pemohon', 'Applicant')}</th>
-              <th className="px-3 py-2.5 font-bold">{tr('Jenis', 'Type')}</th>
-              <th className="px-3 py-2.5 font-bold">{tr('Tanggal', 'Dates')}</th>
-              <th className="px-3 py-2.5 font-bold">{tr('Status', 'Status')}</th>
-              <th className="px-4 py-2.5 text-right font-bold">{tr('Aksi', 'Action')}</th>
-            </tr>
-          </thead>
+      <Card>
+        <CardContent className="p-4 sm:p-5">
           {loading ? (
-            <TableSkeleton rows={5} columns={6} />
+            <table className="w-full">
+              <TableSkeleton rows={5} columns={6} />
+            </table>
           ) : (
-            <tbody className="divide-y divide-slate-100">
-              {filtered.length === 0 ? (
-                <tr>
-                  <td colSpan={6} className="px-4 py-10 text-center text-slate-400">
-                    {tr('Tidak ada pengajuan cuti.', 'No leave applications.')}
-                  </td>
-                </tr>
-              ) : (
-                filtered.map((row) => (
-                  <tr key={row.id} className="cursor-pointer hover:bg-slate-50" onClick={() => openDetail(row.id)}>
-                    <td className="px-4 py-2.5 font-mono text-[10px] font-bold text-slate-700">
+            <DataTable
+              data={filtered}
+              getRowKey={(row) => row.id}
+              onRowClick={(row) => openDetail(row.id)}
+              searchPlaceholder={tr('Cari nama / referensi', 'Search name / reference')}
+              searchText={(row) => `${row.reference_no || ''} ${row.full_name || ''} ${row.department_label || ''} ${row.leave_type_label || ''}`}
+              emptyMessage={tr('Tidak ada pengajuan cuti.', 'No leave applications.')}
+              columns={[
+                {
+                  id: 'reference',
+                  header: tr('Referensi', 'Reference'),
+                  sortValue: (row) => row.reference_no || '',
+                  cell: (row) => (
+                    <span className="font-mono text-[11px] font-semibold text-zinc-700">
                       {row.reference_no || '—'}
-                    </td>
-                    <td className="px-3 py-2.5">
-                      <div className="font-bold text-slate-900">{row.full_name}</div>
-                      <div className="text-[10px] text-slate-400">{row.department_label || '—'}</div>
-                    </td>
-                    <td className="px-3 py-2.5 text-slate-700">{row.leave_type_label || '—'}</td>
-                    <td className="whitespace-nowrap px-3 py-2.5 text-slate-600">
+                    </span>
+                  ),
+                },
+                {
+                  id: 'applicant',
+                  header: tr('Pemohon', 'Applicant'),
+                  sortValue: (row) => row.full_name || '',
+                  cell: (row) => (
+                    <div>
+                      <div className="font-semibold text-zinc-900">{row.full_name}</div>
+                      <div className="text-[11px] text-zinc-400">{row.department_label || '—'}</div>
+                    </div>
+                  ),
+                },
+                {
+                  id: 'type',
+                  header: tr('Jenis', 'Type'),
+                  sortValue: (row) => row.leave_type_label || '',
+                  cell: (row) => <span className="text-zinc-700">{row.leave_type_label || '—'}</span>,
+                },
+                {
+                  id: 'dates',
+                  header: tr('Tanggal', 'Dates'),
+                  sortValue: (row) => row.start_date || '',
+                  cell: (row) => (
+                    <span className="whitespace-nowrap text-zinc-600">
                       {formatDDMMYY(row.start_date)} → {formatDDMMYY(row.end_date)}
-                    </td>
-                    <td className="px-3 py-2.5">
-                      <span
-                        className={`inline-flex rounded-full px-2 py-0.5 text-[9px] font-bold ${
-                          STATUS_STYLES[row.status] || STATUS_STYLES.pending
-                        }`}
+                    </span>
+                  ),
+                },
+                {
+                  id: 'status',
+                  header: 'Status',
+                  sortValue: (row) => row.status || '',
+                  cell: (row) => (
+                    <div className="flex items-center gap-1">
+                      <Badge
+                        variant={
+                          row.status === 'approved'
+                            ? 'success'
+                            : row.status === 'rejected'
+                              ? 'destructive'
+                              : 'warning'
+                        }
                       >
                         {statusLabel(row.status)}
-                      </span>
+                      </Badge>
                       {isOverdue(row) && (
-                        <span className="ml-1 inline-flex items-center gap-0.5 rounded-full bg-rose-100 px-1.5 py-0.5 text-[9px] font-bold text-rose-700">
+                        <Badge variant="destructive" className="gap-0.5 text-[9px] px-1.5 py-0">
                           <Clock size={8} /> SLA
-                        </span>
+                        </Badge>
                       )}
-                    </td>
-                    <td className="px-4 py-2.5 text-right">
-                      <div className="flex items-center justify-end gap-1" onClick={(e) => e.stopPropagation()}>
-                        {isOwnerAdmin && isOpenRow(row.status) && (
-                          <>
-                            <button
-                              type="button"
-                              onClick={() => handleQuickDecision(row, 'approved')}
-                              disabled={saving}
-                              className="inline-flex items-center rounded-lg bg-emerald-600 px-2 py-1 text-[10px] font-bold text-white hover:bg-emerald-700 disabled:opacity-50"
-                              title={tr('Setujui langsung', 'Quick Approve')}
-                            >
-                              {tr('Setujui', 'Approve')}
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => handleQuickDecision(row, 'rejected')}
-                              disabled={saving}
-                              className="inline-flex items-center rounded-lg bg-rose-600 px-2 py-1 text-[10px] font-bold text-white hover:bg-rose-700 disabled:opacity-50"
-                              title={tr('Tolak langsung', 'Quick Reject')}
-                            >
-                              {tr('Tolak', 'Reject')}
-                            </button>
-                          </>
-                        )}
-                        <button
-                          type="button"
-                          onClick={() => openDetail(row.id)}
-                          className="inline-flex items-center gap-1 rounded-lg bg-slate-100 px-2 py-1 text-[10px] font-bold text-slate-700 hover:bg-slate-200"
-                          title={tr('Tinjauan 3 Tahap & PDF', '3-Stage Review & PDF')}
-                        >
-                          <Eye size={11} /> {tr('Buka', 'Open')}
-                        </button>
-                        {isOwnerAdmin && (
-                          <button
+                    </div>
+                  ),
+                },
+                {
+                  id: 'actions',
+                  header: tr('Aksi', 'Action'),
+                  headerClassName: 'text-right',
+                  className: 'text-right',
+                  cell: (row) => (
+                    <div className="flex items-center justify-end gap-1" onClick={(e) => e.stopPropagation()}>
+                      {isOwnerAdmin && isOpenRow(row.status) && (
+                        <>
+                          <Button
                             type="button"
-                            onClick={() => handleDelete(row)}
+                            size="sm"
+                            className="h-7 px-2 text-[11px] bg-emerald-600 hover:bg-emerald-700"
+                            onClick={() => handleQuickDecision(row, 'approved')}
                             disabled={saving}
-                            className="inline-flex items-center rounded-lg p-1 text-rose-600 hover:bg-rose-50 disabled:opacity-50"
-                            title={tr('Hapus Pengajuan', 'Delete Request')}
+                            title={tr('Setujui langsung', 'Quick Approve')}
                           >
-                            <Trash2 size={12} />
-                          </button>
-                        )}
-                      </div>
-                    </td>
-                  </tr>
-                ))
-              )}
-            </tbody>
+                            {tr('Setujui', 'Approve')}
+                          </Button>
+                          <Button
+                            type="button"
+                            size="sm"
+                            variant="destructive"
+                            className="h-7 px-2 text-[11px]"
+                            onClick={() => handleQuickDecision(row, 'rejected')}
+                            disabled={saving}
+                            title={tr('Tolak langsung', 'Quick Reject')}
+                          >
+                            {tr('Tolak', 'Reject')}
+                          </Button>
+                        </>
+                      )}
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="outline"
+                        className="h-7 px-2 text-[11px]"
+                        onClick={() => openDetail(row.id)}
+                        title={tr('Tinjauan 3 Tahap & PDF', '3-Stage Review & PDF')}
+                      >
+                        <Eye size={12} /> {tr('Buka', 'Open')}
+                      </Button>
+                      {isOwnerAdmin && (
+                        <Button
+                          type="button"
+                          size="sm"
+                          variant="ghost"
+                          className="h-7 w-7 p-0 text-rose-600 hover:bg-rose-50"
+                          onClick={() => handleDelete(row)}
+                          disabled={saving}
+                          title={tr('Hapus Pengajuan', 'Delete Request')}
+                        >
+                          <Trash2 size={13} />
+                        </Button>
+                      )}
+                    </div>
+                  ),
+                },
+              ]}
+            />
           )}
-        </table>
-      </div>
+        </CardContent>
+      </Card>
 
       {/* ---------- detail / stage panel ---------- */}
       {openId && (

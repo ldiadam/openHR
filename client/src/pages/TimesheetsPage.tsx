@@ -6,6 +6,10 @@ import { useCompany } from '../context/CompanyContext';
 import { useLanguage } from '../context/LanguageContext';
 import { EssSubpageShell } from '../components/EssSubpageShell';
 import { PageSkeleton } from '../components/Skeleton';
+import { Button } from '@/components/ui/button';
+import { Badge } from '@/components/ui/badge';
+import { Card, CardContent } from '@/components/ui/card';
+import { DataTable } from '@/components/ui/data-table';
 
 export const TimesheetsPage: React.FC = () => {
   const { isOwnerAdmin, isManager, isFinance } = useAuth();
@@ -478,92 +482,91 @@ export const TimesheetsPage: React.FC = () => {
         </div>
       </form>
 
-      {/* Entries Table */}
-      <div className="bg-white rounded-2xl border border-slate-200 overflow-hidden shadow-xs">
-        <div className="overflow-x-auto">
-          <table className="w-full text-left text-xs">
-            <thead className="bg-slate-50 text-[11px] uppercase tracking-wider text-slate-500 border-b border-slate-200">
-              <tr>
-                <th className="px-4 py-3">{tr('Tanggal', 'Date')}</th>
-                <th className="px-4 py-3">{tr('Karyawan', 'Employee')}</th>
-                <th className="px-4 py-3">{tr('Proyek', 'Project')}</th>
-                <th className="px-4 py-3">{tr('Jam', 'Hours')}</th>
-                <th className="px-4 py-3">{tr('Catatan', 'Notes')}</th>
-                <th className="px-4 py-3">{tr('Status', 'Status')}</th>
-                <th className="px-4 py-3 text-right">{tr('Aksi', 'Actions')}</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-slate-100">
-              {entries.length === 0 ? (
-                <tr>
-                  <td colSpan={7} className="px-4 py-8 text-center text-slate-400">
-                    {tr('Belum ada entri timesheet.', 'No timesheet entries yet.')}
-                  </td>
-                </tr>
-              ) : (
-                entries.map((en) => (
-                  <tr key={en.id} className="hover:bg-slate-50/70">
-                    <td className="px-4 py-3 font-mono">{en.work_date}</td>
-                    <td className="px-4 py-3 font-semibold text-slate-900">{en.employee_name}</td>
-                    <td className="px-4 py-3">
-                      <span className="font-mono font-bold text-violet-700">{en.project_code}</span> · {en.project_name}
-                    </td>
-                    <td className="px-4 py-3 font-bold">
-                      {en.hours}h{' '}
-                      {en.billable === 1 && (
-                        <span className="ml-1 rounded bg-emerald-50 px-1.5 py-0.5 text-[10px] text-emerald-700">BILLABLE</span>
-                      )}
-                    </td>
-                    <td className="px-4 py-3 text-slate-600">{en.description || '-'}</td>
-                    <td className="px-4 py-3">
-                      <span
-                        className={`rounded-full px-2 py-0.5 text-[10px] font-bold uppercase ${
-                          en.status === 'approved'
-                            ? 'bg-emerald-50 text-emerald-700'
-                            : en.status === 'rejected'
-                              ? 'bg-rose-50 text-rose-700'
-                              : 'bg-amber-50 text-amber-700'
-                        }`}
-                      >
-                        {en.status}
-                      </span>
-                    </td>
-                    <td className="px-4 py-3 text-right">
-                      <div className="inline-flex items-center gap-1">
-                        {canManage && en.status === 'submitted' && (
-                          <>
-                            <button
-                              type="button"
-                              onClick={() => reviewEntry(en.id, 'approved')}
-                              className="p-1.5 rounded-lg bg-emerald-50 text-emerald-700 hover:bg-emerald-100 cursor-pointer"
-                            >
-                              <Check size={14} />
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => reviewEntry(en.id, 'rejected')}
-                              className="p-1.5 rounded-lg bg-rose-50 text-rose-700 hover:bg-rose-100 cursor-pointer"
-                            >
-                              <X size={14} />
-                            </button>
-                          </>
-                        )}
-                        <button
-                          type="button"
-                          onClick={() => deleteEntry(en.id)}
-                          className="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 cursor-pointer"
-                        >
-                          <Trash2 size={14} />
-                        </button>
-                      </div>
-                    </td>
-                  </tr>
-                ))
-              )}
-            </tbody>
-          </table>
-        </div>
-      </div>
+      {/* Entries DataTable */}
+      <Card>
+        <CardContent className="p-4 sm:p-5">
+          <DataTable
+            data={entries}
+            getRowKey={(en) => en.id}
+            searchPlaceholder={tr('Cari karyawan, proyek, atau catatan...', 'Search employee, project, or notes...')}
+            searchText={(en) => `${en.employee_name || ''} ${en.project_code || ''} ${en.project_name || ''} ${en.description || ''} ${en.work_date || ''}`}
+            emptyMessage={tr('Belum ada entri timesheet.', 'No timesheet entries yet.')}
+            columns={[
+              {
+                id: 'date',
+                header: tr('Tanggal', 'Date'),
+                sortValue: (en) => en.work_date || '',
+                cell: (en) => <span className="font-mono">{en.work_date}</span>,
+              },
+              {
+                id: 'employee',
+                header: tr('Karyawan', 'Employee'),
+                sortValue: (en) => en.employee_name || '',
+                cell: (en) => <span className="font-semibold text-zinc-900">{en.employee_name}</span>,
+              },
+              {
+                id: 'project',
+                header: tr('Proyek', 'Project'),
+                sortValue: (en) => en.project_code || '',
+                cell: (en) => (
+                  <span>
+                    <span className="font-mono font-bold text-violet-700">{en.project_code}</span> · {en.project_name}
+                  </span>
+                ),
+              },
+              {
+                id: 'hours',
+                header: tr('Jam', 'Hours'),
+                sortValue: (en) => Number(en.hours || 0),
+                cell: (en) => (
+                  <div className="flex items-center gap-1.5 font-semibold">
+                    <span>{en.hours}h</span>
+                    {en.billable === 1 && <Badge variant="success" className="text-[10px]">BILLABLE</Badge>}
+                  </div>
+                ),
+              },
+              {
+                id: 'notes',
+                header: tr('Catatan', 'Notes'),
+                cell: (en) => <span className="text-zinc-600">{en.description || '-'}</span>,
+              },
+              {
+                id: 'status',
+                header: 'Status',
+                sortValue: (en) => en.status || '',
+                cell: (en) => (
+                  <Badge variant={en.status === 'approved' ? 'success' : en.status === 'rejected' ? 'destructive' : 'warning'} className="uppercase text-[10px]">
+                    {en.status}
+                  </Badge>
+                ),
+              },
+              {
+                id: 'actions',
+                header: tr('Aksi', 'Actions'),
+                headerClassName: 'text-right',
+                className: 'text-right',
+                cell: (en) => (
+                  <div className="inline-flex items-center gap-1">
+                    {canManage && en.status === 'submitted' && (
+                      <>
+                        <Button type="button" size="sm" variant="ghost" className="h-7 w-7 p-0 text-emerald-700 hover:bg-emerald-50" onClick={() => reviewEntry(en.id, 'approved')}>
+                          <Check size={14} />
+                        </Button>
+                        <Button type="button" size="sm" variant="ghost" className="h-7 w-7 p-0 text-rose-700 hover:bg-rose-50" onClick={() => reviewEntry(en.id, 'rejected')}>
+                          <X size={14} />
+                        </Button>
+                      </>
+                    )}
+                    <Button type="button" size="sm" variant="ghost" className="h-7 w-7 p-0 text-zinc-400 hover:text-rose-600" onClick={() => deleteEntry(en.id)}>
+                      <Trash2 size={14} />
+                    </Button>
+                  </div>
+                ),
+              },
+            ]}
+          />
+        </CardContent>
+      </Card>
 
       {/* New Project Modal */}
       {showProjModal && (

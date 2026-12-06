@@ -23,6 +23,17 @@ import { useAuth } from '../context/AuthContext';
 import { useLanguage } from '../context/LanguageContext';
 import { useLockBodyScroll } from '../hooks/useLockBodyScroll';
 import { TableSkeleton } from '../components/Skeleton';
+import { Button } from '@/components/ui/button';
+import { Badge } from '@/components/ui/badge';
+import { Card, CardContent } from '@/components/ui/card';
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from '@/components/ui/table';
 import { SigningFieldPlacer, PlacedField } from '../components/SigningFieldPlacer';
 
 const WORKFLOW_OPTIONS = [
@@ -952,91 +963,91 @@ export const HRDocuments: React.FC = () => {
           </div>
         ) : (
           <>
-            <div className="hidden overflow-x-auto md:block">
-              <table className="w-full text-left text-xs text-slate-600">
-                <thead className="border-b border-slate-200 bg-slate-50 text-[10px] uppercase tracking-wider text-slate-500">
-                  <tr>
-                    <th className="px-5 py-3 font-bold">{tr('Karyawan', 'Employee')}</th>
-                    <th className="px-3 py-3 font-bold">{tr('Dokumen', 'Document')}</th>
-                    <th className="px-3 py-3 font-bold">{tr('Penandatangan', 'Signers')}</th>
-                    <th className="px-3 py-3 font-bold">{tr('Batas Waktu', 'Due')}</th>
-                    <th className="px-3 py-3 text-center font-bold">{tr('Status', 'Status')}</th>
-                    <th className="px-5 py-3 text-right font-bold">{tr('Aksi', 'Action')}</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-slate-100">
-                  {filtered.map((row) => {
-                    const progress = progressOf(row);
-                    return (
-                      <tr
-                        key={row.id}
-                        className="cursor-pointer transition hover:bg-slate-50/80"
-                        onClick={() => openDetailSynced(row.id)}
-                      >
-                        <td className="px-5 py-3">
-                          <div className="font-bold text-slate-900">{row.employee_name || row.employee_id}</div>
-                          <div className="text-[10px] text-slate-400">{row.employee_nik || ''}</div>
-                        </td>
-                        <td className="px-3 py-3">
-                          <div className="flex items-center gap-2">
-                            <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-lg bg-slate-100 text-slate-500">
-                              <FileText size={12} />
-                            </span>
-                            <span className="font-medium text-slate-800">{documentLabel(row)}</span>
-                          </div>
-                        </td>
-                        <td className="px-3 py-3">
-                          {progress.total === 0 ? (
-                            <span className="text-slate-400">-</span>
-                          ) : (
+            <Card className="hidden md:block">
+              <CardContent className="p-0 overflow-x-auto">
+                <Table>
+                  <TableHeader>
+                    <TableRow>
+                      <TableHead className="px-5">{tr('Karyawan', 'Employee')}</TableHead>
+                      <TableHead className="px-3">{tr('Dokumen', 'Document')}</TableHead>
+                      <TableHead className="px-3">{tr('Penandatangan', 'Signers')}</TableHead>
+                      <TableHead className="px-3">{tr('Batas Waktu', 'Due')}</TableHead>
+                      <TableHead className="px-3 text-center">Status</TableHead>
+                      <TableHead className="px-5 text-right">{tr('Aksi', 'Action')}</TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {filtered.map((row) => {
+                      const progress = progressOf(row);
+                      return (
+                        <TableRow
+                          key={row.id}
+                          className="cursor-pointer"
+                          onClick={() => openDetailSynced(row.id)}
+                        >
+                          <TableCell className="px-5">
+                            <div className="font-semibold text-zinc-900">{row.employee_name || row.employee_id}</div>
+                            <div className="text-[10px] text-zinc-400">{row.employee_nik || ''}</div>
+                          </TableCell>
+                          <TableCell className="px-3">
                             <div className="flex items-center gap-2">
-                              <div className="h-1.5 w-16 overflow-hidden rounded-full bg-slate-200">
-                                <div
-                                  className={`h-full rounded-full ${progress.complete ? 'bg-emerald-500' : 'bg-blue-500'}`}
-                                  style={{ width: `${(progress.signed / progress.total) * 100}%` }}
-                                />
-                              </div>
-                              <span className="whitespace-nowrap text-[10px] font-bold text-slate-600">
-                                {progress.signed}/{progress.total}
+                              <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-md bg-zinc-100 text-zinc-500">
+                                <FileText size={12} />
                               </span>
+                              <span className="font-medium text-zinc-800">{documentLabel(row)}</span>
                             </div>
-                          )}
-                        </td>
-                        <td className="whitespace-nowrap px-3 py-3">
-                          {row.due_at ? (
-                            <span className={isOverdue(row) ? 'font-bold text-rose-600' : 'text-slate-600'}>
-                              {formatDate(row.due_at)}
-                            </span>
-                          ) : (
-                            <span className="text-slate-400">-</span>
-                          )}
-                        </td>
-                        <td className="px-3 py-3 text-center">
-                          <span
-                            className={`inline-flex rounded-full px-2.5 py-1 text-[10px] font-bold ${
-                              STATUS_STYLES[row.status] || STATUS_STYLES.draft
-                            }`}
-                          >
-                            {statusLabel(row.status)}
-                          </span>
-                        </td>
-                        <td className="px-5 py-3 text-right">
-                          <button
-                            className="rounded-lg px-2.5 py-1 text-[10px] font-bold text-blue-600 hover:bg-blue-50"
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              openDetailSynced(row.id);
-                            }}
-                          >
-                            {tr('Detail', 'Detail')}
-                          </button>
-                        </td>
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
-            </div>
+                          </TableCell>
+                          <TableCell className="px-3">
+                            {progress.total === 0 ? (
+                              <span className="text-zinc-400">-</span>
+                            ) : (
+                              <div className="flex items-center gap-2">
+                                <div className="h-1.5 w-16 overflow-hidden rounded-full bg-zinc-200">
+                                  <div
+                                    className={`h-full rounded-full ${progress.complete ? 'bg-emerald-500' : 'bg-blue-500'}`}
+                                    style={{ width: `${(progress.signed / progress.total) * 100}%` }}
+                                  />
+                                </div>
+                                <span className="whitespace-nowrap text-[10px] font-semibold text-zinc-600">
+                                  {progress.signed}/{progress.total}
+                                </span>
+                              </div>
+                            )}
+                          </TableCell>
+                          <TableCell className="whitespace-nowrap px-3">
+                            {row.due_at ? (
+                              <span className={isOverdue(row) ? 'font-semibold text-rose-600' : 'text-zinc-600'}>
+                                {formatDate(row.due_at)}
+                              </span>
+                            ) : (
+                              <span className="text-zinc-400">-</span>
+                            )}
+                          </TableCell>
+                          <TableCell className="px-3 text-center">
+                            <Badge variant={row.status === 'completed' || row.status === 'signed' ? 'success' : row.status === 'declined' || row.status === 'expired' ? 'destructive' : 'secondary'}>
+                              {statusLabel(row.status)}
+                            </Badge>
+                          </TableCell>
+                          <TableCell className="px-5 text-right">
+                            <Button
+                              variant="ghost"
+                              size="sm"
+                              className="h-7 px-2.5 text-[11px] text-blue-600 hover:bg-blue-50"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                openDetailSynced(row.id);
+                              }}
+                            >
+                              {tr('Detail', 'Detail')}
+                            </Button>
+                          </TableCell>
+                        </TableRow>
+                      );
+                    })}
+                  </TableBody>
+                </Table>
+              </CardContent>
+            </Card>
 
             <div className="divide-y divide-slate-100 md:hidden">
               {filtered.map((row) => {

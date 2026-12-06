@@ -5,6 +5,10 @@ import { useAuth } from '../context/AuthContext';
 import { useLanguage } from '../context/LanguageContext';
 import { EssHeroActionButton, EssSubpageShell } from '../components/EssSubpageShell';
 import { PageSkeleton } from '../components/Skeleton';
+import { Button } from '@/components/ui/button';
+import { Badge } from '@/components/ui/badge';
+import { Card, CardContent } from '@/components/ui/card';
+import { DataTable } from '@/components/ui/data-table';
 
 export const TravelPage: React.FC = () => {
   const { isOwnerAdmin, isManager, isFinance } = useAuth();
@@ -192,108 +196,110 @@ export const TravelPage: React.FC = () => {
           )}
         </div>
       ) : (
-      <div className="bg-white rounded-2xl border border-slate-200 overflow-hidden shadow-xs">
-        <div className="overflow-x-auto">
-          <table className="w-full text-left text-xs">
-            <thead className="bg-slate-50 text-[11px] uppercase tracking-wider text-slate-500 border-b border-slate-200">
-              <tr>
-                <th className="px-4 py-3">SPPD</th>
-                <th className="px-4 py-3">{tr('Karyawan', 'Employee')}</th>
-                <th className="px-4 py-3">{tr('Tujuan & Keperluan', 'Destination & Purpose')}</th>
-                <th className="px-4 py-3">{tr('Tanggal', 'Dates')}</th>
-                <th className="px-4 py-3">{tr('Per Diem / Budget', 'Per Diem / Budget')}</th>
-                <th className="px-4 py-3">{tr('Realisasi', 'Actual')}</th>
-                <th className="px-4 py-3">{tr('Status', 'Status')}</th>
-                <th className="px-4 py-3 text-right">{tr('Aksi', 'Actions')}</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-slate-100">
-              {requests.length === 0 ? (
-                <tr>
-                  <td colSpan={8} className="px-4 py-8 text-center text-slate-400">
-                    {tr('Belum ada pengajuan SPPD perjalanan dinas.', 'No business travel requests yet.')}
-                  </td>
-                </tr>
-              ) : (
-                requests.map((r) => (
-                  <tr key={r.id} className="hover:bg-slate-50/70">
-                    <td className="px-4 py-3 font-mono font-bold text-cyan-800">{r.sppd_number}</td>
-                    <td className="px-4 py-3 font-semibold text-slate-900">{r.employee_name}</td>
-                    <td className="px-4 py-3">
-                      <p className="font-bold text-slate-800">{r.destination}</p>
-                      <p className="text-[11px] text-slate-500">{r.purpose}</p>
-                    </td>
-                    <td className="px-4 py-3">
-                      <span className="inline-flex items-center gap-1 font-mono text-[11px]">
-                        <Calendar size={11} /> {r.departure_date} → {r.return_date}
-                      </span>
-                      <p className="text-[10px] text-slate-400">{r.days_count} {tr('hari', 'days')}</p>
-                    </td>
-                    <td className="px-4 py-3">
-                      <p className="font-bold text-slate-800">Rp {Number(r.per_diem_total || 0).toLocaleString('id-ID')}</p>
-                      <p className="text-[10px] text-slate-500">Est: Rp {Number(r.estimated_budget || 0).toLocaleString('id-ID')}</p>
-                    </td>
-                    <td className="px-4 py-3 font-bold text-slate-900">
-                      Rp {Number(r.actual_expense || 0).toLocaleString('id-ID')}
-                    </td>
-                    <td className="px-4 py-3">
-                      <span
-                        className={`rounded-full px-2 py-0.5 text-[10px] font-bold uppercase ${
-                          r.status === 'settled' || r.status === 'approved'
-                            ? 'bg-emerald-50 text-emerald-700'
-                            : r.status === 'rejected'
-                              ? 'bg-rose-50 text-rose-700'
-                              : 'bg-amber-50 text-amber-700'
-                        }`}
-                      >
-                        {r.status}
-                      </span>
-                    </td>
-                    <td className="px-4 py-3 text-right">
-                      <div className="inline-flex items-center gap-1">
-                        <button
-                          type="button"
-                          onClick={() => openExpenses(r)}
-                          className="inline-flex items-center gap-1 rounded-lg border border-slate-200 px-2.5 py-1 text-[11px] font-semibold text-slate-700 hover:bg-slate-50 cursor-pointer"
-                        >
-                          <Receipt size={12} /> {tr('Biaya', 'Expenses')}
-                        </button>
-                        {canManage && r.status === 'pending' && (
-                          <>
-                            <button
-                              type="button"
-                              onClick={() => reviewTravel(r.id, 'approved')}
-                              className="p-1.5 rounded-lg bg-emerald-50 text-emerald-700 hover:bg-emerald-100 cursor-pointer"
-                            >
-                              <Check size={14} />
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => reviewTravel(r.id, 'rejected')}
-                              className="p-1.5 rounded-lg bg-rose-50 text-rose-700 hover:bg-rose-100 cursor-pointer"
-                            >
-                              <X size={14} />
-                            </button>
-                          </>
-                        )}
-                        {canManage && r.status === 'approved' && (
-                          <button
-                            type="button"
-                            onClick={() => reviewTravel(r.id, 'settled')}
-                            className="rounded-lg bg-slate-900 px-2 py-1 text-[10px] font-bold text-white cursor-pointer"
-                          >
-                            Settle
-                          </button>
-                        )}
-                      </div>
-                    </td>
-                  </tr>
-                ))
-              )}
-            </tbody>
-          </table>
-        </div>
-      </div>
+      <Card>
+        <CardContent className="p-4 sm:p-5">
+          <DataTable
+            data={requests}
+            getRowKey={(r) => r.id}
+            searchPlaceholder={tr('Cari SPPD, karyawan, atau tujuan...', 'Search SPPD, employee, or destination...')}
+            searchText={(r) => `${r.sppd_number || ''} ${r.employee_name || ''} ${r.destination || ''} ${r.purpose || ''}`}
+            emptyMessage={tr('Belum ada pengajuan SPPD perjalanan dinas.', 'No business travel requests yet.')}
+            columns={[
+              {
+                id: 'sppd',
+                header: 'SPPD',
+                sortValue: (r) => r.sppd_number || '',
+                cell: (r) => <span className="font-mono font-bold text-cyan-800">{r.sppd_number}</span>,
+              },
+              {
+                id: 'employee',
+                header: tr('Karyawan', 'Employee'),
+                sortValue: (r) => r.employee_name || '',
+                cell: (r) => <span className="font-semibold text-zinc-900">{r.employee_name}</span>,
+              },
+              {
+                id: 'destination',
+                header: tr('Tujuan & Keperluan', 'Destination & Purpose'),
+                sortValue: (r) => r.destination || '',
+                cell: (r) => (
+                  <div>
+                    <p className="font-semibold text-zinc-900">{r.destination}</p>
+                    <p className="text-[11px] text-zinc-500">{r.purpose}</p>
+                  </div>
+                ),
+              },
+              {
+                id: 'dates',
+                header: tr('Tanggal', 'Dates'),
+                sortValue: (r) => r.departure_date || '',
+                cell: (r) => (
+                  <div>
+                    <span className="inline-flex items-center gap-1 font-mono text-[11px]">
+                      <Calendar size={11} /> {r.departure_date} → {r.return_date}
+                    </span>
+                    <p className="text-[10px] text-zinc-400">{r.days_count} {tr('hari', 'days')}</p>
+                  </div>
+                ),
+              },
+              {
+                id: 'budget',
+                header: tr('Per Diem / Budget', 'Per Diem / Budget'),
+                sortValue: (r) => Number(r.per_diem_total || 0),
+                cell: (r) => (
+                  <div>
+                    <p className="font-semibold text-zinc-900">Rp {Number(r.per_diem_total || 0).toLocaleString('id-ID')}</p>
+                    <p className="text-[10px] text-zinc-500">Est: Rp {Number(r.estimated_budget || 0).toLocaleString('id-ID')}</p>
+                  </div>
+                ),
+              },
+              {
+                id: 'actual',
+                header: tr('Realisasi', 'Actual'),
+                sortValue: (r) => Number(r.actual_expense || 0),
+                cell: (r) => <span className="font-semibold text-zinc-900">Rp {Number(r.actual_expense || 0).toLocaleString('id-ID')}</span>,
+              },
+              {
+                id: 'status',
+                header: 'Status',
+                sortValue: (r) => r.status || '',
+                cell: (r) => (
+                  <Badge variant={r.status === 'settled' || r.status === 'approved' ? 'success' : r.status === 'rejected' ? 'destructive' : 'warning'} className="uppercase text-[10px]">
+                    {r.status}
+                  </Badge>
+                ),
+              },
+              {
+                id: 'actions',
+                header: tr('Aksi', 'Actions'),
+                headerClassName: 'text-right',
+                className: 'text-right',
+                cell: (r) => (
+                  <div className="inline-flex items-center gap-1">
+                    <Button type="button" size="sm" variant="outline" className="h-7 px-2 text-[11px]" onClick={() => openExpenses(r)}>
+                      <Receipt size={12} /> {tr('Biaya', 'Expenses')}
+                    </Button>
+                    {canManage && r.status === 'pending' && (
+                      <>
+                        <Button type="button" size="sm" variant="ghost" className="h-7 w-7 p-0 text-emerald-700 hover:bg-emerald-50" onClick={() => reviewTravel(r.id, 'approved')}>
+                          <Check size={14} />
+                        </Button>
+                        <Button type="button" size="sm" variant="ghost" className="h-7 w-7 p-0 text-rose-700 hover:bg-rose-50" onClick={() => reviewTravel(r.id, 'rejected')}>
+                          <X size={14} />
+                        </Button>
+                      </>
+                    )}
+                    {canManage && r.status === 'approved' && (
+                      <Button type="button" size="sm" className="h-7 px-2 text-[11px]" onClick={() => reviewTravel(r.id, 'settled')}>
+                        Settle
+                      </Button>
+                    )}
+                  </div>
+                ),
+              },
+            ]}
+          />
+        </CardContent>
+      </Card>
       )}
 
       {/* New SPPD Modal */}

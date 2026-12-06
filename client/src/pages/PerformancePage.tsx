@@ -5,6 +5,7 @@ import { apiFetch } from '../api';
 import { useAuth } from '../context/AuthContext';
 import { EssSubpageShell } from '../components/EssSubpageShell';
 import { useLanguage } from '../context/LanguageContext';
+import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
 
 export const PerformancePage: React.FC = () => {
   const { user } = useAuth();
@@ -415,27 +416,32 @@ export const PerformancePage: React.FC = () => {
       )}
 
       <div className={isEss ? 'space-y-2.5' : 'flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between'}>
-        <div className={isEss ? 'grid grid-cols-2 rounded-2xl bg-slate-100 p-1 text-xs font-bold' : 'flex gap-1 rounded-2xl border border-slate-200 bg-white p-1.5 text-xs font-bold w-fit'}>
-          <button
-            type="button"
-            onClick={() => setTab('reviews')}
-            className={isEss ? `rounded-xl py-2 transition ${tab === 'reviews' ? 'bg-white text-slate-900 shadow-xs' : 'text-slate-500'}` : `rounded-xl px-3 py-1.5 ${tab === 'reviews' ? 'bg-slate-900 text-white' : 'text-slate-600'}`}
-          >
-            {tr('Penilaian', 'Reviews')} ({reviews.length})
-          </button>
-          <button
-            type="button"
-            onClick={() => setTab('goals')}
-            className={isEss ? `rounded-xl py-2 transition ${tab === 'goals' ? 'bg-white text-slate-900 shadow-xs' : 'text-slate-500'}` : `rounded-xl px-3 py-1.5 ${tab === 'goals' ? 'bg-slate-900 text-white' : 'text-slate-600'}`}
-          >
-            {tr('Target KPI', 'KPI Goals')} ({goals.length})
-          </button>
-          {canManage && (
-            <button type="button" onClick={() => setTab('cycles')} className={`rounded-xl px-3 py-1.5 ${tab === 'cycles' ? 'bg-slate-900 text-white' : 'text-slate-600'}`}>
-              {tr('Siklus', 'Cycles')} ({cycles.length})
+        {isEss ? (
+          <div className="grid grid-cols-2 rounded-2xl bg-slate-100 p-1 text-xs font-bold">
+            <button
+              type="button"
+              onClick={() => setTab('reviews')}
+              className={`rounded-xl py-2 transition ${tab === 'reviews' ? 'bg-white text-slate-900 shadow-xs' : 'text-slate-500'}`}
+            >
+              {tr('Penilaian', 'Reviews')} ({reviews.length})
             </button>
-          )}
-        </div>
+            <button
+              type="button"
+              onClick={() => setTab('goals')}
+              className={`rounded-xl py-2 transition ${tab === 'goals' ? 'bg-white text-slate-900 shadow-xs' : 'text-slate-500'}`}
+            >
+              {tr('Target KPI', 'KPI Goals')} ({goals.length})
+            </button>
+          </div>
+        ) : (
+          <Tabs value={tab} onValueChange={(v) => setTab(v as any)}>
+            <TabsList>
+              <TabsTrigger value="reviews">{tr('Penilaian', 'Reviews')} ({reviews.length})</TabsTrigger>
+              <TabsTrigger value="goals">{tr('Target KPI', 'KPI Goals')} ({goals.length})</TabsTrigger>
+              {canManage && <TabsTrigger value="cycles">{tr('Siklus', 'Cycles')} ({cycles.length})</TabsTrigger>}
+            </TabsList>
+          </Tabs>
+        )}
 
         {tab !== 'cycles' && (
           <div className={isEss ? 'grid grid-cols-1 gap-2' : 'flex flex-wrap items-center gap-2'}>
