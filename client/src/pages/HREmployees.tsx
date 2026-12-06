@@ -19,7 +19,26 @@ import {
   Trash2,
   Save,
   RotateCcw,
+  MoreHorizontal,
 } from 'lucide-react';
+import { Button } from '@/components/ui/button';
+import { Badge } from '@/components/ui/badge';
+import { Card, CardContent } from '@/components/ui/card';
+import { DataTable, type DataTableColumn } from '@/components/ui/data-table';
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu';
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select';
 import { useAuth } from '../context/AuthContext';
 import { useLanguage } from '../context/LanguageContext';
 import { useCompany } from '../context/CompanyContext';
@@ -452,20 +471,14 @@ export const HREmployees: React.FC = () => {
 
         {isOwnerAdmin && (
           <div className="flex items-center gap-2">
-            <button
-              onClick={() => setShowImportModal(true)}
-              className="flex items-center gap-2 px-3.5 py-2.5 bg-white border border-slate-300 hover:bg-slate-50 text-slate-700 rounded-xl text-xs font-semibold shadow-2xs transition cursor-pointer"
-            >
+            <Button variant="outline" onClick={() => setShowImportModal(true)}>
               <FileSpreadsheet size={16} className="text-emerald-600" />
               <span>{t.employees.importExcel}</span>
-            </button>
-            <button
-              onClick={() => setShowAddModal(true)}
-              className="flex items-center gap-2 px-4 py-2.5 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-xs font-bold shadow-md transition cursor-pointer"
-            >
+            </Button>
+            <Button onClick={() => setShowAddModal(true)}>
               <UserPlus size={16} />
               <span>{t.employees.addEmployee}</span>
-            </button>
+            </Button>
           </div>
         )}
       </div>
@@ -593,157 +606,164 @@ export const HREmployees: React.FC = () => {
         </div>
       )}
 
-      {/* Filters & Search */}
-      <div className="bg-white p-4 rounded-3xl border border-slate-200/80 shadow-2xs flex flex-col md:flex-row gap-3 items-center justify-between">
-        <div className="relative w-full md:w-80">
-          <Search size={16} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400" />
-          <input
-            type="text"
-            placeholder={tr('Cari nama, NIK, paspor...', 'Search name, NIK, passport...')}
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            className="w-full pl-9 pr-4 py-2 text-xs border border-slate-300 rounded-xl focus:ring-2 focus:ring-blue-500 focus:outline-hidden"
-          />
-        </div>
-
-        <div className="flex items-center gap-2 w-full md:w-auto">
-          <Filter size={16} className="text-slate-400" />
-          <select
-            value={deptFilter}
-            onChange={(e) => setDeptFilter(e.target.value)}
-            className="text-xs border border-slate-300 rounded-xl px-3 py-2 bg-white"
-          >
-            <option value="">{t.common.all} {t.employees.department}</option>
-            {departments.map((d) => (
-              <option key={d.id} value={d.id}>
-                {d.name}
-              </option>
-            ))}
-          </select>
-        </div>
-      </div>
-
-      {/* Table */}
-      <div className="bg-white rounded-3xl border border-slate-200/80 shadow-2xs overflow-hidden">
-        <div className="overflow-x-auto">
-          <table className="w-full text-left text-xs text-slate-600">
-            <thead className="bg-slate-50 text-[11px] uppercase tracking-wider text-slate-500 border-b border-slate-200">
-              <tr>
-                <th className="py-3.5 px-4 font-bold">{t.employees.nik} & {t.employees.fullName}</th>
-                <th className="py-3.5 px-4 font-bold">{t.employees.jobTitle} & {t.employees.department}</th>
-                <th className="py-3.5 px-4 font-bold">{t.employees.branch}</th>
-                <th className="py-3.5 px-4 font-bold">{t.employees.employmentStatus}</th>
-                <th className="py-3.5 px-4 font-bold">{t.employees.ptkpStatus}</th>
-                {isOwnerAdmin && <th className="py-3.5 px-4 font-bold">{t.employees.baseSalary}</th>}
-                <th className="py-3.5 px-4 font-bold text-right">{t.common.action}</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-slate-100">
-              {loading ? (
-                <tr>
-                  <td colSpan={7} className="py-8 text-center text-slate-400">
-                    {t.common.loading}
-                  </td>
-                </tr>
-              ) : filtered.length === 0 ? (
-                <tr>
-                  <td colSpan={7} className="py-8 text-center text-slate-400">
-                    {tr('Tidak ada data karyawan yang sesuai.', 'No employee data matches your filter.')}
-                  </td>
-                </tr>
-              ) : (
-                filtered.map((emp) => (
-                  <tr key={emp.id} className="hover:bg-slate-50/80 transition">
-                    <td className="py-3 px-4">
-                      <div className="font-bold text-slate-900 flex items-center gap-1.5">
-                        <span>{emp.full_name}</span>
-                        {emp.is_foreign_worker === 1 && (
-                          <span className="px-1.5 py-0.5 rounded text-[9px] font-semibold bg-amber-50 text-amber-800 border border-amber-200">
-                            TKA ({emp.nationality || 'WNA'})
-                          </span>
-                        )}
-                      </div>
-                      <div className="text-[11px] text-slate-400 font-mono">
-                        {emp.nik} {emp.passport_number ? `• ${t.employees.passportNumber}: ${emp.passport_number}` : ''}
-                      </div>
-                    </td>
-                    <td className="py-3 px-4">
-                      <div className="font-medium text-slate-800 flex items-center gap-1.5 flex-wrap">
-                        <span>{emp.job_title}</span>
-                        {emp.level_code && (
-                          <span
-                            className="inline-block px-1.5 py-0.5 rounded text-[10px] font-bold text-white"
-                            style={{ backgroundColor: emp.level_color || '#2563EB' }}
-                            title={emp.level_name || emp.level_code}
-                          >
-                            {emp.level_code}
-                          </span>
-                        )}
-                      </div>
-                      <div className="text-[11px] text-slate-400">
-                        {emp.department_name || '-'}
-                        {emp.level_name ? ` · ${emp.level_name}` : ''}
-                      </div>
-                    </td>
-                    <td className="py-3 px-4 text-slate-700">{emp.branch_name || '-'}</td>
-                    <td className="py-3 px-4">
-                      <span className="inline-block bg-blue-50 text-blue-700 font-semibold px-2 py-0.5 rounded text-[10px] border border-blue-200">
-                        {emp.employment_status}
-                      </span>
-                    </td>
-                    <td className="py-3 px-4 font-semibold text-slate-700">{emp.ptkp_status}</td>
-                    {isOwnerAdmin && (
-                      <td className="py-3 px-4 font-bold text-slate-900">
-                        {formatCurrency(emp.base_salary)}
-                      </td>
-                    )}
-                    <td className="py-3 px-4 text-right">
-                      <div className="flex items-center justify-end gap-1">
-                        <Link
-                          to={`/employees/${emp.id}`}
-                          title={tr('Lihat Detail Karyawan', 'View Employee Details')}
-                          className="p-1.5 text-blue-600 hover:text-blue-800 hover:bg-blue-50 rounded-lg transition cursor-pointer"
+      {/* Employee Directory DataTable */}
+      <Card>
+        <CardContent className="p-4 sm:p-5">
+          <DataTable
+            data={filtered}
+            getRowKey={(emp) => emp.id}
+            searchPlaceholder={tr('Cari nama, NIK, jabatan...', 'Search name, NIK, job title...')}
+            searchText={(emp) =>
+              `${emp.full_name || ''} ${emp.nik || ''} ${emp.passport_number || ''} ${emp.job_title || ''} ${emp.department_name || ''} ${emp.branch_name || ''}`
+            }
+            emptyMessage={tr('Tidak ada data karyawan yang sesuai.', 'No employee data matches your filter.')}
+            toolbar={
+              <div className="flex items-center gap-2">
+                <Filter size={15} className="text-slate-400 shrink-0" />
+                <Select value={deptFilter || '__all__'} onValueChange={(v) => setDeptFilter(v === '__all__' ? '' : v)}>
+                  <SelectTrigger className="w-[180px] h-9 text-xs">
+                    <SelectValue placeholder={`${t.common.all} ${t.employees.department}`} />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="__all__">{t.common.all} {t.employees.department}</SelectItem>
+                    {departments.map((d) => (
+                      <SelectItem key={d.id} value={d.id}>
+                        {d.name}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+            }
+            columns={[
+              {
+                id: 'name',
+                header: `${t.employees.nik} & ${t.employees.fullName}`,
+                sortValue: (emp) => emp.full_name || '',
+                cell: (emp) => (
+                  <div>
+                    <div className="font-semibold text-slate-900 flex items-center gap-1.5">
+                      <span>{emp.full_name}</span>
+                      {emp.is_foreign_worker === 1 && (
+                        <Badge variant="warning" className="text-[9px] px-1.5 py-0">
+                          TKA ({emp.nationality || 'WNA'})
+                        </Badge>
+                      )}
+                    </div>
+                    <div className="text-[11px] text-slate-400 font-mono">
+                      {emp.nik} {emp.passport_number ? `• ${t.employees.passportNumber}: ${emp.passport_number}` : ''}
+                    </div>
+                  </div>
+                ),
+              },
+              {
+                id: 'job',
+                header: `${t.employees.jobTitle} & ${t.employees.department}`,
+                sortValue: (emp) => emp.job_title || '',
+                cell: (emp) => (
+                  <div>
+                    <div className="font-medium text-slate-800 flex items-center gap-1.5 flex-wrap">
+                      <span>{emp.job_title}</span>
+                      {emp.level_code && (
+                        <span
+                          className="inline-block px-1.5 py-0.5 rounded text-[10px] font-bold text-white"
+                          style={{ backgroundColor: emp.level_color || '#2563EB' }}
+                          title={emp.level_name || emp.level_code}
                         >
-                          <Eye size={15} />
-                        </Link>
-                        {isOwnerAdmin && (
-                          <>
-                            <button
-                              type="button"
-                              onClick={() => handleResendInvite(emp.id)}
-                              disabled={resendingId === emp.id}
-                              title={tr('Kirim Ulang Email Aktivasi', 'Resend Activation Email')}
-                              className="p-1.5 text-indigo-600 hover:text-indigo-800 hover:bg-indigo-50 rounded-lg transition cursor-pointer disabled:opacity-50"
-                            >
-                              <Mail size={15} />
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => setEditingEmp(withBankPrefill(emp))}
-                              title={tr('Edit Data Karyawan', 'Edit Employee Data')}
-                              className="p-1.5 text-emerald-600 hover:text-emerald-800 hover:bg-emerald-50 rounded-lg transition cursor-pointer"
-                            >
-                              <Edit size={15} />
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => setDeletingEmp(emp)}
-                              title={tr('Hapus Karyawan', 'Delete Employee')}
-                              className="p-1.5 text-rose-600 hover:text-rose-800 hover:bg-rose-50 rounded-lg transition cursor-pointer"
-                            >
-                              <Trash2 size={15} />
-                            </button>
-                          </>
-                        )}
-                      </div>
-                    </td>
-                  </tr>
-                ))
-              )}
-            </tbody>
-          </table>
-        </div>
-      </div>
+                          {emp.level_code}
+                        </span>
+                      )}
+                    </div>
+                    <div className="text-[11px] text-slate-400">
+                      {emp.department_name || '-'}
+                      {emp.level_name ? ` · ${emp.level_name}` : ''}
+                    </div>
+                  </div>
+                ),
+              },
+              {
+                id: 'branch',
+                header: t.employees.branch,
+                sortValue: (emp) => emp.branch_name || '',
+                cell: (emp) => <span className="text-slate-700">{emp.branch_name || '-'}</span>,
+              },
+              {
+                id: 'status',
+                header: t.employees.employmentStatus,
+                sortValue: (emp) => emp.employment_status || '',
+                cell: (emp) => (
+                  <Badge variant="info" className="text-[10px]">
+                    {emp.employment_status}
+                  </Badge>
+                ),
+              },
+              {
+                id: 'ptkp',
+                header: t.employees.ptkpStatus,
+                sortValue: (emp) => emp.ptkp_status || '',
+                cell: (emp) => <span className="font-semibold text-slate-700">{emp.ptkp_status}</span>,
+              },
+              ...(isOwnerAdmin
+                ? [
+                    {
+                      id: 'salary',
+                      header: t.employees.baseSalary,
+                      sortValue: (emp) => Number(emp.base_salary || 0),
+                      cell: (emp) => (
+                        <span className="font-bold text-slate-900">{formatCurrency(emp.base_salary)}</span>
+                      ),
+                    } as DataTableColumn<any>,
+                  ]
+                : []),
+              {
+                id: 'actions',
+                header: t.common.action,
+                headerClassName: 'text-right',
+                className: 'text-right',
+                cell: (emp) => (
+                  <div className="flex items-center justify-end gap-1">
+                    <Button asChild variant="ghost" size="sm" className="h-8 px-2 text-blue-600 hover:text-blue-700">
+                      <Link to={`/employees/${emp.id}`} title={tr('Lihat Detail Karyawan', 'View Employee Details')}>
+                        <Eye size={14} />
+                      </Link>
+                    </Button>
+                    {isOwnerAdmin && (
+                      <DropdownMenu>
+                        <DropdownMenuTrigger asChild>
+                          <Button variant="ghost" size="sm" className="h-8 w-8 p-0">
+                            <MoreHorizontal size={15} />
+                          </Button>
+                        </DropdownMenuTrigger>
+                        <DropdownMenuContent align="end">
+                          <DropdownMenuItem onClick={() => setEditingEmp(withBankPrefill(emp))}>
+                            <Edit size={14} className="mr-2 text-emerald-600" />
+                            {tr('Edit Data Karyawan', 'Edit Employee Data')}
+                          </DropdownMenuItem>
+                          <DropdownMenuItem
+                            disabled={resendingId === emp.id}
+                            onClick={() => handleResendInvite(emp.id)}
+                          >
+                            <Mail size={14} className="mr-2 text-indigo-600" />
+                            {tr('Kirim Ulang Email Aktivasi', 'Resend Activation Email')}
+                          </DropdownMenuItem>
+                          <DropdownMenuSeparator />
+                          <DropdownMenuItem
+                            className="text-rose-600 focus:text-rose-600"
+                            onClick={() => setDeletingEmp(emp)}
+                          >
+                            <Trash2 size={14} className="mr-2" />
+                            {tr('Hapus Karyawan', 'Delete Employee')}
+                          </DropdownMenuItem>
+                        </DropdownMenuContent>
+                      </DropdownMenu>
+                    )}
+                  </div>
+                ),
+              },
+            ]}
+          />
+        </CardContent>
+      </Card>
 
       {/* DETAIL MODAL */}
       {/* ADD EMPLOYEE MODAL */}

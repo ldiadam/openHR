@@ -3,6 +3,11 @@ import { Layers, Clock, Plus, CheckCircle2, AlertCircle, Edit, Trash2 } from 'lu
 import { apiFetch, apiFetchMeta, getLocalDateString, invalidateApiMeta } from '../api';
 import { TableSkeleton, CardsSkeleton } from '../components/Skeleton';
 import { useLanguage } from '../context/LanguageContext';
+import { Button } from '@/components/ui/button';
+import { Badge } from '@/components/ui/badge';
+import { Card, CardContent } from '@/components/ui/card';
+import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import { DataTable } from '@/components/ui/data-table';
 
 export const HRShifts: React.FC = () => {
   const { t, tr, formatDate } = useLanguage();
@@ -267,51 +272,31 @@ export const HRShifts: React.FC = () => {
       )}
 
       {/* Tabs */}
-      <div className="flex flex-wrap border-b border-slate-200 gap-x-6 gap-y-1 text-xs font-bold text-slate-500">
-        <button
-          onClick={() => setActiveTab('roster')}
-          className={`pb-3 transition border-b-2 -mb-px flex items-center gap-1.5 cursor-pointer ${
-            activeTab === 'roster' ? 'border-indigo-600 text-indigo-600' : 'border-transparent hover:text-slate-800'
-          }`}
-        >
-          <Layers size={14} />
-          <span>{tr('Roster Shift', 'Shift Roster')}</span>
-        </button>
-        <button
-          onClick={() => setActiveTab('overtime')}
-          className={`pb-3 transition border-b-2 -mb-px flex items-center gap-1.5 cursor-pointer ${
-            activeTab === 'overtime' ? 'border-amber-600 text-amber-600' : 'border-transparent hover:text-slate-800'
-          }`}
-        >
-          <span>{t.dashboard.overtimeRequests}</span>
-          {overtimes.filter((o) => o.status === 'pending').length > 0 && (
-            <span className="bg-amber-500 text-white text-[10px] px-1.5 py-0.2 rounded-full">
-              {overtimes.filter((o) => o.status === 'pending').length}
-            </span>
-          )}
-        </button>
-        <button
-          onClick={() => setActiveTab('patterns')}
-          className={`pb-3 transition border-b-2 -mb-px cursor-pointer ${
-            activeTab === 'patterns' ? 'border-blue-600 text-blue-600' : 'border-transparent hover:text-slate-800'
-          }`}
-        >
-          {t.shifts.shiftPatterns}
-        </button>
-        <button
-          onClick={() => setActiveTab('swaps')}
-          className={`pb-3 transition border-b-2 -mb-px flex items-center gap-1.5 cursor-pointer ${
-            activeTab === 'swaps' ? 'border-emerald-600 text-emerald-600' : 'border-transparent hover:text-slate-800'
-          }`}
-        >
-          <span>{tr('Tukar Shift', 'Shift Swaps')}</span>
-          {swaps.filter((s) => s.hr_status === 'pending').length > 0 && (
-            <span className="bg-emerald-500 text-white text-[10px] px-1.5 py-0.2 rounded-full">
-              {swaps.filter((s) => s.hr_status === 'pending').length}
-            </span>
-          )}
-        </button>
-      </div>
+      <Tabs value={activeTab} onValueChange={(v) => setActiveTab(v as any)}>
+        <TabsList className="flex-wrap h-auto">
+          <TabsTrigger value="roster" className="gap-1.5">
+            <Layers size={14} />
+            <span>{tr('Roster Shift', 'Shift Roster')}</span>
+          </TabsTrigger>
+          <TabsTrigger value="overtime" className="gap-1.5">
+            <span>{t.dashboard.overtimeRequests}</span>
+            {overtimes.filter((o) => o.status === 'pending').length > 0 && (
+              <Badge variant="warning" className="px-1.5 py-0 text-[10px]">
+                {overtimes.filter((o) => o.status === 'pending').length}
+              </Badge>
+            )}
+          </TabsTrigger>
+          <TabsTrigger value="patterns">{t.shifts.shiftPatterns}</TabsTrigger>
+          <TabsTrigger value="swaps" className="gap-1.5">
+            <span>{tr('Tukar Shift', 'Shift Swaps')}</span>
+            {swaps.filter((s) => s.hr_status === 'pending').length > 0 && (
+              <Badge variant="success" className="px-1.5 py-0 text-[10px]">
+                {swaps.filter((s) => s.hr_status === 'pending').length}
+              </Badge>
+            )}
+          </TabsTrigger>
+        </TabsList>
+      </Tabs>
 
       {/* ROSTER TAB */}
       {activeTab === 'roster' && (
@@ -547,89 +532,108 @@ export const HRShifts: React.FC = () => {
 
       {/* OVERTIME TAB */}
       {activeTab === 'overtime' && (
-        <div className="bg-white rounded-3xl border border-slate-200/80 shadow-2xs overflow-hidden">
-          <div className="overflow-x-auto">
-            <table className="w-full text-left text-xs text-slate-600">
-              <thead className="bg-slate-50 text-[11px] uppercase tracking-wider text-slate-500 border-b border-slate-200">
-                <tr>
-                  <th className="py-3 px-4 font-bold">{tr('Karyawan', 'Employee')}</th>
-                  <th className="py-3 px-4 font-bold">{tr('Tanggal', 'Date')}</th>
-                  <th className="py-3 px-4 font-bold">{tr('Jam', 'Time')}</th>
-                  <th className="py-3 px-4 font-bold">{tr('Durasi Rencana', 'Planned Duration')}</th>
-                  <th className="py-3 px-4 font-bold">{tr('Jenis Hari', 'Day Type')}</th>
-                  <th className="py-3 px-4 font-bold">{tr('Uraian Tugas', 'Task Description')}</th>
-                  <th className="py-3 px-4 font-bold">{tr('Status', 'Status')}</th>
-                  <th className="py-3 px-4 font-bold text-right">{tr('Aksi', 'Actions')}</th>
-                </tr>
-              </thead>
-              {loading ? (
+        <Card>
+          <CardContent className="p-4 sm:p-5">
+            {loading ? (
+              <table className="w-full">
                 <TableSkeleton rows={6} columns={8} />
-              ) : (
-              <tbody className="divide-y divide-slate-100">
-                {overtimes.map((ot) => (
-                  <tr key={ot.id}>
-                    <td className="py-3 px-4 font-bold text-slate-900">{ot.full_name}</td>
-                    <td className="py-3 px-4">{formatDate(ot.date)}</td>
-                    <td className="py-3 px-4 font-mono font-medium">
-                      {ot.start_time} - {ot.end_time}
-                    </td>
-                    <td className="py-3 px-4 font-bold text-slate-900">{ot.planned_hours} {tr('Jam', 'Hours')}</td>
-                    <td className="py-3 px-4">
-                      {ot.is_holiday_or_rest_day === 1 ? (
-                        <span className="bg-amber-100 text-amber-800 text-[10px] font-bold px-2 py-0.5 rounded">
-                          {tr('Hari Libur', 'Public Holiday')}
-                        </span>
+              </table>
+            ) : (
+              <DataTable
+                data={overtimes}
+                getRowKey={(ot) => ot.id}
+                searchPlaceholder={tr('Cari karyawan atau uraian lembur...', 'Search employee or task...')}
+                searchText={(ot) => `${ot.full_name || ''} ${ot.reason || ''} ${ot.date || ''}`}
+                emptyMessage={tr('Belum ada pengajuan lembur.', 'No overtime requests yet.')}
+                columns={[
+                  {
+                    id: 'employee',
+                    header: tr('Karyawan', 'Employee'),
+                    sortValue: (ot) => ot.full_name || '',
+                    cell: (ot) => <span className="font-semibold text-slate-900">{ot.full_name}</span>,
+                  },
+                  {
+                    id: 'date',
+                    header: tr('Tanggal', 'Date'),
+                    sortValue: (ot) => ot.date || '',
+                    cell: (ot) => formatDate(ot.date),
+                  },
+                  {
+                    id: 'time',
+                    header: tr('Jam', 'Time'),
+                    cell: (ot) => <span className="font-mono font-medium">{ot.start_time} - {ot.end_time}</span>,
+                  },
+                  {
+                    id: 'duration',
+                    header: tr('Durasi Rencana', 'Planned Duration'),
+                    sortValue: (ot) => Number(ot.planned_hours || 0),
+                    cell: (ot) => <span className="font-bold text-slate-900">{ot.planned_hours} {tr('Jam', 'Hours')}</span>,
+                  },
+                  {
+                    id: 'dayType',
+                    header: tr('Jenis Hari', 'Day Type'),
+                    cell: (ot) =>
+                      ot.is_holiday_or_rest_day === 1 ? (
+                        <Badge variant="warning">{tr('Hari Libur', 'Public Holiday')}</Badge>
                       ) : (
-                        <span className="bg-blue-100 text-blue-800 text-[10px] font-bold px-2 py-0.5 rounded">
-                          {tr('Hari Kerja', 'Workday')}
-                        </span>
-                      )}
-                    </td>
-                    <td className="py-3 px-4 italic max-w-xs">{ot.reason}</td>
-                    <td className="py-3 px-4">
-                      <span className={`text-[10px] font-bold px-2 py-0.5 rounded ${
-                        ot.status === 'approved' ? 'bg-emerald-100 text-emerald-800' : ot.status === 'rejected' ? 'bg-rose-100 text-rose-800' : 'bg-amber-100 text-amber-800'
-                      }`}>
+                        <Badge variant="info">{tr('Hari Kerja', 'Workday')}</Badge>
+                      ),
+                  },
+                  {
+                    id: 'reason',
+                    header: tr('Uraian Tugas', 'Task Description'),
+                    cell: (ot) => <span className="italic text-slate-600 max-w-xs block truncate">{ot.reason}</span>,
+                  },
+                  {
+                    id: 'status',
+                    header: 'Status',
+                    sortValue: (ot) => ot.status || '',
+                    cell: (ot) => (
+                      <Badge
+                        variant={
+                          ot.status === 'approved' ? 'success' : ot.status === 'rejected' ? 'destructive' : 'warning'
+                        }
+                      >
                         {ot.status === 'approved'
                           ? tr('Disetujui', 'Approved')
                           : ot.status === 'rejected'
                             ? tr('Ditolak', 'Rejected')
                             : tr('Menunggu', 'Pending')}{' '}
                         ({ot.actual_hours}h)
-                      </span>
-                    </td>
-                    <td className="py-3 px-4 text-right">
-                      {ot.status === 'pending' && (
+                      </Badge>
+                    ),
+                  },
+                  {
+                    id: 'actions',
+                    header: tr('Aksi', 'Actions'),
+                    headerClassName: 'text-right',
+                    className: 'text-right',
+                    cell: (ot) =>
+                      ot.status === 'pending' ? (
                         <div className="flex justify-end gap-1.5">
-                          <button
+                          <Button
+                            size="sm"
+                            className="h-7 px-2.5 text-xs bg-emerald-600 hover:bg-emerald-700"
                             onClick={() => handleReviewOt(ot.id, 'approved', ot.planned_hours)}
-                            className="bg-emerald-600 text-white font-bold px-2.5 py-1 rounded-lg hover:bg-emerald-700"
                           >
                             {tr('Setujui', 'Approve')}
-                          </button>
-                          <button
+                          </Button>
+                          <Button
+                            size="sm"
+                            variant="destructive"
+                            className="h-7 px-2.5 text-xs"
                             onClick={() => handleReviewOt(ot.id, 'rejected', ot.planned_hours)}
-                            className="bg-rose-600 text-white font-bold px-2.5 py-1 rounded-lg hover:bg-rose-700"
                           >
                             {tr('Tolak', 'Reject')}
-                          </button>
+                          </Button>
                         </div>
-                      )}
-                    </td>
-                  </tr>
-                ))}
-                {!overtimes.length && (
-                  <tr>
-                    <td colSpan={8} className="py-10 text-center text-xs text-slate-400">
-                      {tr('Belum ada pengajuan lembur.', 'No overtime requests yet.')}
-                    </td>
-                  </tr>
-                )}
-              </tbody>
-              )}
-            </table>
-          </div>
-        </div>
+                      ) : null,
+                  },
+                ]}
+              />
+            )}
+          </CardContent>
+        </Card>
       )}
 
       {/* SHIFT PATTERNS TAB */}

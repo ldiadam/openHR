@@ -15,6 +15,16 @@ import {
 } from 'lucide-react';
 import { downloadFile, getLocalDateString, getLocalMonthString } from '../api';
 import { useLanguage } from '../context/LanguageContext';
+import { Button } from '@/components/ui/button';
+import { Badge } from '@/components/ui/badge';
+import { Card, CardContent } from '@/components/ui/card';
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select';
 import { MobileYearPicker } from '../components/pickers/MobileYearPicker';
 
 export const HRReports: React.FC = () => {
@@ -190,16 +200,16 @@ export const HRReports: React.FC = () => {
           <div className="w-28">
             <MobileYearPicker value={selectedYear} onChange={setSelectedYear} />
           </div>
-          <select
-            value={accountingFormat}
-            onChange={(e) => setAccountingFormat(e.target.value as any)}
-            className="text-xs font-semibold bg-white px-3 py-1.5 rounded-xl border border-slate-200 shadow-2xs text-slate-800"
-            title={tr('Format Jurnal Akuntansi', 'Accounting Journal Format')}
-          >
-            <option value="jurnal">GL: Jurnal.id CSV</option>
-            <option value="accurate">GL: Accurate CSV</option>
-            <option value="xero">GL: Xero CSV</option>
-          </select>
+          <Select value={accountingFormat} onValueChange={(v) => setAccountingFormat(v as any)}>
+            <SelectTrigger className="w-[155px] h-8 text-xs font-semibold">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="jurnal">GL: Jurnal.id CSV</SelectItem>
+              <SelectItem value="accurate">GL: Accurate CSV</SelectItem>
+              <SelectItem value="xero">GL: Xero CSV</SelectItem>
+            </SelectContent>
+          </Select>
         </div>
       </div>
 
@@ -230,47 +240,50 @@ export const HRReports: React.FC = () => {
           const isDownloading = downloadingIdx === idx;
 
           return (
-            <div
+            <Card
               key={idx}
-              className="bg-white rounded-2xl p-5 border border-slate-200 shadow-2xs hover:border-slate-300 transition flex flex-col justify-between"
+              className="hover:border-slate-300 transition flex flex-col justify-between"
             >
-              <div>
-                <div className="flex items-center justify-between mb-3">
-                  <div className={`p-2.5 rounded-xl border ${rep.color}`}>
-                    <Icon size={18} />
+              <CardContent className="p-5 flex flex-col justify-between flex-1">
+                <div>
+                  <div className="flex items-center justify-between mb-3">
+                    <div className={`p-2.5 rounded-xl border ${rep.color}`}>
+                      <Icon size={18} />
+                    </div>
+                    <Badge variant="secondary" className="text-[10px]">
+                      {rep.tag}
+                    </Badge>
                   </div>
-                  <span className="text-[10px] font-semibold text-slate-600 bg-slate-100 px-2 py-0.5 rounded-md border border-slate-200">
-                    {rep.tag}
-                  </span>
+                  <h3 className="font-bold text-slate-900 text-sm">{rep.title}</h3>
+                  <p className="text-xs text-slate-500 mt-1 leading-relaxed">{rep.description}</p>
                 </div>
-                <h3 className="font-bold text-slate-900 text-sm">{rep.title}</h3>
-                <p className="text-xs text-slate-500 mt-1 leading-relaxed">{rep.description}</p>
-              </div>
 
-              <div className="pt-4 mt-4 border-t border-slate-100 flex items-center justify-between">
-                <span className="text-[11px] text-slate-400 font-mono truncate max-w-44">
-                  {rep.filename}
-                </span>
-                <button
-                  type="button"
-                  disabled={isDownloading}
-                  onClick={() => handleDownload(idx, rep.actionUrl, rep.filename)}
-                  className="flex items-center gap-1.5 px-3.5 py-1.5 bg-slate-900 hover:bg-slate-800 disabled:opacity-50 text-white rounded-lg text-xs font-medium transition cursor-pointer shadow-2xs"
-                >
-                  {isDownloading ? (
-                    <>
-                      <Loader2 size={13} className="animate-spin" />
-                      <span>{t.common.downloading}</span>
-                    </>
-                  ) : (
-                    <>
-                      <ArrowDownToLine size={13} />
-                      <span>{t.reports.downloadFile}</span>
-                    </>
-                  )}
-                </button>
-              </div>
-            </div>
+                <div className="pt-4 mt-4 border-t border-slate-100 flex items-center justify-between gap-2">
+                  <span className="text-[11px] text-slate-400 font-mono truncate max-w-44">
+                    {rep.filename}
+                  </span>
+                  <Button
+                    type="button"
+                    size="sm"
+                    disabled={isDownloading}
+                    onClick={() => handleDownload(idx, rep.actionUrl, rep.filename)}
+                    className="bg-slate-900 hover:bg-slate-800"
+                  >
+                    {isDownloading ? (
+                      <>
+                        <Loader2 size={13} className="animate-spin" />
+                        <span>{t.common.downloading}</span>
+                      </>
+                    ) : (
+                      <>
+                        <ArrowDownToLine size={13} />
+                        <span>{t.reports.downloadFile}</span>
+                      </>
+                    )}
+                  </Button>
+                </div>
+              </CardContent>
+            </Card>
           );
         })}
       </div>

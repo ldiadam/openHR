@@ -46,6 +46,16 @@ import { useLanguage } from '../context/LanguageContext';
 import { useCompany } from '../context/CompanyContext';
 import { LanguageSwitcher } from './LanguageSwitcher';
 import { getOfflineQueue, syncOfflineQueue } from '../api';
+import { Toaster } from '@/components/ui/sonner';
+import {
+  CommandDialog,
+  CommandEmpty,
+  CommandGroup,
+  CommandInput,
+  CommandItem,
+  CommandList,
+} from '@/components/ui/command';
+import { Badge } from '@/components/ui/badge';
 
 export const Layout: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const { user, logout, isOwnerAdmin, isManager, isFinance, isEmployee } = useAuth();
@@ -55,9 +65,22 @@ export const Layout: React.FC<{ children: React.ReactNode }> = ({ children }) =>
   const navigate = useNavigate();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [navSearch, setNavSearch] = useState('');
+  const [commandOpen, setCommandOpen] = useState(false);
   const [sidebarMode, setSidebarMode] = useState<'admin' | 'ess'>(() =>
     location.pathname.startsWith('/app') ? 'ess' : 'admin'
   );
+
+  useEffect(() => {
+    if (isEmployee) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
+        e.preventDefault();
+        setCommandOpen((prev) => !prev);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [isEmployee]);
   const [isOnline, setIsOnline] = useState(navigator.onLine);
   const [offlineCount, setOfflineCount] = useState(getOfflineQueue().length);
   const [syncing, setSyncing] = useState(false);
@@ -576,6 +599,33 @@ export const Layout: React.FC<{ children: React.ReactNode }> = ({ children }) =>
             hideMobileHeader ? 'pt-0' : 'pt-12'
           } md:pt-0`}
         >
+          {!location.pathname.startsWith('/app') && (
+            <div className="hidden md:flex items-center justify-between border-b border-slate-200/80 bg-white/80 backdrop-blur-sm px-8 py-3 sticky top-0 z-30">
+              <div className="flex items-center gap-2.5 min-w-0">
+                <span className="text-xs font-medium text-slate-400">openHR</span>
+                <span className="text-slate-300">/</span>
+                <span className="text-sm font-semibold text-slate-900 truncate">
+                  {adminNav.find((item) => isNavActive(item.path))?.name || t.nav.dashboard}
+                </span>
+              </div>
+              <div className="flex items-center gap-3">
+                <button
+                  type="button"
+                  onClick={() => setCommandOpen(true)}
+                  className="inline-flex items-center gap-2 rounded-lg border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs text-slate-500 hover:bg-slate-100 hover:text-slate-800 transition cursor-pointer"
+                >
+                  <Search size={13} />
+                  <span>{tr('Cari cepat...', 'Quick jump...')}</span>
+                  <kbd className="ml-2 rounded border border-slate-200 bg-white px-1.5 py-0.5 text-[10px] font-mono text-slate-500">
+                    Ctrl K
+                  </kbd>
+                </button>
+                <Badge variant="outline" className="text-[11px] font-medium">
+                  {currentRole.label}
+                </Badge>
+              </div>
+            </div>
+          )}
           <div
             className={`flex-1 max-w-7xl mx-auto w-full ${
               hideMobileHeader ? 'p-0 md:p-6' : 'p-4 md:p-8'
@@ -583,6 +633,45 @@ export const Layout: React.FC<{ children: React.ReactNode }> = ({ children }) =>
           >
             {children}
           </div>
+          <Toaster richColors position="top-right" />
+          <CommandDialog open={commandOpen} onOpenChange={setCommandOpen}>
+            <CommandInput placeholder={tr('Ketik nama halaman atau modul...', 'Type a page or module name...')} />
+            <CommandList>
+              <CommandEmpty>{tr('Tidak ada hasil.', 'No results found.')}</CommandEmpty>
+              <CommandGroup heading={tr('Navigasi Admin', 'Admin Navigation')}>
+                {adminNav.map((item) => {
+                  const Icon = item.icon;
+                  return (
+                    <CommandItem
+                      key={item.path}
+                      value={`${item.name} ${item.path}`}
+                      onSelect={() => {
+                        setCommandOpen(false);
+                        navigate(item.path);
+                      }}
+                    >
+                      <Icon size={15} className="mr-2 text-slate-500" />
+                      <span>{item.name}</span>
+                    </CommandItem>
+                  );
+                })}
+              </CommandGroup>
+              {showEssNav && (
+                <CommandGroup heading="Self-Service">
+                  <CommandItem
+                    value="My ESS Self-Service /app"
+                    onSelect={() => {
+                      setCommandOpen(false);
+                      navigate('/app');
+                    }}
+                  >
+                    <UserCircle size={15} className="mr-2 text-slate-500" />
+                    <span>{tr('Buka Portal ESS', 'Open ESS Portal')}</span>
+                  </CommandItem>
+                </CommandGroup>
+              )}
+            </CommandList>
+          </CommandDialog>
         </main>
       )}
     </div>

@@ -23,6 +23,16 @@ import {
   AlertCircle,
   Search,
 } from 'lucide-react';
+import { Button } from '@/components/ui/button';
+import { Badge } from '@/components/ui/badge';
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from '@/components/ui/table';
 import { useAuth } from '../context/AuthContext';
 import { useLanguage } from '../context/LanguageContext';
 import { apiFetch, downloadFile, getLocalDateString } from '../api';
@@ -878,99 +888,103 @@ export const HRPayroll: React.FC = () => {
               <>
                 {/* Desktop table */}
                 <div className="hidden overflow-x-auto md:block">
-                  <table className="w-full text-left text-xs text-slate-600">
-                    <thead className="border-b border-slate-200 bg-slate-50 text-[10px] uppercase tracking-wider text-slate-500">
-                      <tr>
-                        <th className="px-5 py-3 font-bold">{tr('Periode', 'Period')}</th>
-                        <th className="px-3 py-3 font-bold">{tr('Tanggal Periode', 'Period Dates')}</th>
-                        <th className="px-3 py-3 font-bold">{tr('Tanggal Bayar', 'Payment Date')}</th>
-                        <th className="px-3 py-3 text-center font-bold">{tr('Karyawan', 'Employees')}</th>
-                        <th className="px-3 py-3 text-right font-bold">{t.payroll.grossEarnings}</th>
-                        <th className="px-3 py-3 text-right font-bold text-blue-700">{t.payroll.takeHomePay}</th>
-                        <th className="px-3 py-3 text-center font-bold">{tr('Status', 'Status')}</th>
-                        <th className="px-5 py-3 text-right font-bold">{t.common.action}</th>
-                      </tr>
-                    </thead>
-                    <tbody className="divide-y divide-slate-100">
+                  <Table>
+                    <TableHeader>
+                      <TableRow>
+                        <TableHead className="px-5">{tr('Periode', 'Period')}</TableHead>
+                        <TableHead>{tr('Tanggal Periode', 'Period Dates')}</TableHead>
+                        <TableHead>{tr('Tanggal Bayar', 'Payment Date')}</TableHead>
+                        <TableHead className="text-center">{tr('Karyawan', 'Employees')}</TableHead>
+                        <TableHead className="text-right">{t.payroll.grossEarnings}</TableHead>
+                        <TableHead className="text-right text-blue-700">{t.payroll.takeHomePay}</TableHead>
+                        <TableHead className="text-center">Status</TableHead>
+                        <TableHead className="px-5 text-right">{t.common.action}</TableHead>
+                      </TableRow>
+                    </TableHeader>
+                    <TableBody>
                       {refreshing ? (
                         Array.from({ length: 4 }).map((_, index) => (
-                          <tr key={`skeleton-${index}`} className="animate-pulse">
-                            <td className="px-5 py-3"><div className="h-3 w-32 rounded bg-slate-200" /></td>
-                            <td className="px-3 py-3"><div className="h-3 w-28 rounded bg-slate-100" /></td>
-                            <td className="px-3 py-3"><div className="h-3 w-20 rounded bg-slate-100" /></td>
-                            <td className="px-3 py-3"><div className="mx-auto h-3 w-8 rounded bg-slate-100" /></td>
-                            <td className="px-3 py-3"><div className="ml-auto h-3 w-24 rounded bg-slate-100" /></td>
-                            <td className="px-3 py-3"><div className="ml-auto h-3 w-24 rounded bg-slate-200" /></td>
-                            <td className="px-3 py-3"><div className="mx-auto h-5 w-16 rounded-full bg-slate-100" /></td>
-                            <td className="px-5 py-3"><div className="ml-auto h-6 w-14 rounded bg-slate-100" /></td>
-                          </tr>
+                          <TableRow key={`skeleton-${index}`} className="animate-pulse">
+                            <TableCell className="px-5"><div className="h-3 w-32 rounded bg-slate-200" /></TableCell>
+                            <TableCell><div className="h-3 w-28 rounded bg-slate-100" /></TableCell>
+                            <TableCell><div className="h-3 w-20 rounded bg-slate-100" /></TableCell>
+                            <TableCell><div className="mx-auto h-3 w-8 rounded bg-slate-100" /></TableCell>
+                            <TableCell><div className="ml-auto h-3 w-24 rounded bg-slate-100" /></TableCell>
+                            <TableCell><div className="ml-auto h-3 w-24 rounded bg-slate-200" /></TableCell>
+                            <TableCell><div className="mx-auto h-5 w-16 rounded-full bg-slate-100" /></TableCell>
+                            <TableCell className="px-5"><div className="ml-auto h-6 w-14 rounded bg-slate-100" /></TableCell>
+                          </TableRow>
                         ))
                       ) : (
                         filteredRuns.map((run) => (
-                        <tr
+                        <TableRow
                           key={run.id}
                           onClick={() => openRun(run)}
-                          className="cursor-pointer transition hover:bg-slate-50/80"
+                          className="cursor-pointer"
                         >
-                          <td className="px-5 py-3">
+                          <TableCell className="px-5">
                             <div className="flex items-center gap-2">
                               <span className="font-bold text-slate-900">{run.title}</span>
                               {run.run_type === 'thr' && (
-                                <span className="rounded bg-emerald-100 px-1.5 py-0.5 text-[9px] font-bold uppercase text-emerald-700">
+                                <Badge variant="success" className="px-1.5 py-0 text-[9px] uppercase">
                                   THR
-                                </span>
+                                </Badge>
                               )}
                             </div>
-                          </td>
-                          <td className="whitespace-nowrap px-3 py-3 text-slate-600">
+                          </TableCell>
+                          <TableCell className="whitespace-nowrap text-slate-600">
                             {formatDate(run.period_start)} → {formatDate(run.period_end)}
-                          </td>
-                          <td className="whitespace-nowrap px-3 py-3 text-slate-600">{formatDate(run.payment_date)}</td>
-                          <td className="px-3 py-3 text-center font-semibold text-slate-700">
+                          </TableCell>
+                          <TableCell className="whitespace-nowrap text-slate-600">{formatDate(run.payment_date)}</TableCell>
+                          <TableCell className="text-center font-semibold text-slate-700">
                             {run.employee_count || 0}
-                          </td>
-                          <td className="whitespace-nowrap px-3 py-3 text-right tabular-nums text-slate-700">
+                          </TableCell>
+                          <TableCell className="whitespace-nowrap text-right tabular-nums text-slate-700">
                             {formatCurrency(run.total_gross)}
-                          </td>
-                          <td className="whitespace-nowrap px-3 py-3 text-right font-black tabular-nums text-blue-700">
+                          </TableCell>
+                          <TableCell className="whitespace-nowrap text-right font-black tabular-nums text-blue-700">
                             {formatCurrency(run.total_take_home)}
-                          </td>
-                          <td className="px-3 py-3 text-center">
+                          </TableCell>
+                          <TableCell className="text-center">
                             <span className={`inline-flex rounded-full border px-2.5 py-1 text-[10px] font-bold ${statusPill(run.status)}`}>
                               {statusLabel(run.status)}
                             </span>
-                          </td>
-                          <td className="px-5 py-3">
+                          </TableCell>
+                          <TableCell className="px-5">
                             <div className="flex items-center justify-end gap-1.5">
-                              <button
+                              <Button
+                                size="sm"
+                                variant="ghost"
                                 onClick={(e) => {
                                   e.stopPropagation();
                                   openRun(run);
                                 }}
-                                className="rounded-lg bg-blue-50 p-1.5 text-blue-600 transition hover:bg-blue-100"
+                                className="h-7 w-7 p-0 text-blue-600 hover:bg-blue-50"
                                 title={tr('Buka periode', 'Open period')}
                               >
                                 <ChevronRight size={15} />
-                              </button>
+                              </Button>
                               {isOwnerAdmin && run.status !== 'locked' && run.status !== 'paid' && (
-                                <button
+                                <Button
+                                  size="sm"
+                                  variant="ghost"
                                   onClick={(e) => {
                                     e.stopPropagation();
                                     deleteRun(run);
                                   }}
-                                  className="rounded-lg bg-rose-50 p-1.5 text-rose-600 transition hover:bg-rose-100"
+                                  className="h-7 w-7 p-0 text-rose-600 hover:bg-rose-50"
                                   title={tr('Hapus periode', 'Delete period')}
                                 >
                                   <Trash2 size={15} />
-                                </button>
+                                </Button>
                               )}
                             </div>
-                          </td>
-                        </tr>
+                          </TableCell>
+                        </TableRow>
                         ))
                       )}
-                    </tbody>
-                  </table>
+                    </TableBody>
+                  </Table>
                 </div>
 
                 {/* Mobile cards */}

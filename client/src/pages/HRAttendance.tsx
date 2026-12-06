@@ -19,6 +19,11 @@ import { apiFetch, getLocalDateString, getToken } from '../api';
 import { TableSkeleton } from '../components/Skeleton';
 import { LocationMap } from '../components/LocationMap';
 import { useLanguage } from '../context/LanguageContext';
+import { Button } from '@/components/ui/button';
+import { Badge } from '@/components/ui/badge';
+import { Card, CardContent } from '@/components/ui/card';
+import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import { DataTable } from '@/components/ui/data-table';
 
 export const HRAttendance: React.FC = () => {
   const navigate = useNavigate();
@@ -206,13 +211,10 @@ export const HRAttendance: React.FC = () => {
         </div>
 
         <div className="flex items-center gap-2">
-          <button
-            onClick={() => setShowFpModal(true)}
-            className="flex items-center gap-1.5 px-3 py-2 bg-white border border-slate-300 hover:bg-slate-50 text-slate-700 rounded-xl text-xs font-semibold shadow-2xs cursor-pointer"
-          >
+          <Button variant="outline" size="sm" onClick={() => setShowFpModal(true)}>
             <Upload size={15} />
             <span>{t.attendance.importFingerprint}</span>
-          </button>
+          </Button>
         </div>
       </div>
 
@@ -229,42 +231,29 @@ export const HRAttendance: React.FC = () => {
       )}
 
       {/* Tabs */}
-      <div className="flex border-b border-slate-200 gap-6 text-xs font-bold text-slate-500">
-        <button
-          onClick={() => setActiveTab('today')}
-          className={`pb-3 transition border-b-2 -mb-px ${
-            activeTab === 'today' ? 'border-blue-600 text-blue-600' : 'border-transparent hover:text-slate-800'
-          }`}
-        >
-          {tr('Kehadiran Hari Ini', "Today's Attendance")}
-        </button>
-        <button
-          onClick={() => setActiveTab('corrections')}
-          className={`pb-3 transition border-b-2 -mb-px flex items-center gap-1.5 ${
-            activeTab === 'corrections' ? 'border-blue-600 text-blue-600' : 'border-transparent hover:text-slate-800'
-          }`}
-        >
-          <span>{tr('Inbox Koreksi Presensi', 'Attendance Correction Inbox')}</span>
-          {corrections.filter((c) => c.status === 'pending').length > 0 && (
-            <span className="bg-amber-500 text-white text-[10px] px-1.5 py-0.2 rounded-full">
-              {corrections.filter((c) => c.status === 'pending').length}
-            </span>
-          )}
-        </button>
-        <button
-          onClick={() => setActiveTab('visits')}
-          className={`pb-3 transition border-b-2 -mb-px flex items-center gap-1.5 ${
-            activeTab === 'visits' ? 'border-blue-600 text-blue-600' : 'border-transparent hover:text-slate-800'
-          }`}
-        >
-          <span>{tr('Kunjungan Klien', 'Client Visits')}</span>
-          {clientVisits.length > 0 && (
-            <span className="bg-slate-200 text-slate-700 text-[10px] px-1.5 py-0.2 rounded-full">
-              {clientVisits.length}
-            </span>
-          )}
-        </button>
-      </div>
+      <Tabs value={activeTab} onValueChange={(v) => setActiveTab(v as any)}>
+        <TabsList>
+          <TabsTrigger value="today">
+            {tr('Kehadiran Hari Ini', "Today's Attendance")}
+          </TabsTrigger>
+          <TabsTrigger value="corrections" className="gap-1.5">
+            <span>{tr('Inbox Koreksi Presensi', 'Attendance Correction Inbox')}</span>
+            {corrections.filter((c) => c.status === 'pending').length > 0 && (
+              <Badge variant="warning" className="px-1.5 py-0 text-[10px]">
+                {corrections.filter((c) => c.status === 'pending').length}
+              </Badge>
+            )}
+          </TabsTrigger>
+          <TabsTrigger value="visits" className="gap-1.5">
+            <span>{tr('Kunjungan Klien', 'Client Visits')}</span>
+            {clientVisits.length > 0 && (
+              <Badge variant="secondary" className="px-1.5 py-0 text-[10px]">
+                {clientVisits.length}
+              </Badge>
+            )}
+          </TabsTrigger>
+        </TabsList>
+      </Tabs>
 
       {activeTab === 'visits' && (
         <div className="space-y-4">
@@ -513,70 +502,91 @@ export const HRAttendance: React.FC = () => {
       )}
 
       {activeTab === 'corrections' && (
-        <div className="bg-white rounded-3xl border border-slate-200/80 shadow-2xs overflow-hidden">
-          <div className="overflow-x-auto">
-            <table className="w-full text-left text-xs text-slate-600">
-              <thead className="bg-slate-50 text-[11px] uppercase tracking-wider text-slate-500 border-b border-slate-200">
-                <tr>
-                  <th className="py-3 px-4 font-bold">{tr('Karyawan', 'Employee')}</th>
-                  <th className="py-3 px-4 font-bold">{tr('Tanggal', 'Date')}</th>
-                  <th className="py-3 px-4 font-bold">{tr('Jam Diajukan', 'Requested Time')}</th>
-                  <th className="py-3 px-4 font-bold">{tr('Alasan', 'Reason')}</th>
-                  <th className="py-3 px-4 font-bold">{tr('Status', 'Status')}</th>
-                  <th className="py-3 px-4 font-bold text-right">{tr('Aksi', 'Action')}</th>
-                </tr>
-              </thead>
-              {loading ? (
+        <Card>
+          <CardContent className="p-4 sm:p-5">
+            {loading ? (
+              <table className="w-full">
                 <TableSkeleton rows={5} columns={6} />
-              ) : (
-              <tbody className="divide-y divide-slate-100">
-                {corrections.map((c) => (
-                  <tr key={c.id}>
-                    <td className="py-3 px-4 font-bold text-slate-900">{c.full_name}</td>
-                    <td className="py-3 px-4">{formatDate(c.correction_date)}</td>
-                    <td className="py-3 px-4 font-mono">
-                      {tr('Masuk', 'In')}: {c.requested_clock_in || '-'} | {tr('Pulang', 'Out')}: {c.requested_clock_out || '-'}
-                    </td>
-                    <td className="py-3 px-4 italic max-w-xs">{c.reason}</td>
-                    <td className="py-3 px-4">
-                      <span className={`text-[10px] font-bold px-2 py-0.5 rounded ${
-                        c.status === 'approved' ? 'bg-emerald-100 text-emerald-800' : c.status === 'rejected' ? 'bg-rose-100 text-rose-800' : 'bg-amber-100 text-amber-800'
-                      }`}>
-                        {correctionStatusLabel(c.status)}
+              </table>
+            ) : (
+              <DataTable
+                data={corrections}
+                getRowKey={(c) => c.id}
+                searchPlaceholder={tr('Cari nama karyawan atau alasan...', 'Search employee name or reason...')}
+                searchText={(c) => `${c.full_name || ''} ${c.reason || ''} ${c.correction_date || ''}`}
+                emptyMessage={tr('Tidak ada pengajuan koreksi presensi.', 'No attendance correction requests.')}
+                columns={[
+                  {
+                    id: 'employee',
+                    header: tr('Karyawan', 'Employee'),
+                    sortValue: (c) => c.full_name || '',
+                    cell: (c) => <span className="font-semibold text-slate-900">{c.full_name}</span>,
+                  },
+                  {
+                    id: 'date',
+                    header: tr('Tanggal', 'Date'),
+                    sortValue: (c) => c.correction_date || '',
+                    cell: (c) => formatDate(c.correction_date),
+                  },
+                  {
+                    id: 'time',
+                    header: tr('Jam Diajukan', 'Requested Time'),
+                    cell: (c) => (
+                      <span className="font-mono text-xs">
+                        {tr('Masuk', 'In')}: {c.requested_clock_in || '-'} | {tr('Pulang', 'Out')}: {c.requested_clock_out || '-'}
                       </span>
-                    </td>
-                    <td className="py-3 px-4 text-right">
-                      {c.status === 'pending' && (
+                    ),
+                  },
+                  {
+                    id: 'reason',
+                    header: tr('Alasan', 'Reason'),
+                    cell: (c) => <span className="italic text-slate-600 max-w-xs block truncate">{c.reason}</span>,
+                  },
+                  {
+                    id: 'status',
+                    header: 'Status',
+                    sortValue: (c) => c.status || '',
+                    cell: (c) => (
+                      <Badge
+                        variant={
+                          c.status === 'approved' ? 'success' : c.status === 'rejected' ? 'destructive' : 'warning'
+                        }
+                      >
+                        {correctionStatusLabel(c.status)}
+                      </Badge>
+                    ),
+                  },
+                  {
+                    id: 'actions',
+                    header: tr('Aksi', 'Action'),
+                    headerClassName: 'text-right',
+                    className: 'text-right',
+                    cell: (c) =>
+                      c.status === 'pending' ? (
                         <div className="flex justify-end gap-1.5">
-                          <button
+                          <Button
+                            size="sm"
+                            className="h-7 px-2.5 text-xs bg-emerald-600 hover:bg-emerald-700"
                             onClick={() => handleReviewCorrection(c.id, 'approved')}
-                            className="bg-emerald-600 text-white font-bold px-2.5 py-1 rounded-lg hover:bg-emerald-700"
                           >
                             {tr('Setujui', 'Approve')}
-                          </button>
-                          <button
+                          </Button>
+                          <Button
+                            size="sm"
+                            variant="destructive"
+                            className="h-7 px-2.5 text-xs"
                             onClick={() => handleReviewCorrection(c.id, 'rejected')}
-                            className="bg-rose-600 text-white font-bold px-2.5 py-1 rounded-lg hover:bg-rose-700"
                           >
                             {tr('Tolak', 'Reject')}
-                          </button>
+                          </Button>
                         </div>
-                      )}
-                    </td>
-                  </tr>
-                ))}
-                {!corrections.length && (
-                  <tr>
-                    <td colSpan={6} className="py-10 text-center text-xs text-slate-400">
-                      {tr('Tidak ada pengajuan koreksi presensi.', 'No attendance correction requests.')}
-                    </td>
-                  </tr>
-                )}
-              </tbody>
-              )}
-            </table>
-          </div>
-        </div>
+                      ) : null,
+                  },
+                ]}
+              />
+            )}
+          </CardContent>
+        </Card>
       )}
 
       {/* ATTENDANCE DETAIL MODAL */}

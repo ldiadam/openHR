@@ -6,6 +6,11 @@ import { useLanguage } from '../context/LanguageContext';
 import { useAuth } from '../context/AuthContext';
 import { LeaveApprovals } from './LeaveApprovals';
 import { getLeaveTypeLabel } from '../utils/leaveTypeLabel';
+import { Button } from '@/components/ui/button';
+import { Badge } from '@/components/ui/badge';
+import { Card, CardContent } from '@/components/ui/card';
+import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import { DataTable } from '@/components/ui/data-table';
 
 export const HRLeave: React.FC = () => {
   const { t, tr, lang, formatDate } = useLanguage();
@@ -430,106 +435,115 @@ export const HRLeave: React.FC = () => {
       )}
 
       {/* Tabs */}
-      <div className="flex border-b border-slate-200 gap-6 text-xs font-bold text-slate-500">
-        <button
-          onClick={() => setActiveTab('requests')}
-          className={`pb-3 transition border-b-2 -mb-px flex items-center gap-1.5 cursor-pointer ${
-            activeTab === 'requests' ? 'border-blue-600 text-blue-600' : 'border-transparent hover:text-slate-800'
-          }`}
-        >
-          <span>{t.dashboard.leaveRequests}</span>
-          {requests.filter((r) => r.status === 'pending').length > 0 && (
-            <span className="bg-blue-600 text-white text-[10px] px-1.5 py-0.2 rounded-full">
-              {requests.filter((r) => r.status === 'pending').length}
-            </span>
-          )}
-        </button>
-        <button
-          onClick={() => setActiveTab('balances')}
-          className={`pb-3 transition border-b-2 -mb-px cursor-pointer ${
-            activeTab === 'balances' ? 'border-blue-600 text-blue-600' : 'border-transparent hover:text-slate-800'
-          }`}
-        >
-          {t.leave.annualLeaveBalance}
-        </button>
-        <button
-          onClick={() => setActiveTab('holidays')}
-          className={`pb-3 transition border-b-2 -mb-px cursor-pointer ${
-            activeTab === 'holidays' ? 'border-blue-600 text-blue-600' : 'border-transparent hover:text-slate-800'
-          }`}
-        >
-          {t.leave.holidaysCalendar}
-        </button>
-        <button
-          onClick={() => setActiveTab('types')}
-          className={`pb-3 transition border-b-2 -mb-px cursor-pointer flex items-center gap-1.5 ${
-            activeTab === 'types' ? 'border-blue-600 text-blue-600' : 'border-transparent hover:text-slate-800'
-          }`}
-        >
-          <span>{tr('Jenis Cuti', 'Leave Types')}</span>
-          <span className="rounded-full bg-slate-100 px-1.5 py-0.5 text-[10px] font-bold text-slate-600">
-            {leaveTypes.length}
-          </span>
-        </button>
-      </div>
+      <Tabs value={activeTab} onValueChange={(v) => setActiveTab(v as any)}>
+        <TabsList>
+          <TabsTrigger value="requests" className="gap-1.5">
+            <span>{t.dashboard.leaveRequests}</span>
+            {requests.filter((r) => r.status === 'pending').length > 0 && (
+              <Badge variant="default" className="px-1.5 py-0 text-[10px]">
+                {requests.filter((r) => r.status === 'pending').length}
+              </Badge>
+            )}
+          </TabsTrigger>
+          <TabsTrigger value="balances">{t.leave.annualLeaveBalance}</TabsTrigger>
+          <TabsTrigger value="holidays">{t.leave.holidaysCalendar}</TabsTrigger>
+          <TabsTrigger value="types" className="gap-1.5">
+            <span>{tr('Jenis Cuti', 'Leave Types')}</span>
+            <Badge variant="secondary" className="px-1.5 py-0 text-[10px]">
+              {leaveTypes.length}
+            </Badge>
+          </TabsTrigger>
+        </TabsList>
+      </Tabs>
 
       {/* TAB 1: REQUESTS (Unified 3-Stage + Quick Review + Delete) */}
       {activeTab === 'requests' && <LeaveApprovals embedded />}
 
       {/* TAB 2: BALANCES */}
       {activeTab === 'balances' && (
-        <div className="bg-white rounded-3xl border border-slate-200/80 shadow-2xs overflow-hidden">
-          <div className="overflow-x-auto">
-            <table className="w-full text-left text-xs text-slate-600">
-              <thead className="bg-slate-50 text-[11px] uppercase tracking-wider text-slate-500 border-b border-slate-200">
-                <tr>
-                  <th className="py-3 px-4 font-bold">{tr('Karyawan', 'Employee')}</th>
-                  <th className="py-3 px-4 font-bold">{tr('Departemen', 'Department')}</th>
-                  <th className="py-3 px-4 font-bold">{tr('Jenis Cuti', 'Leave Type')}</th>
-                  <th className="py-3 px-4 font-bold">{tr('Hak Cuti', 'Leave Entitlement')}</th>
-                  <th className="py-3 px-4 font-bold">{tr('Terpakai', 'Used')}</th>
-                  <th className="py-3 px-4 font-bold">{tr('Sisa Cuti', 'Remaining')}</th>
-                  <th className="py-3 px-4 font-bold text-right">{tr('Aksi', 'Actions')}</th>
-                </tr>
-              </thead>
-              {loading ? (
+        <Card>
+          <CardContent className="p-4 sm:p-5">
+            {loading ? (
+              <table className="w-full">
                 <TableSkeleton rows={6} columns={7} />
-              ) : (
-              <tbody className="divide-y divide-slate-100">
-                {balances.map((b, i) => (
-                  <tr key={i}>
-                    <td className="py-3 px-4 font-bold text-slate-900">{b.full_name} ({b.nik})</td>
-                    <td className="py-3 px-4">{b.department_name}</td>
-                    <td className="py-3 px-4">{getLeaveTypeLabel(b, lang)}</td>
-                    <td className="py-3 px-4 font-medium">{b.total_entitled} {tr('Hari', 'Days')}</td>
-                    <td className="py-3 px-4 font-medium text-rose-600">{b.used_days} {tr('Hari', 'Days')}</td>
-                    <td className="py-3 px-4 font-black text-emerald-600 text-sm">{b.remaining_days} {tr('Hari', 'Days')}</td>
-                    <td className="py-3 px-4 text-right">
-                      <button
+              </table>
+            ) : (
+              <DataTable
+                data={balances}
+                getRowKey={(b, i) => `${b.employee_id || b.nik}-${b.leave_type_id || i}`}
+                searchPlaceholder={tr('Cari karyawan, NIK, atau departemen...', 'Search employee, NIK, or department...')}
+                searchText={(b) => `${b.full_name || ''} ${b.nik || ''} ${b.department_name || ''} ${getLeaveTypeLabel(b, lang)}`}
+                emptyMessage={tr('Belum ada data saldo cuti.', 'No leave balance data yet.')}
+                columns={[
+                  {
+                    id: 'employee',
+                    header: tr('Karyawan', 'Employee'),
+                    sortValue: (b) => b.full_name || '',
+                    cell: (b) => (
+                      <span className="font-semibold text-slate-900">
+                        {b.full_name} <span className="text-slate-400 font-mono text-[11px]">({b.nik})</span>
+                      </span>
+                    ),
+                  },
+                  {
+                    id: 'department',
+                    header: tr('Departemen', 'Department'),
+                    sortValue: (b) => b.department_name || '',
+                    cell: (b) => b.department_name || '-',
+                  },
+                  {
+                    id: 'leaveType',
+                    header: tr('Jenis Cuti', 'Leave Type'),
+                    sortValue: (b) => getLeaveTypeLabel(b, lang),
+                    cell: (b) => getLeaveTypeLabel(b, lang),
+                  },
+                  {
+                    id: 'entitled',
+                    header: tr('Hak Cuti', 'Leave Entitlement'),
+                    sortValue: (b) => Number(b.total_entitled || 0),
+                    cell: (b) => `${b.total_entitled} ${tr('Hari', 'Days')}`,
+                  },
+                  {
+                    id: 'used',
+                    header: tr('Terpakai', 'Used'),
+                    sortValue: (b) => Number(b.used_days || 0),
+                    cell: (b) => <span className="font-medium text-rose-600">{b.used_days} {tr('Hari', 'Days')}</span>,
+                  },
+                  {
+                    id: 'remaining',
+                    header: tr('Sisa Cuti', 'Remaining'),
+                    sortValue: (b) => Number(b.remaining_days || 0),
+                    cell: (b) => (
+                      <Badge variant="success" className="text-xs font-bold">
+                        {b.remaining_days} {tr('Hari', 'Days')}
+                      </Badge>
+                    ),
+                  },
+                  {
+                    id: 'actions',
+                    header: tr('Aksi', 'Actions'),
+                    headerClassName: 'text-right',
+                    className: 'text-right',
+                    cell: (b) => (
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        className="h-7 px-2 text-blue-600 hover:text-blue-700"
                         onClick={() => {
                           setSelectedBalance(b);
                           setShowAdjustModal(true);
                         }}
-                        className="inline-flex items-center gap-1 text-blue-600 hover:text-blue-800 text-xs font-bold"
                       >
-                        <Edit size={14} />
+                        <Edit size={13} />
                         <span>{tr('Sesuaikan', 'Adjust')}</span>
-                      </button>
-                    </td>
-                  </tr>
-                ))}
-                {!balances.length && (
-                  <tr>
-                    <td colSpan={7} className="py-10 text-center text-xs text-slate-400">
-                      {tr('Belum ada data saldo cuti.', 'No leave balance data yet.')}
-                    </td>
-                  </tr>
-                )}
-              </tbody>
-              )}
-            </table>
-          </div>
-        </div>
+                      </Button>
+                    ),
+                  },
+                ]}
+              />
+            )}
+          </CardContent>
+        </Card>
       )}
 
       {/* TAB 3: HOLIDAYS */}

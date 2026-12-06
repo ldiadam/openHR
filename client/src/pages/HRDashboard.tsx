@@ -26,6 +26,9 @@ import { useAuth } from '../context/AuthContext';
 import { useLanguage } from '../context/LanguageContext';
 import { useCompany } from '../context/CompanyContext';
 import { apiFetch, getLocalDateString } from '../api';
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
 
 export const HRDashboard: React.FC = () => {
   const { user } = useAuth();
@@ -122,11 +125,36 @@ export const HRDashboard: React.FC = () => {
   return (
     <div className="space-y-6">
       {/* Welcome */}
-      <div className="rounded-3xl bg-linear-to-r from-slate-900 via-blue-950 to-indigo-900 p-6 text-white shadow-xl md:p-8">
-        <h1 className="text-2xl font-extrabold tracking-tight md:text-3xl">
-          {t.dashboard.welcome}, {user?.name}
-        </h1>
-      </div>
+      <Card className="border-slate-800 bg-linear-to-r from-slate-900 via-blue-950 to-indigo-900 text-white shadow-lg">
+        <CardContent className="flex flex-col gap-4 p-6 md:flex-row md:items-center md:justify-between md:p-7">
+          <div>
+            <p className="text-xs font-medium uppercase tracking-wider text-blue-200/80">
+              {formatDate(getLocalDateString())}
+            </p>
+            <h1 className="mt-1 text-2xl font-extrabold tracking-tight md:text-3xl">
+              {t.dashboard.welcome}, {user?.name}
+            </h1>
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            {(isAdmin || isManager) && (
+              <Button asChild size="sm" variant="secondary" className="bg-white/10 text-white hover:bg-white/20 border border-white/15">
+                <Link to="/employees">
+                  <Users size={14} />
+                  {t.nav.employees}
+                </Link>
+              </Button>
+            )}
+            {(isAdmin || isFinance) && isModuleEnabled('payroll') && (
+              <Button asChild size="sm" className="bg-blue-600 hover:bg-blue-500 text-white">
+                <Link to="/payroll">
+                  <DollarSign size={14} />
+                  {t.nav.payroll}
+                </Link>
+              </Button>
+            )}
+          </div>
+        </CardContent>
+      </Card>
 
       {/* Main Menu — Quick Module Launcher */}
       <div>
@@ -186,12 +214,10 @@ export const HRDashboard: React.FC = () => {
                     {t.employees.contractEnd}: {formatDate(a.contract_end_date)}
                   </p>
                 </div>
-                <span
-                  className={`text-[10px] font-black px-2.5 py-1 rounded-full ${
-                    a.severity === 'danger' ? 'bg-rose-100 text-rose-700 animate-pulse' : 'bg-amber-100 text-amber-800'
-                  }`}
-                >
-                  {a.days_left} {t.employees.daysRemaining}
+                <span className="text-[10px] font-bold">
+                  <Badge variant={a.severity === 'danger' ? 'destructive' : 'warning'}>
+                    {a.days_left} {t.employees.daysRemaining}
+                  </Badge>
                 </span>
               </div>
             ))}
@@ -213,47 +239,58 @@ export const HRDashboard: React.FC = () => {
         {loading ? (
           metricSkeletons
         ) : (
-          <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
-            <div className="bg-white p-4 rounded-3xl border border-slate-200/80 shadow-2xs">
-              <span className="text-[11px] font-semibold text-slate-400 block">{t.dashboard.totalHeadcount}</span>
-              <div className="text-2xl font-black text-slate-900 mt-1">{todaySummary.total}</div>
-            </div>
-            <div className="bg-white p-4 rounded-3xl border border-slate-200/80 shadow-2xs">
-              <span className="text-[11px] font-semibold text-emerald-600 block">{t.dashboard.present}</span>
-              <div className="text-2xl font-black text-emerald-600 mt-1">{todaySummary.present}</div>
-            </div>
-            <div className="bg-white p-4 rounded-3xl border border-slate-200/80 shadow-2xs">
-              <span className="text-[11px] font-semibold text-amber-600 block">{t.dashboard.late}</span>
-              <div className="text-2xl font-black text-amber-600 mt-1">{todaySummary.late}</div>
-            </div>
-            <div className="bg-white p-4 rounded-3xl border border-slate-200/80 shadow-2xs">
-              <span className="text-[11px] font-semibold text-blue-600 block">{t.dashboard.onLeave}</span>
-              <div className="text-2xl font-black text-blue-600 mt-1">{todaySummary.on_leave}</div>
-            </div>
-            <div className="bg-white p-4 rounded-3xl border border-slate-200/80 shadow-2xs col-span-2 md:col-span-1">
-              <span className="text-[11px] font-semibold text-rose-600 block">{t.dashboard.absent}</span>
-              <div className="text-2xl font-black text-rose-600 mt-1">{todaySummary.absent}</div>
-            </div>
+          <div className="grid grid-cols-2 md:grid-cols-5 gap-3">
+            <Card>
+              <CardContent className="p-4">
+                <span className="text-xs font-medium text-slate-500 block">{t.dashboard.totalHeadcount}</span>
+                <div className="text-2xl font-bold text-slate-900 mt-1">{todaySummary.total}</div>
+              </CardContent>
+            </Card>
+            <Card>
+              <CardContent className="p-4">
+                <span className="text-xs font-medium text-emerald-600 block">{t.dashboard.present}</span>
+                <div className="text-2xl font-bold text-emerald-600 mt-1">{todaySummary.present}</div>
+              </CardContent>
+            </Card>
+            <Card>
+              <CardContent className="p-4">
+                <span className="text-xs font-medium text-amber-600 block">{t.dashboard.late}</span>
+                <div className="text-2xl font-bold text-amber-600 mt-1">{todaySummary.late}</div>
+              </CardContent>
+            </Card>
+            <Card>
+              <CardContent className="p-4">
+                <span className="text-xs font-medium text-blue-600 block">{t.dashboard.onLeave}</span>
+                <div className="text-2xl font-bold text-blue-600 mt-1">{todaySummary.on_leave}</div>
+              </CardContent>
+            </Card>
+            <Card className="col-span-2 md:col-span-1">
+              <CardContent className="p-4">
+                <span className="text-xs font-medium text-rose-600 block">{t.dashboard.absent}</span>
+                <div className="text-2xl font-bold text-rose-600 mt-1">{todaySummary.absent}</div>
+              </CardContent>
+            </Card>
           </div>
         )}
       </div>
 
       {/* Pending Approvals Summary */}
-      <div className="bg-white rounded-3xl p-6 border border-slate-200/80 shadow-xs space-y-4">
-        <div className="flex items-center justify-between pb-3 border-b border-slate-100">
+      <Card>
+        <CardHeader className="flex-row items-center justify-between space-y-0 pb-4 border-b border-slate-100">
           <div>
-            <h3 className="font-bold text-sm text-slate-900">{t.dashboard.pendingApprovals}</h3>
-            <p className="text-xs text-slate-500">{t.dashboard.pendingSubtitle}</p>
+            <CardTitle className="text-sm">{t.dashboard.pendingApprovals}</CardTitle>
+            <CardDescription className="text-xs mt-0.5">{t.dashboard.pendingSubtitle}</CardDescription>
           </div>
           {loading ? (
             <div className="h-6 w-20 animate-pulse rounded-full bg-slate-200" />
           ) : (
-            <span className="bg-blue-100 text-blue-800 text-xs font-bold px-3 py-1 rounded-full">
+            <Badge variant={totalPending > 0 ? 'info' : 'secondary'}>
               {totalPending} {t.leave.pending}
-            </span>
+            </Badge>
           )}
-        </div>
+        </CardHeader>
 
+        <CardContent className="pt-4">
         {loading ? (
           <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
             {[0, 1, 2, 3].map((index) => (
@@ -309,7 +346,8 @@ export const HRDashboard: React.FC = () => {
             </Link>
           </div>
         )}
-      </div>
+        </CardContent>
+      </Card>
     </div>
   );
 };
