@@ -31,6 +31,13 @@ import { FormTemplatesManager } from '../components/FormTemplatesManager';
 import { Badge } from '@/components/ui/badge';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { DataTable } from '@/components/ui/data-table';
+import { Button } from '@/components/ui/button';
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+} from '@/components/ui/dialog';
 import {
   DEFAULT_PRIMARY_COLOR,
   generateThemePalette,
@@ -1182,25 +1189,13 @@ export const HRSettings: React.FC = () => {
           </div>
 
           {/* CREATE BRANCH MODAL */}
-          {showAddBranchModal && (
-            <div
-              className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4"
-              onClick={(event) => {
-                if (event.target === event.currentTarget) setShowAddBranchModal(false);
-              }}
-            >
-              <div className="bg-white rounded-3xl max-w-md w-full p-6 shadow-2xl space-y-4">
-                <div className="flex items-center justify-between border-b border-slate-100 pb-3">
-                  <h3 className="font-bold text-base text-slate-900">{tr('Tambah Cabang Baru', 'Add New Branch')}</h3>
-                  <button
-                    onClick={() => setShowAddBranchModal(false)}
-                    className="text-slate-400 hover:text-slate-700 font-bold cursor-pointer"
-                  >
-                    ✕
-                  </button>
-                </div>
+          <Dialog open={showAddBranchModal} onOpenChange={(open) => !open && setShowAddBranchModal(false)}>
+            <DialogContent className="max-w-md p-6 space-y-4">
+              <DialogHeader className="px-0 pt-0">
+                <DialogTitle>{tr('Tambah Cabang Baru', 'Add New Branch')}</DialogTitle>
+              </DialogHeader>
 
-                <form onSubmit={handleCreateBranch} className="space-y-3 text-xs max-h-[75vh] overflow-y-auto pr-1">
+              <form onSubmit={handleCreateBranch} className="space-y-3 text-xs max-h-[75vh] overflow-y-auto pr-1">
                   <div className="grid grid-cols-2 gap-2 rounded-xl bg-slate-100 p-1">
                     <button
                       type="button"
@@ -1383,39 +1378,24 @@ export const HRSettings: React.FC = () => {
                     >
                       {tr('Batal', 'Cancel')}
                     </button>
-                    <button
-                      type="submit"
-                      disabled={creatingBranch}
-                      className="px-5 py-2.5 bg-blue-600 text-white font-bold rounded-xl shadow-md hover:bg-blue-700 cursor-pointer disabled:opacity-50"
-                    >
+                    <Button type="submit" disabled={creatingBranch}>
                       {creatingBranch ? tr('Menyimpan...', 'Saving...') : tr('Simpan Cabang Baru', 'Save New Branch')}
-                    </button>
+                    </Button>
                   </div>
                 </form>
-              </div>
-            </div>
-          )}
+            </DialogContent>
+          </Dialog>
 
           {/* EDIT BRANCH MODAL */}
-          {selectedBranch && (
-            <div
-              className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4"
-              onClick={(event) => {
-                if (event.target === event.currentTarget) setSelectedBranch(null);
-              }}
-            >
-              <div className="bg-white rounded-3xl max-w-md w-full p-6 shadow-2xl space-y-4">
-                <div className="flex items-center justify-between border-b border-slate-100 pb-3">
-                  <h3 className="font-bold text-base text-slate-900">{tr('Ubah Lokasi & Geofence Cabang', 'Edit Branch Location & Geofence')}</h3>
-                  <button
-                    onClick={() => setSelectedBranch(null)}
-                    className="text-slate-400 hover:text-slate-700 font-bold cursor-pointer"
-                  >
-                    ✕
-                  </button>
-                </div>
+          <Dialog open={Boolean(selectedBranch)} onOpenChange={(open) => !open && setSelectedBranch(null)}>
+            <DialogContent className="max-w-md p-6 space-y-4">
+              {selectedBranch && (
+                <>
+                  <DialogHeader className="px-0 pt-0">
+                    <DialogTitle>{tr('Ubah Lokasi & Geofence Cabang', 'Edit Branch Location & Geofence')}</DialogTitle>
+                  </DialogHeader>
 
-                <form onSubmit={handleUpdateBranch} className="space-y-3 text-xs">
+                  <form onSubmit={handleUpdateBranch} className="space-y-3 text-xs">
                   <div>
                     <label className="block text-slate-700 font-semibold mb-1">{tr('Nama Cabang', 'Branch Name')}</label>
                     <input
@@ -1544,25 +1524,19 @@ export const HRSettings: React.FC = () => {
                     />
                   </div>
 
-                  <div className="flex justify-end gap-2 pt-3 border-t border-slate-100">
-                    <button
-                      type="button"
-                      onClick={() => setSelectedBranch(null)}
-                      className="px-4 py-2 text-slate-600 font-semibold rounded-xl hover:bg-slate-100 cursor-pointer"
-                    >
+                  <div className="flex justify-end gap-2 pt-3 border-t border-zinc-100">
+                    <Button type="button" variant="outline" onClick={() => setSelectedBranch(null)}>
                       {tr('Batal', 'Cancel')}
-                    </button>
-                    <button
-                      type="submit"
-                      className="px-5 py-2.5 bg-blue-600 text-white font-bold rounded-xl shadow-md hover:bg-blue-700 cursor-pointer"
-                    >
+                    </Button>
+                    <Button type="submit">
                       {tr('Simpan Perubahan', 'Save Changes')}
-                    </button>
+                    </Button>
                   </div>
                 </form>
-              </div>
-            </div>
-          )}
+                </>
+              )}
+            </DialogContent>
+          </Dialog>
         </div>
       )}
 

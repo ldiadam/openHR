@@ -340,3 +340,24 @@ a,
     inset 0 1px 0 rgba(255, 255, 255, 0.8),
     inset 0 -1px 0 rgba(148, 163, 184, 0.25);
 }
+
+/* Admin-only shadcn/ui surface & form normalization (never touches ESS /app) */
+.admin-shell .rounded-3xl {
+  border-radius: var(--radius-xl);
+}
+
+.admin-shell input:not([type='checkbox']):not([type='radio']):not([type='range']):not([type='file']):not([type='color']),
+.admin-shell select,
+.admin-shell textarea {
+  border-color: var(--color-input);
+  border-radius: var(--radius-md);
+  transition: border-color 150ms ease, box-shadow 150ms ease;
+}
+
+.admin-shell input:not([type='checkbox']):not([type='radio']):not([type='range']):not([type='file']):not([type='color']):focus,
+.admin-shell select:focus,
+.admin-shell textarea:focus {
+  outline: none;
+  border-color: #71717a;
+  box-shadow: 0 0 0 2px rgba(24, 24, 27, 0.1);
+}

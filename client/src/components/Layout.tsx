@@ -597,7 +597,7 @@ export const Layout: React.FC<{ children: React.ReactNode }> = ({ children }) =>
         </main>
       ) : (
         <main
-          className={`flex-1 flex flex-col min-w-0 pb-8 md:pb-6 ${
+          className={`admin-shell flex-1 flex flex-col min-w-0 pb-8 md:pb-6 ${
             hideMobileHeader ? 'pt-0' : 'pt-12'
           } md:pt-0`}
         >

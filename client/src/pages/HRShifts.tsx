@@ -8,6 +8,12 @@ import { Badge } from '@/components/ui/badge';
 import { Card, CardContent } from '@/components/ui/card';
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { DataTable } from '@/components/ui/data-table';
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+} from '@/components/ui/dialog';
 
 export const HRShifts: React.FC = () => {
   const { t, tr, formatDate } = useLanguage();
@@ -766,16 +772,12 @@ export const HRShifts: React.FC = () => {
       )}
 
       {/* PATTERN MODAL */}
-      {showPatternModal && (
-        <div
-          className="fixed inset-0 z-50 bg-black/60 flex items-center justify-center p-4"
-          onClick={(event) => {
-            if (event.target === event.currentTarget) setShowPatternModal(false);
-          }}
-        >
-          <div className="bg-white rounded-3xl max-w-sm w-full p-6 shadow-2xl space-y-4">
-            <h3 className="font-bold text-base text-slate-900">{tr('Tambah Pola Shift Baru', 'Add New Shift Pattern')}</h3>
-            <form onSubmit={handleCreatePattern} className="space-y-3 text-xs">
+      <Dialog open={showPatternModal} onOpenChange={(open) => !open && setShowPatternModal(false)}>
+        <DialogContent className="max-w-sm p-6 space-y-4">
+          <DialogHeader className="px-0 pt-0">
+            <DialogTitle>{tr('Tambah Pola Shift Baru', 'Add New Shift Pattern')}</DialogTitle>
+          </DialogHeader>
+          <form onSubmit={handleCreatePattern} className="space-y-3 text-xs">
               <div>
                 <label className="block text-slate-700 font-medium mb-1">{tr('Nama Pola Shift *', 'Shift Pattern Name *')}</label>
                 <input
@@ -937,21 +939,18 @@ export const HRShifts: React.FC = () => {
                 </div>
               </div>
             </form>
-          </div>
-        </div>
-      )}
+        </DialogContent>
+      </Dialog>
 
       {/* EDIT PATTERN MODAL */}
-      {editingPattern && (
-        <div
-          className="fixed inset-0 z-50 bg-black/60 flex items-center justify-center p-4"
-          onClick={(event) => {
-            if (event.target === event.currentTarget) setEditingPattern(null);
-          }}
-        >
-          <div className="bg-white rounded-3xl max-w-sm w-full p-6 shadow-2xl space-y-4">
-            <h3 className="font-bold text-base text-slate-900">{tr('Ubah Jam Kerja Shift', 'Edit Shift Work Hours')}</h3>
-            <form onSubmit={handleUpdatePattern} className="space-y-3 text-xs">
+      <Dialog open={Boolean(editingPattern)} onOpenChange={(open) => !open && setEditingPattern(null)}>
+        <DialogContent className="max-w-sm p-6 space-y-4">
+          {editingPattern && (
+            <>
+              <DialogHeader className="px-0 pt-0">
+                <DialogTitle>{tr('Ubah Jam Kerja Shift', 'Edit Shift Work Hours')}</DialogTitle>
+              </DialogHeader>
+              <form onSubmit={handleUpdatePattern} className="space-y-3 text-xs">
               <div>
                 <label className="block text-slate-700 font-medium mb-1">{tr('Nama Pola Shift *', 'Shift Pattern Name *')}</label>
                 <input
@@ -1111,9 +1110,10 @@ export const HRShifts: React.FC = () => {
                 </div>
               </div>
             </form>
-          </div>
-        </div>
-      )}
+            </>
+          )}
+        </DialogContent>
+      </Dialog>
     </div>
   );
 };

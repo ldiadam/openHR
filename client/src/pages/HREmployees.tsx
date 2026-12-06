@@ -39,6 +39,14 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select';
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from '@/components/ui/dialog';
 import { useAuth } from '../context/AuthContext';
 import { useLanguage } from '../context/LanguageContext';
 import { useCompany } from '../context/CompanyContext';
@@ -767,26 +775,13 @@ export const HREmployees: React.FC = () => {
 
       {/* DETAIL MODAL */}
       {/* ADD EMPLOYEE MODAL */}
-      {showAddModal && (
-        <div
-          className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-3 sm:p-4"
-          onClick={(event) => {
-            if (event.target === event.currentTarget) setShowAddModal(false);
-          }}
-        >
-          <div className="bg-white rounded-3xl max-w-2xl w-full shadow-2xl flex flex-col max-h-[92vh] overflow-hidden">
-            <div className="flex items-center justify-between p-5 pb-4 border-b border-slate-200 shrink-0">
-              <h3 className="font-bold text-base text-slate-900">{tr('Formulir Pendaftaran Karyawan Baru', 'New Employee Registration Form')}</h3>
-              <button
-                type="button"
-                onClick={() => setShowAddModal(false)}
-                className="text-slate-400 hover:text-slate-700 font-bold p-1 cursor-pointer"
-              >
-                ✕
-              </button>
-            </div>
+      <Dialog open={showAddModal} onOpenChange={(open) => !open && setShowAddModal(false)}>
+        <DialogContent className="max-w-2xl max-h-[92vh]">
+          <DialogHeader>
+            <DialogTitle>{tr('Formulir Pendaftaran Karyawan Baru', 'New Employee Registration Form')}</DialogTitle>
+          </DialogHeader>
 
-            <form onSubmit={handleCreateEmployee} className="flex flex-col flex-1 overflow-hidden">
+          <form onSubmit={handleCreateEmployee} className="flex flex-col flex-1 overflow-hidden">
               <div className="overflow-y-auto p-5 sm:p-6 space-y-4 text-xs flex-1">
                 {/* Kewarganegaraan: WNI vs WNA (Foreign Worker) */}
               <div className="bg-slate-50 p-3 rounded-xl border border-slate-200">
@@ -1425,50 +1420,29 @@ export const HREmployees: React.FC = () => {
               )}
             </div>
 
-            <div className="flex justify-end gap-2 p-4 border-t border-slate-200 bg-slate-50/80 rounded-b-3xl shrink-0">
-              <button
-                type="button"
-                onClick={() => setShowAddModal(false)}
-                className="px-4 py-2 text-slate-600 font-semibold rounded-xl hover:bg-slate-200 cursor-pointer"
-              >
-                {tr('Batal', 'Cancel')}
-              </button>
-              <button
-                type="submit"
-                className="px-5 py-2.5 bg-blue-600 hover:bg-blue-700 text-white font-bold rounded-xl shadow-md cursor-pointer transition"
-              >
-                {tr('Daftarkan Karyawan & Kirim Undangan', 'Register Employee & Send Invitation')}
-              </button>
-            </div>
-          </form>
-        </div>
-      </div>
-    )}
+              <DialogFooter className="bg-zinc-50/70 shrink-0">
+                <Button type="button" variant="outline" onClick={() => setShowAddModal(false)}>
+                  {tr('Batal', 'Cancel')}
+                </Button>
+                <Button type="submit">
+                  {tr('Daftarkan Karyawan & Kirim Undangan', 'Register Employee & Send Invitation')}
+                </Button>
+              </DialogFooter>
+            </form>
+        </DialogContent>
+      </Dialog>
 
       {/* EDIT EMPLOYEE MODAL */}
-      {editingEmp && (
-        <div
-          className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-3 sm:p-4"
-          onClick={(event) => {
-            if (event.target === event.currentTarget) setEditingEmp(null);
-          }}
-        >
-          <div className="bg-white rounded-3xl max-w-2xl w-full shadow-2xl flex flex-col max-h-[92vh] overflow-hidden">
-            <div className="flex items-center justify-between p-5 pb-4 border-b border-slate-200 shrink-0">
-              <div>
-                <h3 className="font-bold text-base text-slate-900">{tr('Edit Data Karyawan', 'Edit Employee Data')}</h3>
-                <p className="text-xs text-slate-500">NIK: {editingEmp.nik} • {editingEmp.full_name}</p>
-              </div>
-              <button
-                type="button"
-                onClick={() => setEditingEmp(null)}
-                className="text-slate-400 hover:text-slate-700 font-bold p-1 cursor-pointer"
-              >
-                ✕
-              </button>
-            </div>
+      <Dialog open={Boolean(editingEmp)} onOpenChange={(open) => !open && setEditingEmp(null)}>
+        <DialogContent className="max-w-2xl max-h-[92vh]">
+          {editingEmp && (
+            <>
+              <DialogHeader>
+                <DialogTitle>{tr('Edit Data Karyawan', 'Edit Employee Data')}</DialogTitle>
+                <DialogDescription>NIK: {editingEmp.nik} • {editingEmp.full_name}</DialogDescription>
+              </DialogHeader>
 
-            <form onSubmit={handleUpdateEmployee} className="flex flex-col flex-1 overflow-hidden">
+              <form onSubmit={handleUpdateEmployee} className="flex flex-col flex-1 overflow-hidden">
               <div className="overflow-y-auto p-5 sm:p-6 space-y-4 text-xs flex-1">
                 {/* 1. DATA PRIBADI & IDENTITAS */}
                 <div className="bg-slate-50 p-4 rounded-2xl border border-slate-200 space-y-3">
@@ -2098,88 +2072,60 @@ export const HREmployees: React.FC = () => {
                 </div>
               </div>
 
-              <div className="flex justify-end gap-2 p-4 border-t border-slate-200 bg-slate-50/80 rounded-b-3xl shrink-0">
-                <button
-                  type="button"
-                  onClick={() => setEditingEmp(null)}
-                  className="px-4 py-2 text-slate-600 font-semibold rounded-xl hover:bg-slate-200 cursor-pointer"
-                >
+              <DialogFooter className="bg-zinc-50/70 shrink-0">
+                <Button type="button" variant="outline" onClick={() => setEditingEmp(null)}>
                   {tr('Batal', 'Cancel')}
-                </button>
-                <button
-                  type="submit"
-                  disabled={savingEdit}
-                  className="px-5 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white font-bold rounded-xl shadow-md cursor-pointer transition disabled:opacity-50"
-                >
+                </Button>
+                <Button type="submit" disabled={savingEdit}>
                   {savingEdit ? tr('Menyimpan...', 'Saving...') : tr('Simpan Perubahan', 'Save Changes')}
-                </button>
-              </div>
+                </Button>
+              </DialogFooter>
             </form>
-          </div>
-        </div>
-      )}
+            </>
+          )}
+        </DialogContent>
+      </Dialog>
 
       {/* DELETE CONFIRMATION MODAL */}
-      {deletingEmp && (
-        <div
-          className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4"
-          onClick={(event) => {
-            if (event.target === event.currentTarget) setDeletingEmp(null);
-          }}
-        >
-          <div className="bg-white rounded-3xl max-w-md w-full p-6 shadow-2xl space-y-4">
-            <div className="flex items-center gap-3 text-rose-600">
-              <div className="p-3 bg-rose-50 rounded-2xl border border-rose-200">
-                <Trash2 size={24} />
+      <Dialog open={Boolean(deletingEmp)} onOpenChange={(open) => !open && setDeletingEmp(null)}>
+        <DialogContent className="max-w-md p-6 space-y-4">
+          {deletingEmp && (
+            <>
+              <div className="flex items-center gap-3 text-rose-600">
+                <div className="p-3 bg-rose-50 rounded-xl border border-rose-200">
+                  <Trash2 size={22} />
+                </div>
+                <div>
+                  <h3 className="font-bold text-base text-zinc-900">{tr('Hapus Data Karyawan?', 'Delete Employee Data?')}</h3>
+                  <p className="text-xs text-zinc-500 font-mono">NIK: {deletingEmp.nik}</p>
+                </div>
               </div>
-              <div>
-                <h3 className="font-bold text-base text-slate-900">{tr('Hapus Data Karyawan?', 'Delete Employee Data?')}</h3>
-                <p className="text-xs text-slate-500 font-mono">NIK: {deletingEmp.nik}</p>
+
+              <p className="text-xs text-zinc-600 leading-relaxed">
+                {tr('Apakah Anda yakin ingin menghapus karyawan', 'Are you sure you want to delete employee')}{' '}
+                <strong className="text-zinc-900">{deletingEmp.full_name}</strong>
+                {tr('? Tindakan ini akan menghapus akun portal login, data absensi, pengajuan cuti, dan riwayat dokumen terkait.', '? This action will delete the login portal account, attendance data, leave requests, and related document history.')}
+              </p>
+
+              <div className="flex justify-end gap-2 pt-3 border-t border-zinc-100">
+                <Button type="button" variant="outline" onClick={() => setDeletingEmp(null)}>
+                  {tr('Batal', 'Cancel')}
+                </Button>
+                <Button type="button" variant="destructive" disabled={deleting} onClick={handleDeleteEmployee}>
+                  {deleting ? tr('Menghapus...', 'Deleting...') : tr('Ya, Hapus Karyawan', 'Yes, Delete Employee')}
+                </Button>
               </div>
-            </div>
-
-            <p className="text-xs text-slate-600 leading-relaxed">
-              {tr('Apakah Anda yakin ingin menghapus karyawan', 'Are you sure you want to delete employee')}{' '}
-              <strong className="text-slate-900">{deletingEmp.full_name}</strong>
-              {tr('? Tindakan ini akan menghapus akun portal login, data absensi, pengajuan cuti, dan riwayat dokumen terkait.', '? This action will delete the login portal account, attendance data, leave requests, and related document history.')}
-            </p>
-
-            <div className="flex justify-end gap-2 pt-3 border-t border-slate-100">
-              <button
-                type="button"
-                onClick={() => setDeletingEmp(null)}
-                className="px-4 py-2 text-slate-600 font-semibold rounded-xl hover:bg-slate-100 cursor-pointer text-xs"
-              >
-                {tr('Batal', 'Cancel')}
-              </button>
-              <button
-                type="button"
-                disabled={deleting}
-                onClick={handleDeleteEmployee}
-                className="px-4 py-2 bg-rose-600 hover:bg-rose-700 text-white font-bold rounded-xl shadow-md cursor-pointer text-xs transition disabled:opacity-50"
-              >
-                {deleting ? tr('Menghapus...', 'Deleting...') : tr('Ya, Hapus Karyawan', 'Yes, Delete Employee')}
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
+            </>
+          )}
+        </DialogContent>
+      </Dialog>
 
       {/* BULK IMPORT MODAL */}
-      {showImportModal && (
-        <div
-          className="fixed inset-0 z-50 bg-black/60 flex items-center justify-center p-4 overflow-y-auto"
-          onClick={(event) => {
-            if (event.target === event.currentTarget) setShowImportModal(false);
-          }}
-        >
-          <div className="bg-white rounded-3xl max-w-2xl w-full p-6 shadow-2xl space-y-4 my-8">
-            <div className="flex items-center justify-between pb-3 border-b border-slate-200">
-              <h3 className="font-bold text-base text-slate-900">{tr('Bulk Import Karyawan dari Excel / CSV', 'Bulk Import Employees from Excel / CSV')}</h3>
-              <button onClick={() => setShowImportModal(false)} className="text-slate-400 hover:text-slate-700 font-bold">
-                ✕
-              </button>
-            </div>
+      <Dialog open={showImportModal} onOpenChange={(open) => !open && setShowImportModal(false)}>
+        <DialogContent className="max-w-2xl p-6 space-y-4 overflow-y-auto">
+          <DialogHeader className="px-0 pt-0">
+            <DialogTitle>{tr('Bulk Import Karyawan dari Excel / CSV', 'Bulk Import Employees from Excel / CSV')}</DialogTitle>
+          </DialogHeader>
 
             <p className="text-xs text-slate-600 leading-relaxed">
               {tr('Unggah file spreadsheet berisikan data awal karyawan. Sistem akan memvalidasi status PTKP, NIK, dan nomor KTP per baris.', 'Upload a spreadsheet file containing the initial employee data. The system will validate PTKP status, NIK, and KTP number for each row.')}
@@ -2246,28 +2192,22 @@ export const HREmployees: React.FC = () => {
               </div>
             )}
 
-            <div className="flex justify-end gap-2 pt-2 border-t border-slate-100">
-              <button
-                type="button"
-                onClick={() => setShowImportModal(false)}
-                className="px-4 py-2 text-slate-600 font-semibold rounded-xl hover:bg-slate-100"
-              >
-                {tr('Batal', 'Cancel')}
-              </button>
-              <button
-                type="button"
-                disabled={importRows.length === 0 || importing}
-                onClick={handleExecuteImport}
-                className="px-5 py-2 bg-emerald-600 hover:bg-emerald-700 text-white font-bold rounded-xl shadow-md disabled:opacity-50"
-              >
-                {importing
-                  ? tr('Mengimpor...', 'Importing...')
-                  : tr(`Proses Impor ${importRows.length} Karyawan`, `Import ${importRows.length} Employees`)}
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
+            <div className="flex justify-end gap-2 pt-2 border-t border-zinc-100">
+                <Button type="button" variant="outline" onClick={() => setShowImportModal(false)}>
+                  {tr('Batal', 'Cancel')}
+                </Button>
+                <Button
+                  type="button"
+                  disabled={importRows.length === 0 || importing}
+                  onClick={handleExecuteImport}
+                >
+                  {importing
+                    ? tr('Mengimpor...', 'Importing...')
+                    : tr(`Proses Impor ${importRows.length} Karyawan`, `Import ${importRows.length} Employees`)}
+                </Button>
+              </div>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 };

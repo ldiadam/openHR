@@ -227,129 +227,187 @@ export const HRDashboard: React.FC = () => {
         </Card>
       )}
 
-      {/* Today's Attendance Metric Cards */}
-      <div>
-        <div className="flex items-center justify-between mb-3">
-          <h2 className="text-sm font-bold uppercase tracking-wider text-slate-700">
-            {t.dashboard.todayAttendance} ({formatDate(getLocalDateString())})
-          </h2>
-          <Link to="/attendance" className="text-xs text-blue-600 hover:underline font-semibold flex items-center gap-1">
-            {t.dashboard.viewReports} <ArrowRight size={14} />
-          </Link>
+      {/* Today's Attendance KPI Cards (Top Row — shadcn Dashboard pattern) */}
+      {loading ? (
+        metricSkeletons
+      ) : (
+        <div className="grid grid-cols-2 md:grid-cols-5 gap-4">
+          <Card>
+            <CardHeader className="flex-row items-center justify-between space-y-0 pb-2">
+              <CardTitle className="text-xs font-medium text-zinc-500">{t.dashboard.totalHeadcount}</CardTitle>
+              <Users size={15} className="text-zinc-400" />
+            </CardHeader>
+            <CardContent>
+              <div className="text-2xl font-bold tabular-nums text-zinc-950">{todaySummary.total || 0}</div>
+              <p className="text-[11px] text-zinc-500 mt-1">{tr('Karyawan aktif', 'Active employees')}</p>
+            </CardContent>
+          </Card>
+          <Card>
+            <CardHeader className="flex-row items-center justify-between space-y-0 pb-2">
+              <CardTitle className="text-xs font-medium text-zinc-500">{t.dashboard.present}</CardTitle>
+              <Clock size={15} className="text-emerald-600" />
+            </CardHeader>
+            <CardContent>
+              <div className="text-2xl font-bold tabular-nums text-emerald-600">{todaySummary.present || 0}</div>
+              <p className="text-[11px] text-zinc-500 mt-1">
+                {todaySummary.total > 0 ? `${Math.round(((todaySummary.present || 0) / todaySummary.total) * 100)}% ${tr('kehadiran', 'attendance')}` : '—'}
+              </p>
+            </CardContent>
+          </Card>
+          <Card>
+            <CardHeader className="flex-row items-center justify-between space-y-0 pb-2">
+              <CardTitle className="text-xs font-medium text-zinc-500">{t.dashboard.late}</CardTitle>
+              <AlertTriangle size={15} className="text-amber-500" />
+            </CardHeader>
+            <CardContent>
+              <div className="text-2xl font-bold tabular-nums text-amber-600">{todaySummary.late || 0}</div>
+              <p className="text-[11px] text-zinc-500 mt-1">{tr('Terlambat masuk', 'Late clock-in')}</p>
+            </CardContent>
+          </Card>
+          <Card>
+            <CardHeader className="flex-row items-center justify-between space-y-0 pb-2">
+              <CardTitle className="text-xs font-medium text-zinc-500">{t.dashboard.onLeave}</CardTitle>
+              <Calendar size={15} className="text-blue-600" />
+            </CardHeader>
+            <CardContent>
+              <div className="text-2xl font-bold tabular-nums text-blue-600">{todaySummary.on_leave || 0}</div>
+              <p className="text-[11px] text-zinc-500 mt-1">{tr('Cuti / izin disetujui', 'Approved leave')}</p>
+            </CardContent>
+          </Card>
+          <Card className="col-span-2 md:col-span-1">
+            <CardHeader className="flex-row items-center justify-between space-y-0 pb-2">
+              <CardTitle className="text-xs font-medium text-zinc-500">{t.dashboard.absent}</CardTitle>
+              <UserMinus size={15} className="text-rose-500" />
+            </CardHeader>
+            <CardContent>
+              <div className="text-2xl font-bold tabular-nums text-rose-600">{todaySummary.absent || 0}</div>
+              <p className="text-[11px] text-zinc-500 mt-1">{tr('Belum presensi', 'Not clocked in')}</p>
+            </CardContent>
+          </Card>
         </div>
+      )}
 
-        {loading ? (
-          metricSkeletons
-        ) : (
-          <div className="grid grid-cols-2 md:grid-cols-5 gap-3">
-            <Card>
-              <CardContent className="p-4">
-                <span className="text-xs font-medium text-slate-500 block">{t.dashboard.totalHeadcount}</span>
-                <div className="text-2xl font-bold text-slate-900 mt-1">{todaySummary.total}</div>
-              </CardContent>
-            </Card>
-            <Card>
-              <CardContent className="p-4">
-                <span className="text-xs font-medium text-emerald-600 block">{t.dashboard.present}</span>
-                <div className="text-2xl font-bold text-emerald-600 mt-1">{todaySummary.present}</div>
-              </CardContent>
-            </Card>
-            <Card>
-              <CardContent className="p-4">
-                <span className="text-xs font-medium text-amber-600 block">{t.dashboard.late}</span>
-                <div className="text-2xl font-bold text-amber-600 mt-1">{todaySummary.late}</div>
-              </CardContent>
-            </Card>
-            <Card>
-              <CardContent className="p-4">
-                <span className="text-xs font-medium text-blue-600 block">{t.dashboard.onLeave}</span>
-                <div className="text-2xl font-bold text-blue-600 mt-1">{todaySummary.on_leave}</div>
-              </CardContent>
-            </Card>
-            <Card className="col-span-2 md:col-span-1">
-              <CardContent className="p-4">
-                <span className="text-xs font-medium text-rose-600 block">{t.dashboard.absent}</span>
-                <div className="text-2xl font-bold text-rose-600 mt-1">{todaySummary.absent}</div>
-              </CardContent>
-            </Card>
-          </div>
-        )}
-      </div>
-
-      {/* Pending Approvals Summary */}
-      <Card>
-        <CardHeader className="flex-row items-center justify-between space-y-0 pb-4 border-b border-slate-100">
-          <div>
-            <CardTitle className="text-sm">{t.dashboard.pendingApprovals}</CardTitle>
-            <CardDescription className="text-xs mt-0.5">{t.dashboard.pendingSubtitle}</CardDescription>
-          </div>
-          {loading ? (
-            <div className="h-6 w-20 animate-pulse rounded-full bg-slate-200" />
-          ) : (
-            <Badge variant={totalPending > 0 ? 'info' : 'secondary'}>
-              {totalPending} {t.leave.pending}
-            </Badge>
-          )}
-        </CardHeader>
-
-        <CardContent className="pt-4">
-        {loading ? (
-          <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
-            {[0, 1, 2, 3].map((index) => (
-              <div key={index} className="rounded-2xl border border-slate-200 bg-slate-50 p-3.5">
-                <div className="mx-auto h-5 w-5 animate-pulse rounded bg-slate-200" />
-                <div className="mx-auto mt-2 h-2.5 w-20 animate-pulse rounded bg-slate-200" />
-                <div className="mx-auto mt-2 h-5 w-8 animate-pulse rounded bg-slate-200" />
-              </div>
-            ))}
-          </div>
-        ) : (
-          <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
-            <Link
-              to="/leave"
-              className="p-3.5 rounded-2xl bg-slate-50 hover:bg-blue-50 border border-slate-200 transition text-center"
-            >
-              <Calendar size={20} className="mx-auto text-blue-600 mb-1" />
-              <div className="text-xs font-bold text-slate-800">{t.dashboard.leaveRequests}</div>
-              <div className="text-lg font-black text-blue-700">{leaveSla.open || pendingCounts.leave}</div>
-              {leaveSla.overdue > 0 && (
-                <div className="mt-0.5 inline-flex items-center gap-1 rounded-full bg-rose-100 px-1.5 py-0.5 text-[9px] font-bold text-rose-700">
-                  <AlertTriangle size={9} />
-                  {leaveSla.overdue} {tr('lewat SLA', 'past SLA')}
+      {/* Main Analytics + Approvals Split (shadcn Dashboard-01 grid) */}
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-7">
+        {/* Attendance Breakdown Chart */}
+        <Card className="lg:col-span-4">
+          <CardHeader className="flex-row items-center justify-between space-y-0 pb-4 border-b border-zinc-100">
+            <div>
+              <CardTitle className="text-sm">{t.dashboard.todayAttendance}</CardTitle>
+              <CardDescription className="text-xs mt-0.5">{formatDate(getLocalDateString())}</CardDescription>
+            </div>
+            <Button asChild variant="outline" size="sm" className="h-7 text-xs">
+              <Link to="/attendance">
+                {t.dashboard.viewReports} <ArrowRight size={13} />
+              </Link>
+            </Button>
+          </CardHeader>
+          <CardContent className="pt-5 space-y-4">
+            {[
+              { label: t.dashboard.present, count: todaySummary.present || 0, bar: 'bg-zinc-900', text: 'text-zinc-900' },
+              { label: t.dashboard.late, count: todaySummary.late || 0, bar: 'bg-amber-500', text: 'text-amber-700' },
+              { label: t.dashboard.onLeave, count: todaySummary.on_leave || 0, bar: 'bg-blue-600', text: 'text-blue-700' },
+              { label: t.dashboard.absent, count: todaySummary.absent || 0, bar: 'bg-rose-500', text: 'text-rose-700' },
+            ].map((item) => {
+              const total = Math.max(todaySummary.total || 0, 1);
+              const pct = Math.min(100, Math.round((item.count / total) * 100));
+              return (
+                <div key={item.label} className="space-y-1.5">
+                  <div className="flex items-center justify-between text-xs">
+                    <span className="font-medium text-zinc-700">{item.label}</span>
+                    <span className={`font-semibold tabular-nums ${item.text}`}>
+                      {item.count} <span className="text-zinc-400 font-normal">({pct}%)</span>
+                    </span>
+                  </div>
+                  <div className="h-2.5 w-full overflow-hidden rounded-full bg-zinc-100">
+                    <div
+                      className={`h-full rounded-full transition-all duration-500 ${item.bar}`}
+                      style={{ width: `${pct}%` }}
+                    />
+                  </div>
                 </div>
-              )}
-            </Link>
+              );
+            })}
+          </CardContent>
+        </Card>
 
-            <Link
-              to="/shifts"
-              className="p-3.5 rounded-2xl bg-slate-50 hover:bg-amber-50 border border-slate-200 transition text-center"
-            >
-              <Clock size={20} className="mx-auto text-amber-600 mb-1" />
-              <div className="text-xs font-bold text-slate-800">{t.dashboard.overtimeRequests}</div>
-              <div className="text-lg font-black text-amber-700">{pendingCounts.overtime}</div>
-            </Link>
+        {/* Pending Approvals List */}
+        <Card className="lg:col-span-3">
+          <CardHeader className="flex-row items-center justify-between space-y-0 pb-4 border-b border-zinc-100">
+            <div>
+              <CardTitle className="text-sm">{t.dashboard.pendingApprovals}</CardTitle>
+              <CardDescription className="text-xs mt-0.5">{t.dashboard.pendingSubtitle}</CardDescription>
+            </div>
+            {loading ? (
+              <div className="h-6 w-16 animate-pulse rounded-full bg-zinc-200" />
+            ) : (
+              <Badge variant={totalPending > 0 ? 'warning' : 'secondary'}>
+                {totalPending} {t.leave.pending}
+              </Badge>
+            )}
+          </CardHeader>
 
-            <Link
-              to="/attendance"
-              className="p-3.5 rounded-2xl bg-slate-50 hover:bg-purple-50 border border-slate-200 transition text-center"
-            >
-              <FileCheck size={20} className="mx-auto text-purple-600 mb-1" />
-              <div className="text-xs font-bold text-slate-800">{t.dashboard.corrections}</div>
-              <div className="text-lg font-black text-purple-700">{pendingCounts.corrections}</div>
-            </Link>
-
-            <Link
-              to="/kasbon"
-              className="p-3.5 rounded-2xl bg-slate-50 hover:bg-emerald-50 border border-slate-200 transition text-center"
-            >
-              <TrendingUp size={20} className="mx-auto text-emerald-600 mb-1" />
-              <div className="text-xs font-bold text-slate-800">{t.dashboard.reimbursements}</div>
-              <div className="text-lg font-black text-emerald-700">{pendingCounts.reimbursements}</div>
-            </Link>
-          </div>
-        )}
-        </CardContent>
-      </Card>
+          <CardContent className="pt-3 divide-y divide-zinc-100">
+            {[
+              {
+                to: '/leave',
+                icon: Calendar,
+                label: t.dashboard.leaveRequests,
+                count: leaveSla.open || pendingCounts.leave,
+                extra: leaveSla.overdue > 0 ? `${leaveSla.overdue} ${tr('lewat SLA', 'past SLA')}` : null,
+              },
+              {
+                to: '/shifts',
+                icon: Clock,
+                label: t.dashboard.overtimeRequests,
+                count: pendingCounts.overtime,
+                extra: null,
+              },
+              {
+                to: '/attendance',
+                icon: FileCheck,
+                label: t.dashboard.corrections,
+                count: pendingCounts.corrections,
+                extra: null,
+              },
+              {
+                to: '/kasbon',
+                icon: TrendingUp,
+                label: t.dashboard.reimbursements,
+                count: pendingCounts.reimbursements,
+                extra: null,
+              },
+            ].map((row) => {
+              const Icon = row.icon;
+              return (
+                <Link
+                  key={row.to}
+                  to={row.to}
+                  className="flex items-center justify-between py-3 px-2 -mx-2 rounded-lg hover:bg-zinc-50 transition group"
+                >
+                  <div className="flex items-center gap-3 min-w-0">
+                    <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-md border border-zinc-200 bg-zinc-50 text-zinc-600 group-hover:bg-zinc-900 group-hover:text-white group-hover:border-zinc-900 transition">
+                      <Icon size={15} />
+                    </div>
+                    <div className="min-w-0">
+                      <div className="text-xs font-semibold text-zinc-900 truncate">{row.label}</div>
+                      {row.extra && (
+                        <div className="text-[10px] font-medium text-rose-600">{row.extra}</div>
+                      )}
+                    </div>
+                  </div>
+                  <div className="flex items-center gap-2 shrink-0">
+                    <Badge variant={row.count > 0 ? 'default' : 'secondary'} className="tabular-nums">
+                      {row.count}
+                    </Badge>
+                    <ArrowRight size={13} className="text-zinc-400 group-hover:text-zinc-900 transition" />
+                  </div>
+                </Link>
+              );
+            })}
+          </CardContent>
+        </Card>
+      </div>
     </div>
   );
 };

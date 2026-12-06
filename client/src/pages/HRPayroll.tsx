@@ -33,6 +33,13 @@ import {
   TableHeader,
   TableRow,
 } from '@/components/ui/table';
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from '@/components/ui/dialog';
 import { useAuth } from '../context/AuthContext';
 import { useLanguage } from '../context/LanguageContext';
 import { apiFetch, downloadFile, getLocalDateString } from '../api';
@@ -1646,29 +1653,23 @@ export const HRPayroll: React.FC = () => {
       )}
 
       {/* OPEN PERIOD MODAL */}
-      {showOpenModal && (
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4"
-          onClick={(event) => {
-            if (event.target === event.currentTarget) setShowOpenModal(false);
-          }}
-        >
-          <div className="w-full max-w-md space-y-4 rounded-3xl bg-white p-6 shadow-2xl">
-            <div className="flex items-center gap-3">
-              <div className="flex h-10 w-10 items-center justify-center rounded-2xl bg-blue-50 text-blue-600">
-                <Calendar size={18} />
-              </div>
-              <div>
-                <h3 className="text-base font-bold text-slate-900">
-                  {tr('Buka Periode Payroll Baru', 'Open New Payroll Period')}
-                </h3>
-                <p className="text-[11px] text-slate-500">
-                  {tr('Periode otomatis mengikuti siklus 25 → 25.', 'Periods follow the 25 → 25 cycle automatically.')}
-                </p>
-              </div>
+      <Dialog open={showOpenModal} onOpenChange={(open) => !open && setShowOpenModal(false)}>
+        <DialogContent className="max-w-md p-6 space-y-4">
+          <div className="flex items-center gap-3">
+            <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-zinc-100 text-zinc-800">
+              <Calendar size={18} />
             </div>
+            <div>
+              <DialogTitle>
+                {tr('Buka Periode Payroll Baru', 'Open New Payroll Period')}
+              </DialogTitle>
+              <DialogDescription className="text-[11px]">
+                {tr('Periode otomatis mengikuti siklus 25 → 25.', 'Periods follow the 25 → 25 cycle automatically.')}
+              </DialogDescription>
+            </div>
+          </div>
 
-            <form onSubmit={handleOpenRun} className="space-y-3 text-xs">
+          <form onSubmit={handleOpenRun} className="space-y-3 text-xs">
               <div>
                 <label className="mb-1 block font-medium text-slate-700">{tr('Bulan Periode *', 'Payroll Month *')}</label>
                 <MobileMonthPicker value={periodMonth} onChange={handlePeriodMonthChange} />
@@ -1726,49 +1727,35 @@ export const HRPayroll: React.FC = () => {
               </div>
 
               <div className="flex justify-end gap-2 pt-2">
-                <button
-                  type="button"
-                  onClick={() => setShowOpenModal(false)}
-                  className="rounded-xl px-4 py-2 font-semibold text-slate-600 hover:bg-slate-100"
-                >
+                <Button type="button" variant="outline" onClick={() => setShowOpenModal(false)}>
                   {tr('Batal', 'Cancel')}
-                </button>
-                <button
-                  type="submit"
-                  className="rounded-xl bg-blue-600 px-5 py-2.5 font-bold text-white shadow-md transition hover:bg-blue-700"
-                >
+                </Button>
+                <Button type="submit">
                   {tr('Buka Periode', 'Open Period')}
-                </button>
+                </Button>
               </div>
             </form>
-          </div>
-        </div>
-      )}
+        </DialogContent>
+      </Dialog>
 
       {/* THR MODAL */}
-      {showThrModal && (
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4"
-          onClick={(event) => {
-            if (event.target === event.currentTarget) setShowThrModal(false);
-          }}
-        >
-          <div className="w-full max-w-md space-y-4 rounded-3xl bg-white p-6 shadow-2xl">
-            <div className="flex items-center gap-3">
-              <div className="flex h-10 w-10 items-center justify-center rounded-2xl bg-emerald-50 text-emerald-600">
-                <DollarSign size={18} />
-              </div>
-              <div>
-                <h3 className="text-base font-bold text-slate-900">
-                  {tr('Proses THR (Tunjangan Hari Raya)', 'Process THR (Holiday Allowance)')}
-                </h3>
-                <p className="text-[11px] text-slate-500">
-                  {tr('Dihitung proporsional dari masa kerja.', 'Prorated by length of service.')}
-                </p>
-              </div>
+      <Dialog open={showThrModal} onOpenChange={(open) => !open && setShowThrModal(false)}>
+        <DialogContent className="max-w-md p-6 space-y-4">
+          <div className="flex items-center gap-3">
+            <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-emerald-50 text-emerald-600">
+              <DollarSign size={18} />
             </div>
+            <div>
+              <DialogTitle>
+                {tr('Proses THR (Tunjangan Hari Raya)', 'Process THR (Holiday Allowance)')}
+              </DialogTitle>
+              <DialogDescription className="text-[11px]">
+                {tr('Dihitung proporsional dari masa kerja.', 'Prorated by length of service.')}
+              </DialogDescription>
+            </div>
+          </div>
 
-            <form onSubmit={handleCreateThr} className="space-y-3 text-xs">
+          <form onSubmit={handleCreateThr} className="space-y-3 text-xs">
               <div>
                 <label className="mb-1 block font-medium text-slate-700">
                   {tr('Tanggal Pembayaran THR *', 'THR Payment Date *')}
@@ -1795,18 +1782,13 @@ export const HRPayroll: React.FC = () => {
                 >
                   {tr('Batal', 'Cancel')}
                 </button>
-                <button
-                  type="submit"
-                  disabled={creatingThr}
-                  className="rounded-xl bg-emerald-600 px-5 py-2.5 font-bold text-white shadow-md transition hover:bg-emerald-700 disabled:opacity-50"
-                >
+                <Button type="submit" disabled={creatingThr}>
                   {creatingThr ? tr('Memproses...', 'Processing...') : tr('Proses THR', 'Process THR')}
-                </button>
+                </Button>
               </div>
             </form>
-          </div>
-        </div>
-      )}
+        </DialogContent>
+      </Dialog>
 
       {/* ATTENDANCE EXCEPTION CALENDAR */}
       {showExceptionCalendar && (() => {
@@ -1956,19 +1938,22 @@ export const HRPayroll: React.FC = () => {
         };
 
         return (
-          <div
-            className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-3 sm:p-4"
-            onClick={(event) => {
-              if (event.target === event.currentTarget) setShowExceptionCalendar(false);
+          <Dialog
+            open={showExceptionCalendar}
+            onOpenChange={(open) => {
+              if (!open) {
+                setSelectedExceptionIds([]);
+                setShowExceptionCalendar(false);
+              }
             }}
           >
-            <div className="flex max-h-[92vh] w-full max-w-3xl flex-col overflow-hidden rounded-3xl bg-white shadow-2xl">
-              <div className="flex items-start justify-between gap-3 border-b border-slate-200 p-5">
+            <DialogContent className="max-w-3xl max-h-[92vh]">
+              <div className="flex items-start justify-between gap-3 border-b border-zinc-200 p-5">
                 <div>
-                  <h3 className="text-base font-bold text-slate-900">
+                  <DialogTitle>
                     {tr('Kalender Pengecualian Presensi', 'Attendance Exception Calendar')}
-                  </h3>
-                  <p className="text-[11px] text-slate-500">
+                  </DialogTitle>
+                  <DialogDescription className="text-[11px]">
                     {singleEmployee
                       ? tr(
                           'Tarik (drag) melintasi tanggal untuk memilih beberapa hari sekaligus, atau klik satu tanggal.',
@@ -1978,7 +1963,7 @@ export const HRPayroll: React.FC = () => {
                           'Klik tanggal untuk menandai alpa (potong otomatis) atau melampirkan alasan.',
                           'Click a date to mark alpha (automatic deduction) or attach a reason.'
                         )}
-                  </p>
+                  </DialogDescription>
                 </div>
                 <button
                   onClick={() => setShowExceptionCalendar(false)}
@@ -2202,45 +2187,40 @@ export const HRPayroll: React.FC = () => {
                     </span>
                   )}
                 </div>
-                <button
+                <Button
                   onClick={() => {
                     setSelectedExceptionIds([]);
                     setShowExceptionCalendar(false);
                   }}
-                  className="rounded-xl bg-slate-900 px-5 py-2 text-xs font-bold text-white hover:bg-slate-800"
                 >
                   {tr('Tutup', 'Close')}
-                </button>
+                </Button>
               </div>
-            </div>
-          </div>
+            </DialogContent>
+          </Dialog>
         );
       })()}
 
       {/* RESOLVE EXCEPTION MODAL */}
-      {resolveException && (
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4"
-          onClick={(event) => {
-            if (event.target === event.currentTarget) setResolveException(null);
-          }}
-        >
-          <div className="flex max-h-[90vh] w-full max-w-md flex-col overflow-hidden rounded-3xl bg-white shadow-2xl">
-            <div className="flex shrink-0 items-center gap-3 border-b border-slate-100 px-6 py-4">
-              <div className="flex h-10 w-10 items-center justify-center rounded-2xl bg-amber-100 text-amber-700">
-                <AlertTriangle size={18} />
-              </div>
-              <div>
-                <h3 className="text-base font-bold text-slate-900">
-                  {tr('Selesaikan Pengecualian', 'Resolve Exception')}
-                </h3>
-                <p className="text-[11px] text-slate-500">
-                  {tr('Pilih alasan penyelesaian yang sesuai.', 'Choose the matching resolution reason.')}
-                </p>
-              </div>
-            </div>
+      <Dialog open={Boolean(resolveException)} onOpenChange={(open) => !open && setResolveException(null)}>
+        <DialogContent className="max-w-md max-h-[90vh]">
+          {resolveException && (
+            <>
+              <DialogHeader className="flex-row items-center gap-3 space-y-0">
+                <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-amber-100 text-amber-700">
+                  <AlertTriangle size={18} />
+                </div>
+                <div>
+                  <DialogTitle>
+                    {tr('Selesaikan Pengecualian', 'Resolve Exception')}
+                  </DialogTitle>
+                  <DialogDescription className="text-[11px]">
+                    {tr('Pilih alasan penyelesaian yang sesuai.', 'Choose the matching resolution reason.')}
+                  </DialogDescription>
+                </div>
+              </DialogHeader>
 
-            <div className="min-h-0 flex-1 space-y-4 overflow-y-auto overscroll-contain px-6 py-4">
+              <div className="min-h-0 flex-1 space-y-4 overflow-y-auto overscroll-contain px-6 py-4">
 
             <div className="rounded-xl bg-slate-50 p-3 text-xs">
               <div className="font-bold text-slate-900">{resolveException.full_name}</div>
@@ -2293,25 +2273,19 @@ export const HRPayroll: React.FC = () => {
               </div>
 
               <div className="flex justify-end gap-2 pt-2">
-                <button
-                  type="button"
-                  onClick={() => setResolveException(null)}
-                  className="rounded-xl px-4 py-2 font-semibold text-slate-600 hover:bg-slate-100"
-                >
+                <Button type="button" variant="outline" onClick={() => setResolveException(null)}>
                   {tr('Batal', 'Cancel')}
-                </button>
-                <button
-                  type="submit"
-                  className="rounded-xl bg-amber-600 px-5 py-2 font-bold text-white shadow-md transition hover:bg-amber-700"
-                >
+                </Button>
+                <Button type="submit">
                   {tr('Tandai Selesai', 'Mark as Resolved')}
-                </button>
+                </Button>
               </div>
             </form>
             </div>
-          </div>
-        </div>
-      )}
+            </>
+          )}
+        </DialogContent>
+      </Dialog>
 
       {/* ADJUST ITEM MODAL */}
       <PayrollAdjustModal
