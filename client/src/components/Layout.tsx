@@ -40,6 +40,7 @@ import {
   ChevronRight,
   Search,
   CalendarClock,
+  PanelLeft,
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { useLanguage } from '../context/LanguageContext';
@@ -64,6 +65,7 @@ export const Layout: React.FC<{ children: React.ReactNode }> = ({ children }) =>
   const location = useLocation();
   const navigate = useNavigate();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const [navSearch, setNavSearch] = useState('');
   const [commandOpen, setCommandOpen] = useState(false);
   const [sidebarMode, setSidebarMode] = useState<'admin' | 'ess'>(() =>
@@ -451,7 +453,7 @@ export const Layout: React.FC<{ children: React.ReactNode }> = ({ children }) =>
       )}
 
       {/* Desktop Sidebar (Management / HR / Finance only — hidden for non-managerial roles) */}
-      {!isEmployee && (
+      {!isEmployee && !sidebarCollapsed && (
       <aside className="hidden md:flex flex-col w-64 shrink-0 sticky top-0 h-screen bg-white text-zinc-700 border-r border-zinc-200/90">
           <div className="h-14 px-4 border-b border-zinc-200/80 flex items-center justify-between">
             {logoUrl ? (
@@ -549,21 +551,21 @@ export const Layout: React.FC<{ children: React.ReactNode }> = ({ children }) =>
             if (event.target === event.currentTarget) setMobileMenuOpen(false);
           }}
         >
-          <div className="w-72 bg-slate-900 text-slate-100 h-full flex flex-col p-4 shadow-2xl">
-            <div className="flex items-center justify-between pb-4 border-b border-slate-800">
+          <div className="w-72 bg-white text-zinc-700 h-full flex flex-col p-4 shadow-2xl border-r border-zinc-200">
+            <div className="flex items-center justify-between pb-4 border-b border-zinc-200">
               {logoUrl ? (
-                <div className="bg-white rounded-lg px-2.5 py-1 flex items-center justify-center max-w-[190px] overflow-hidden">
+                <div className="flex items-center justify-center max-w-[190px] overflow-hidden">
                   <img src={logoUrl} alt={companyName} className="max-h-6 w-auto object-contain" />
                 </div>
               ) : (
                 <div className="flex items-center gap-2 overflow-hidden">
-                  <div className="w-7 h-7 rounded bg-blue-600 text-white font-bold flex items-center justify-center text-[10px] shrink-0">
+                  <div className="w-7 h-7 rounded-md bg-zinc-900 text-white font-bold flex items-center justify-center text-[10px] shrink-0">
                     {initials}
                   </div>
-                  <span className="font-bold text-white text-sm truncate">{companyName}</span>
+                  <span className="font-semibold text-zinc-950 text-sm truncate">{companyName}</span>
                 </div>
               )}
-              <button onClick={() => setMobileMenuOpen(false)} className="text-slate-400">
+              <button onClick={() => setMobileMenuOpen(false)} className="text-zinc-400 hover:text-zinc-700 cursor-pointer">
                 <X size={18} />
               </button>
             </div>
@@ -600,8 +602,17 @@ export const Layout: React.FC<{ children: React.ReactNode }> = ({ children }) =>
           } md:pt-0`}
         >
           {!location.pathname.startsWith('/app') && (
-            <div className="hidden md:flex h-14 items-center justify-between border-b border-zinc-200/80 bg-white/95 backdrop-blur-sm px-8 sticky top-0 z-30">
-              <div className="flex items-center gap-2 min-w-0">
+            <div className="hidden md:flex h-14 items-center justify-between border-b border-zinc-200/80 bg-white/95 backdrop-blur-sm px-6 sticky top-0 z-30">
+              <div className="flex items-center gap-2.5 min-w-0">
+                <button
+                  type="button"
+                  onClick={() => setSidebarCollapsed((prev) => !prev)}
+                  className="inline-flex h-8 w-8 items-center justify-center rounded-md text-zinc-500 hover:bg-zinc-100 hover:text-zinc-900 transition cursor-pointer"
+                  title={tr('Tampilkan/sembunyikan sidebar', 'Toggle sidebar')}
+                >
+                  <PanelLeft size={16} />
+                </button>
+                <div className="h-4 w-px bg-zinc-200" />
                 <span className="text-xs font-medium text-zinc-400">{companyName}</span>
                 <span className="text-zinc-300">/</span>
                 <span className="text-sm font-semibold text-zinc-950 truncate">
