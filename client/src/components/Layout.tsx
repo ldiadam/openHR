@@ -41,7 +41,17 @@ import {
   Search,
   CalendarClock,
   PanelLeft,
+  ChevronsUpDown,
+  Globe,
 } from 'lucide-react';
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu';
 import { useAuth } from '../context/AuthContext';
 import { useLanguage } from '../context/LanguageContext';
 import { useCompany } from '../context/CompanyContext';
@@ -60,7 +70,7 @@ import { Badge } from '@/components/ui/badge';
 
 export const Layout: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const { user, logout, isOwnerAdmin, isManager, isFinance, isEmployee } = useAuth();
-  const { t, tr } = useLanguage();
+  const { t, tr, lang, setLang } = useLanguage();
   const { companyName, isCustomCompany, initials, legalName, logoUrl, isModuleEnabled } = useCompany();
   const location = useLocation();
   const navigate = useNavigate();
@@ -159,6 +169,7 @@ export const Layout: React.FC<{ children: React.ReactNode }> = ({ children }) =>
     {
       id: 'people',
       label: tr('Karyawan & Organisasi', 'People & Org'),
+      icon: Users,
       items: [
         { name: t.nav.employees, path: '/employees', icon: Users, show: isOwnerAdmin || isManager },
         { name: tr('Direktori & Ultah', 'Directory'), path: '/directory', icon: Contact, show: (isOwnerAdmin || isManager || isFinance) && isModuleEnabled('directory') },
@@ -170,6 +181,7 @@ export const Layout: React.FC<{ children: React.ReactNode }> = ({ children }) =>
     {
       id: 'time',
       label: tr('Waktu & Perjalanan', 'Time & Travel'),
+      icon: Clock,
       items: [
         { name: t.nav.attendance, path: '/attendance', icon: Clock, show: (isOwnerAdmin || isManager) && isModuleEnabled('attendance') },
         { name: t.nav.leave, path: '/leave', icon: Calendar, show: (isOwnerAdmin || isManager) && isModuleEnabled('leave') },
@@ -182,6 +194,7 @@ export const Layout: React.FC<{ children: React.ReactNode }> = ({ children }) =>
     {
       id: 'finance',
       label: tr('Payroll & Keuangan', 'Payroll & Finance'),
+      icon: DollarSign,
       items: [
         { name: t.nav.payroll, path: '/payroll', icon: DollarSign, show: (isOwnerAdmin || isFinance) && isModuleEnabled('payroll') },
         { name: tr('Klaim Biaya', 'Expense Claims'), path: '/kasbon', icon: Receipt, show: (isOwnerAdmin || isFinance || isManager) && isModuleEnabled('claims') },
@@ -193,6 +206,7 @@ export const Layout: React.FC<{ children: React.ReactNode }> = ({ children }) =>
     {
       id: 'operations',
       label: tr('Operasional & Kepatuhan', 'Operations & Growth'),
+      icon: Layers,
       items: [
         { name: tr('Tugas (TMS)', 'Tasks (TMS)'), path: '/tasks', icon: CheckSquare, show: isModuleEnabled('tasks') },
         { name: tr('Kinerja (KPI)', 'Performance'), path: '/performance', icon: Award, show: (isOwnerAdmin || isManager) && isModuleEnabled('performance') },
@@ -205,6 +219,7 @@ export const Layout: React.FC<{ children: React.ReactNode }> = ({ children }) =>
     {
       id: 'engagement',
       label: tr('Komunikasi & Dukungan', 'Engagement & Support'),
+      icon: Megaphone,
       items: [
         { name: tr('Pengumuman', 'Announcements'), path: '/announcements', icon: Megaphone, show: isModuleEnabled('announcements') },
         { name: tr('Sosial Feed & Kudos', 'Feed & Kudos'), path: '/feed', icon: Sparkles, show: (isOwnerAdmin || isManager || isFinance) && isModuleEnabled('feed') },
@@ -215,6 +230,7 @@ export const Layout: React.FC<{ children: React.ReactNode }> = ({ children }) =>
     {
       id: 'system',
       label: tr('Laporan & Sistem', 'Reports & System'),
+      icon: Settings,
       items: [
         { name: t.nav.reports, path: '/reports', icon: FileText, show: (isOwnerAdmin || isFinance || isManager) && isModuleEnabled('reports') },
         { name: t.nav.settings, path: '/settings', icon: Settings, show: isOwnerAdmin },
@@ -271,64 +287,22 @@ export const Layout: React.FC<{ children: React.ReactNode }> = ({ children }) =>
       ? location.pathname === path
       : location.pathname === path || location.pathname.startsWith(`${path}/`);
 
-  const renderSidebarNav = (onItemClick?: () => void) => {
+  const userInitials = (user?.name || 'U')
+    .split(' ')
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((p) => p[0]?.toUpperCase())
+    .join('');
+
+  const renderSidebarNav = (onItemClick?: () => void, collapsed = false) => {
     const q = navSearch.trim().toLowerCase();
-    const canSwitchMode = !isEmployee && showEssNav;
     const effectiveMode = isEmployee ? 'ess' : sidebarMode;
 
     return (
-      <div className="flex-1 overflow-y-auto px-3 py-3 space-y-3">
-        {canSwitchMode && (
-          <div className="grid grid-cols-2 gap-1 rounded-lg bg-zinc-100 p-1 border border-zinc-200/80">
-            <button
-              type="button"
-              onClick={() => {
-                setSidebarMode('admin');
-                if (location.pathname.startsWith('/app')) navigate('/');
-                onItemClick?.();
-              }}
-              className={`rounded-md py-1.5 text-[11px] font-semibold transition cursor-pointer ${
-                effectiveMode === 'admin' ? 'bg-white text-zinc-950 shadow-2xs' : 'text-zinc-500 hover:text-zinc-900'
-              }`}
-            >
-              {tr('Admin / HR', 'Admin / HR')}
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                setSidebarMode('ess');
-                if (!location.pathname.startsWith('/app')) navigate('/app');
-                onItemClick?.();
-              }}
-              className={`rounded-md py-1.5 text-[11px] font-semibold transition cursor-pointer ${
-                effectiveMode === 'ess' ? 'bg-white text-zinc-950 shadow-2xs' : 'text-zinc-500 hover:text-zinc-900'
-              }`}
-            >
-              {tr('Self-Service', 'My ESS')}
-            </button>
-          </div>
-        )}
-
-        {effectiveMode === 'admin' && (
-          <div className="relative">
-            <Search size={13} className="absolute left-3 top-1/2 -translate-y-1/2 text-zinc-400 pointer-events-none" />
-            <input
-              type="text"
-              value={navSearch}
-              onChange={(e) => setNavSearch(e.target.value)}
-              placeholder={tr('Cari menu...', 'Filter menu...')}
-              className="w-full rounded-lg bg-zinc-50 border border-zinc-200 pl-8 pr-7 py-1.5 text-xs text-zinc-900 placeholder:text-zinc-400 focus:outline-none focus:border-zinc-400 focus:bg-white transition"
-            />
-            {navSearch && (
-              <button
-                type="button"
-                onClick={() => setNavSearch('')}
-                className="absolute right-2 top-1/2 -translate-y-1/2 text-zinc-400 hover:text-zinc-700 cursor-pointer"
-                aria-label="Clear"
-              >
-                <X size={12} />
-              </button>
-            )}
+      <div className={`flex-1 overflow-y-auto ${collapsed ? 'px-2 py-2' : 'px-3 py-2'} space-y-2`}>
+        {!collapsed && effectiveMode === 'admin' && (
+          <div className="px-2 pt-1 pb-0.5 text-xs font-medium text-zinc-500">
+            {tr('Platform', 'Platform')}
           </div>
         )}
 
@@ -342,12 +316,13 @@ export const Layout: React.FC<{ children: React.ReactNode }> = ({ children }) =>
                   key={item.path}
                   to={item.path}
                   onClick={onItemClick}
-                  className={`flex items-center gap-3 rounded-lg px-3 py-2 text-xs font-medium transition ${
-                    active ? 'bg-zinc-900 text-white shadow-2xs' : 'text-zinc-600 hover:bg-zinc-100 hover:text-zinc-950'
+                  title={collapsed ? item.name : undefined}
+                  className={`flex items-center ${collapsed ? 'justify-center px-0 py-2' : 'gap-2.5 px-2 py-1.5'} rounded-md text-[13px] font-medium transition ${
+                    active ? 'bg-zinc-100 text-zinc-950' : 'text-zinc-600 hover:bg-zinc-100/80 hover:text-zinc-950'
                   }`}
                 >
-                  <Icon size={16} />
-                  <span>{item.name}</span>
+                  <Icon size={16} className={active ? 'text-zinc-950' : 'text-zinc-500'} />
+                  {!collapsed && <span className="truncate">{item.name}</span>}
                 </Link>
               );
             })
@@ -357,16 +332,18 @@ export const Layout: React.FC<{ children: React.ReactNode }> = ({ children }) =>
                 <Link
                   to="/"
                   onClick={onItemClick}
-                  className={`flex items-center gap-2.5 px-3 py-2 rounded-lg text-xs font-medium transition ${
-                    isNavActive('/') ? 'bg-zinc-900 text-white shadow-2xs' : 'text-zinc-600 hover:bg-zinc-100 hover:text-zinc-950'
+                  title={collapsed ? t.nav.dashboard : undefined}
+                  className={`flex items-center ${collapsed ? 'justify-center px-0 py-2' : 'gap-2.5 px-2 py-1.5'} rounded-md text-[13px] font-medium transition ${
+                    isNavActive('/') ? 'bg-zinc-100 text-zinc-950' : 'text-zinc-700 hover:bg-zinc-100/80 hover:text-zinc-950'
                   }`}
                 >
-                  <Home size={15} />
-                  <span>{t.nav.dashboard}</span>
+                  <Home size={16} className={isNavActive('/') ? 'text-zinc-950' : 'text-zinc-500'} />
+                  {!collapsed && <span className="truncate">{t.nav.dashboard}</span>}
                 </Link>
               )}
 
               {adminGroups.map((group) => {
+                const GroupIcon = group.icon;
                 const visibleItems = q
                   ? group.items.filter((it) => it.name.toLowerCase().includes(q))
                   : group.items;
@@ -374,33 +351,51 @@ export const Layout: React.FC<{ children: React.ReactNode }> = ({ children }) =>
                 const isOpen = q ? true : Boolean(openGroups[group.id]);
                 const hasActive = visibleItems.some((it) => isNavActive(it.path));
                 return (
-                  <div key={group.id} className="pt-2">
+                  <div key={group.id}>
                     <button
                       type="button"
-                      onClick={() => setOpenGroups((prev) => ({ ...prev, [group.id]: !prev[group.id] }))}
-                      className={`w-full flex items-center justify-between px-3 py-1 rounded-md text-[11px] font-semibold tracking-tight transition cursor-pointer ${
-                        hasActive ? 'text-zinc-950' : 'text-zinc-400 hover:text-zinc-700'
+                      title={collapsed ? group.label : undefined}
+                      onClick={() => {
+                        if (collapsed) {
+                          setSidebarCollapsed(false);
+                          setOpenGroups((prev) => ({ ...prev, [group.id]: true }));
+                        } else {
+                          setOpenGroups((prev) => ({ ...prev, [group.id]: !prev[group.id] }));
+                        }
+                      }}
+                      className={`flex w-full items-center ${collapsed ? 'justify-center px-0 py-2' : 'gap-2.5 px-2 py-1.5'} rounded-md text-[13px] font-medium transition cursor-pointer ${
+                        hasActive
+                          ? 'text-zinc-950 bg-zinc-100/70'
+                          : 'text-zinc-700 hover:bg-zinc-100/80 hover:text-zinc-950'
                       }`}
                     >
-                      <span>{group.label}</span>
-                      {isOpen ? <ChevronDown size={13} /> : <ChevronRight size={13} />}
+                      <GroupIcon size={16} className={`shrink-0 ${hasActive ? 'text-zinc-950' : 'text-zinc-500'}`} />
+                      {!collapsed && (
+                        <>
+                          <span className="flex-1 truncate text-left">{group.label}</span>
+                          <ChevronRight
+                            size={14}
+                            className={`shrink-0 text-zinc-400 transition-transform duration-200 ${isOpen ? 'rotate-90' : ''}`}
+                          />
+                        </>
+                      )}
                     </button>
-                    {isOpen && (
-                      <div className="mt-1 space-y-0.5">
+                    {!collapsed && isOpen && (
+                      <div className="ml-4 mt-0.5 space-y-0.5 border-l border-zinc-200 pl-3 py-0.5">
                         {visibleItems.map((item) => {
-                          const Icon = item.icon;
                           const active = isNavActive(item.path);
                           return (
                             <Link
                               key={item.path}
                               to={item.path}
                               onClick={onItemClick}
-                              className={`flex items-center gap-2.5 px-3 py-1.5 rounded-lg text-xs font-medium transition ${
-                                active ? 'bg-zinc-900 text-white shadow-2xs' : 'text-zinc-600 hover:bg-zinc-100 hover:text-zinc-950'
+                              className={`block rounded-md px-2 py-1.5 text-[13px] transition truncate ${
+                                active
+                                  ? 'bg-zinc-100 font-medium text-zinc-950'
+                                  : 'text-zinc-600 hover:bg-zinc-100/70 hover:text-zinc-950'
                               }`}
                             >
-                              <Icon size={15} className={active ? 'text-white' : 'text-zinc-400'} />
-                              <span className="truncate">{item.name}</span>
+                              {item.name}
                             </Link>
                           );
                         })}
@@ -452,52 +447,136 @@ export const Layout: React.FC<{ children: React.ReactNode }> = ({ children }) =>
         </div>
       )}
 
-      {/* Desktop Sidebar (Management / HR / Finance only — hidden for non-managerial roles) */}
-      {!isEmployee && !sidebarCollapsed && (
-      <aside className="hidden md:flex flex-col w-64 shrink-0 sticky top-0 h-screen bg-white text-zinc-700 border-r border-zinc-200/90">
-          <div className="h-14 px-4 border-b border-zinc-200/80 flex items-center justify-between">
-            {logoUrl ? (
-              <div className="flex items-center gap-2.5 overflow-hidden w-full">
-                <img src={logoUrl} alt={companyName} className="max-h-7 w-auto object-contain shrink-0" />
-                <span className="text-[11px] font-medium text-zinc-400 truncate">
-                  {isCustomCompany ? (legalName !== companyName ? legalName : '') : 'HRIS'}
-                </span>
-              </div>
-            ) : (
-              <div className="flex items-center gap-2.5 overflow-hidden">
-                <div className="w-8 h-8 rounded-lg bg-zinc-900 flex items-center justify-center font-bold text-white text-xs shadow-2xs shrink-0">
-                  {initials}
-                </div>
-                <div className="overflow-hidden">
-                  <h1 className="font-semibold text-sm tracking-tight text-zinc-950 truncate">{companyName}</h1>
-                  <p className="text-[10px] text-zinc-400 truncate">{isCustomCompany ? (legalName !== companyName ? legalName : 'HR & Payroll') : 'Enterprise HRIS'}</p>
-                </div>
-              </div>
-            )}
+      {/* Desktop Sidebar — shadcn sidebar-07 (collapsible icon rail + nested tree + user dropdown) */}
+      {!isEmployee && (
+        <aside
+          className={`hidden md:flex flex-col shrink-0 sticky top-0 h-screen bg-white text-zinc-700 border-r border-zinc-200/90 transition-all duration-200 ${
+            sidebarCollapsed ? 'w-14' : 'w-64'
+          }`}
+        >
+          {/* Workspace Switcher Header */}
+          <div className={`p-2 ${sidebarCollapsed ? 'flex justify-center' : ''}`}>
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <button
+                  type="button"
+                  className={`flex w-full items-center ${
+                    sidebarCollapsed ? 'justify-center p-1.5' : 'gap-2.5 px-2 py-1.5'
+                  } rounded-lg hover:bg-zinc-100 transition cursor-pointer text-left`}
+                >
+                  {logoUrl ? (
+                    <img src={logoUrl} alt={companyName} className="h-8 w-8 rounded-lg object-contain bg-zinc-50 p-1 border border-zinc-200 shrink-0" />
+                  ) : (
+                    <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-blue-600 text-xs font-bold text-white shadow-2xs">
+                      {initials}
+                    </div>
+                  )}
+                  {!sidebarCollapsed && (
+                    <>
+                      <div className="min-w-0 flex-1">
+                        <div className="truncate text-sm font-semibold leading-tight text-zinc-950">
+                          {companyName}
+                        </div>
+                        <div className="truncate text-xs text-zinc-500">
+                          {isCustomCompany ? (legalName !== companyName ? legalName : 'Enterprise') : 'Enterprise'}
+                        </div>
+                      </div>
+                      <ChevronsUpDown size={14} className="shrink-0 text-zinc-400" />
+                    </>
+                  )}
+                </button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="start" side={sidebarCollapsed ? 'right' : 'bottom'} className="w-56">
+                <DropdownMenuLabel className="text-xs text-zinc-500 font-normal">
+                  {tr('Mode Workspace', 'Workspace Mode')}
+                </DropdownMenuLabel>
+                <DropdownMenuItem
+                  onClick={() => {
+                    setSidebarMode('admin');
+                    if (location.pathname.startsWith('/app')) navigate('/');
+                  }}
+                >
+                  <Layers size={14} className="mr-2 text-zinc-500" />
+                  <span>{tr('Admin / HR', 'Admin / HR')}</span>
+                </DropdownMenuItem>
+                {showEssNav && (
+                  <DropdownMenuItem
+                    onClick={() => {
+                      setSidebarMode('ess');
+                      if (!location.pathname.startsWith('/app')) navigate('/app');
+                    }}
+                  >
+                    <UserCircle size={14} className="mr-2 text-zinc-500" />
+                    <span>{tr('Portal Self-Service (ESS)', 'My Self-Service (ESS)')}</span>
+                  </DropdownMenuItem>
+                )}
+                {isOwnerAdmin && (
+                  <>
+                    <DropdownMenuSeparator />
+                    <DropdownMenuItem onClick={() => navigate('/settings')}>
+                      <Settings size={14} className="mr-2 text-zinc-500" />
+                      <span>{t.nav.settings}</span>
+                    </DropdownMenuItem>
+                  </>
+                )}
+              </DropdownMenuContent>
+            </DropdownMenu>
           </div>
 
-          {renderSidebarNav()}
+          {renderSidebarNav(undefined, sidebarCollapsed)}
 
-          <div className="p-3 border-t border-zinc-200/80 space-y-2.5 bg-zinc-50/60">
-            <div className="flex items-center justify-between gap-2 px-1">
-              <div className="min-w-0">
-                <div className="text-xs font-semibold text-zinc-900 truncate">{user?.name}</div>
-                <div className="text-[11px] text-zinc-400 truncate">{user?.email}</div>
-              </div>
-              <Badge variant="outline" className="text-[10px] shrink-0">
-                {currentRole.label}
-              </Badge>
-            </div>
-            <div className="flex items-center justify-between gap-2 pt-1">
-              <LanguageSwitcher compact />
-              <button
-                onClick={logout}
-                className="inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-medium text-rose-600 hover:bg-rose-50 rounded-md transition cursor-pointer"
-              >
-                <LogOut size={14} />
-                <span>{t.nav.logout}</span>
-              </button>
-            </div>
+          {/* User Profile Footer Dropdown */}
+          <div className="p-2 border-t border-zinc-200/70">
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <button
+                  type="button"
+                  className={`flex w-full items-center ${
+                    sidebarCollapsed ? 'justify-center p-1.5' : 'gap-2.5 px-2 py-1.5'
+                  } rounded-lg hover:bg-zinc-100 transition cursor-pointer text-left`}
+                >
+                  <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-zinc-900 text-xs font-semibold text-white">
+                    {userInitials}
+                  </div>
+                  {!sidebarCollapsed && (
+                    <>
+                      <div className="min-w-0 flex-1">
+                        <div className="truncate text-[13px] font-semibold leading-tight text-zinc-950">
+                          {user?.name}
+                        </div>
+                        <div className="truncate text-[11px] text-zinc-500">
+                          {user?.email}
+                        </div>
+                      </div>
+                      <ChevronsUpDown size={14} className="shrink-0 text-zinc-400" />
+                    </>
+                  )}
+                </button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end" side="right" className="w-56">
+                <DropdownMenuLabel className="font-normal">
+                  <div className="flex flex-col space-y-1">
+                    <p className="text-xs font-semibold text-zinc-950 leading-none">{user?.name}</p>
+                    <p className="text-[11px] text-zinc-500 leading-none">{user?.email}</p>
+                    <div className="pt-1">
+                      <Badge variant="outline" className="text-[10px]">
+                        {currentRole.label}
+                      </Badge>
+                    </div>
+                  </div>
+                </DropdownMenuLabel>
+                <DropdownMenuSeparator />
+                <DropdownMenuItem onClick={() => setLang(lang === 'id' ? 'en' : 'id')}>
+                  <Globe size={14} className="mr-2 text-zinc-500" />
+                  <span>{lang === 'id' ? 'Switch to English' : 'Ganti ke Bahasa Indonesia'}</span>
+                </DropdownMenuItem>
+                <DropdownMenuSeparator />
+                <DropdownMenuItem onClick={logout} className="text-rose-600 focus:text-rose-600">
+                  <LogOut size={14} className="mr-2" />
+                  <span>{t.nav.logout}</span>
+                </DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
           </div>
         </aside>
       )}
