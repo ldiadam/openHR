@@ -32,6 +32,8 @@ import { Badge } from '@/components/ui/badge';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { DataTable } from '@/components/ui/data-table';
 import { Button } from '@/components/ui/button';
+import { Switch } from '@/components/ui/switch';
+import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import {
   Dialog,
   DialogContent,
@@ -658,105 +660,46 @@ export const HRSettings: React.FC = () => {
 
   return (
     <div className="space-y-6">
-      <Card>
-        <CardContent className="flex flex-wrap items-center justify-between gap-3 px-6 py-5">
-          <div className="flex items-center gap-3.5">
-            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-zinc-900 text-white shadow-2xs">
-              <Settings size={18} />
-            </div>
-            <div>
-              <h1 className="text-xl font-bold tracking-tight text-zinc-950">{t.settings.title}</h1>
-              <p className="text-xs text-zinc-500">{t.settings.subtitle}</p>
-            </div>
-          </div>
-          <Badge variant="outline" className="gap-2 px-3 py-1.5 text-xs font-semibold">
-            <activeNavMeta.icon size={14} className="text-zinc-700" />
-            <span>{activeNavMeta.label}</span>
-          </Badge>
-        </CardContent>
-      </Card>
+      {/* Clean shadcn Settings Page Header */}
+      <div className="flex flex-col gap-2 border-b border-zinc-200 pb-4 sm:flex-row sm:items-center sm:justify-between">
+        <div>
+          <h1 className="text-2xl font-bold tracking-tight text-zinc-950">{t.settings.title}</h1>
+          <p className="mt-0.5 text-xs text-zinc-500">{t.settings.subtitle}</p>
+        </div>
+        <Badge variant="outline" className="w-fit gap-1.5 px-2.5 py-1 text-xs font-medium">
+          <activeNavMeta.icon size={13} className="text-zinc-600" />
+          <span>{activeNavMeta.label}</span>
+        </Badge>
+      </div>
 
       {msg && (
         <div
-          className={`p-4 rounded-2xl text-xs flex items-center gap-2 shadow-2xs ${
-            msg.type === 'success' ? 'bg-emerald-50 text-emerald-800 border border-emerald-200' : 'bg-rose-50 text-rose-800 border border-rose-200'
+          className={`p-3.5 rounded-lg text-xs flex items-center gap-2 border ${
+            msg.type === 'success' ? 'bg-emerald-50 text-emerald-800 border-emerald-200' : 'bg-rose-50 text-rose-800 border-rose-200'
           }`}
         >
           {msg.type === 'success' ? <CheckCircle2 size={16} /> : <AlertCircle size={16} />}
           <span className="flex-1 font-medium">{msg.text}</span>
-          <button onClick={() => setMsg(null)}>✕</button>
+          <button onClick={() => setMsg(null)} className="text-zinc-500 hover:text-zinc-900 cursor-pointer">✕</button>
         </div>
       )}
 
-      {/* Mobile horizontal pill nav */}
-      <div className="flex gap-1.5 overflow-x-auto pb-1 lg:hidden">
-        {settingsNavGroups.flatMap((g) => g.items).map((item) => {
-          const Icon = item.icon;
-          const active = activeTab === item.id;
-          return (
-            <button
-              key={item.id}
-              type="button"
-              onClick={() => setActiveTab(item.id)}
-              className={`flex shrink-0 items-center gap-1.5 rounded-xl px-3 py-2 text-xs font-bold transition ${
-                active
-                  ? 'bg-slate-900 text-white shadow-xs'
-                  : 'border border-slate-200 bg-white text-slate-600 hover:bg-slate-50'
-              }`}
-            >
-              <Icon size={14} />
-              <span>{item.label}</span>
-            </button>
-          );
-        })}
-      </div>
+      {/* Clean Horizontal shadcn Tabs (eliminates cramped double-sidebar) */}
+      <Tabs value={activeTab} onValueChange={(v) => setActiveTab(v as any)}>
+        <TabsList className="flex h-auto w-full flex-wrap justify-start gap-1 bg-zinc-100/90 p-1">
+          {settingsNavGroups.flatMap((g) => g.items).map((item) => {
+            const Icon = item.icon;
+            return (
+              <TabsTrigger key={item.id} value={item.id} className="gap-1.5 px-3 py-1.5 text-xs">
+                <Icon size={13} />
+                <span>{item.label}</span>
+              </TabsTrigger>
+            );
+          })}
+        </TabsList>
+      </Tabs>
 
-      <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-[264px_1fr]">
-        {/* Desktop Grouped Sidebar */}
-        <Card className="hidden p-3 lg:sticky lg:top-20 lg:block">
-          <div className="space-y-4">
-            {settingsNavGroups.map((group) => (
-              <div key={group.groupLabel} className="space-y-1">
-                <div className="px-3 pt-1 text-[10px] font-bold uppercase tracking-wider text-slate-400">
-                  {group.groupLabel}
-                </div>
-                {group.items.map((item) => {
-                  const Icon = item.icon;
-                  const active = activeTab === item.id;
-                  return (
-                    <button
-                      key={item.id}
-                      type="button"
-                      onClick={() => setActiveTab(item.id)}
-                      className={`flex w-full items-start gap-2.5 rounded-2xl px-3 py-2.5 text-left transition cursor-pointer ${
-                        active
-                          ? 'bg-slate-900 text-white shadow-xs'
-                          : 'text-slate-600 hover:bg-slate-50 hover:text-slate-900'
-                      }`}
-                    >
-                      <Icon
-                        size={15}
-                        className={`mt-0.5 shrink-0 ${active ? 'text-blue-400' : 'text-slate-400'}`}
-                      />
-                      <div className="min-w-0">
-                        <div className="truncate text-xs font-bold">{item.label}</div>
-                        <div
-                          className={`truncate text-[10px] ${
-                            active ? 'text-slate-300' : 'text-slate-400'
-                          }`}
-                        >
-                          {item.hint}
-                        </div>
-                      </div>
-                    </button>
-                  );
-                })}
-              </div>
-            ))}
-          </div>
-        </Card>
-
-        <div className="min-w-0 space-y-6">
+      <div className="min-w-0 space-y-6">
 
       {/* Loading skeleton */}
       {loading && (
@@ -1100,13 +1043,10 @@ export const HRSettings: React.FC = () => {
           </div>
 
           <div className="flex justify-end">
-            <button
-              type="submit"
-              className="flex items-center gap-2 px-6 py-2.5 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-xs font-bold shadow-md transition"
-            >
-              <Save size={16} />
+            <Button type="submit">
+              <Save size={15} />
               <span>{tr('Simpan Konfigurasi Payroll', 'Save Payroll Configuration')}</span>
-            </button>
+            </Button>
           </div>
         </form>
       )}
@@ -1121,14 +1061,10 @@ export const HRSettings: React.FC = () => {
                 {tr('Atur titik koordinat GPS presensi, radius validasi geofence, dan standar UMK/UMP per cabang.', 'Set attendance GPS coordinates, geofence validation radius, and UMK/UMP standards per branch.')}
               </p>
             </div>
-            <button
-              type="button"
-              onClick={() => setShowAddBranchModal(true)}
-              className="flex items-center gap-1.5 px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-xs font-bold transition shadow-xs cursor-pointer shrink-0"
-            >
+            <Button type="button" onClick={() => setShowAddBranchModal(true)}>
               <Plus size={15} />
               <span>{tr('Tambah Cabang Baru', 'Add New Branch')}</span>
-            </button>
+            </Button>
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
@@ -1639,18 +1575,16 @@ export const HRSettings: React.FC = () => {
                   <Camera size={20} />
                 </div>
                 <div className="flex-1">
-                  <div className="flex items-center justify-between">
-                    <label htmlFor="selfie_toggle" className="font-bold text-sm text-slate-900 cursor-pointer">
+                  <div className="flex items-center justify-between gap-4">
+                    <label htmlFor="selfie_toggle" className="font-semibold text-sm text-zinc-900 cursor-pointer">
                       {t.settings.requireSelfieLabel}
                     </label>
-                    <input
+                    <Switch
                       id="selfie_toggle"
-                      type="checkbox"
                       checked={attendancePolicy.require_selfie}
-                      onChange={(e) =>
-                        setAttendancePolicy({ ...attendancePolicy, require_selfie: e.target.checked })
+                      onCheckedChange={(checked) =>
+                        setAttendancePolicy({ ...attendancePolicy, require_selfie: checked })
                       }
-                      className="w-4 h-4 text-slate-900 rounded border-slate-300 focus:ring-slate-900 cursor-pointer"
                     />
                   </div>
                   <p className="text-xs text-slate-500 mt-1 leading-relaxed">
@@ -1737,31 +1671,28 @@ export const HRSettings: React.FC = () => {
                 </div>
               </div>
 
-              <div className="flex flex-wrap gap-4 pt-1">
-                <label className="flex items-center gap-2 text-xs font-semibold text-slate-800 cursor-pointer">
-                  <input
-                    type="checkbox"
+              <div className="space-y-3 pt-2">
+                <div className="flex items-center justify-between rounded-lg border border-zinc-200 bg-white px-3.5 py-2.5">
+                  <span className="text-xs font-medium text-zinc-800">{tr('Blokir perangkat Root / Modifikasi', 'Block Rooted Devices')}</span>
+                  <Switch
                     checked={securityPolicy.block_rooted_devices}
-                    onChange={(e) => setSecurityPolicy({ ...securityPolicy, block_rooted_devices: e.target.checked })}
+                    onCheckedChange={(checked) => setSecurityPolicy({ ...securityPolicy, block_rooted_devices: checked })}
                   />
-                  <span>{tr('Blokir perangkat Root / Modifikasi', 'Block Rooted Devices')}</span>
-                </label>
-                <label className="flex items-center gap-2 text-xs font-semibold text-slate-800 cursor-pointer">
-                  <input
-                    type="checkbox"
+                </div>
+                <div className="flex items-center justify-between rounded-lg border border-zinc-200 bg-white px-3.5 py-2.5">
+                  <span className="text-xs font-medium text-zinc-800">{tr('Ikat 1 Perangkat per Karyawan (Anti-Titip Absen)', 'Enforce 1 Device per Employee')}</span>
+                  <Switch
                     checked={securityPolicy.enforce_device_binding}
-                    onChange={(e) => setSecurityPolicy({ ...securityPolicy, enforce_device_binding: e.target.checked })}
+                    onCheckedChange={(checked) => setSecurityPolicy({ ...securityPolicy, enforce_device_binding: checked })}
                   />
-                  <span>{tr('Ikat 1 Perangkat per Karyawan (Anti-Titip Absen)', 'Enforce 1 Device per Employee')}</span>
-                </label>
-                <label className="flex items-center gap-2 text-xs font-semibold text-slate-800 cursor-pointer">
-                  <input
-                    type="checkbox"
+                </div>
+                <div className="flex items-center justify-between rounded-lg border border-zinc-200 bg-white px-3.5 py-2.5">
+                  <span className="text-xs font-medium text-zinc-800">{tr('Wajibkan IP / Wi-Fi Kantor (Cabang dengan daftar IP)', 'Require Office IP / Wi-Fi (Branches with IP allowlist)')}</span>
+                  <Switch
                     checked={securityPolicy.require_office_ip}
-                    onChange={(e) => setSecurityPolicy({ ...securityPolicy, require_office_ip: e.target.checked })}
+                    onCheckedChange={(checked) => setSecurityPolicy({ ...securityPolicy, require_office_ip: checked })}
                   />
-                  <span>{tr('Wajibkan IP / Wi-Fi Kantor (Cabang dengan daftar IP)', 'Require Office IP / Wi-Fi (Branches with IP allowlist)')}</span>
-                </label>
+                </div>
               </div>
             </div>
 
@@ -1802,14 +1733,11 @@ export const HRSettings: React.FC = () => {
               </div>
             )}
 
-            <div className="flex justify-end pt-4 border-t border-slate-100">
-              <button
-                type="submit"
-                className="flex items-center gap-2 px-6 py-2.5 bg-slate-900 hover:bg-slate-800 text-white rounded-xl text-xs font-bold transition shadow-xs cursor-pointer"
-              >
+            <div className="flex justify-end pt-4 border-t border-zinc-100">
+              <Button type="submit">
                 <Save size={15} />
                 <span>{t.settings.saveAttendancePolicy}</span>
-              </button>
+              </Button>
             </div>
           </div>
         </form>
@@ -1826,14 +1754,10 @@ export const HRSettings: React.FC = () => {
                   {tr('Nama perusahaan di bawah ini akan menggantikan branding openHR pada seluruh antarmuka aplikasi.', 'The company name below replaces the openHR branding across the entire application interface.')}
                 </p>
               </div>
-              <button
-                type="submit"
-                disabled={savingCompany}
-                className="flex items-center gap-1.5 px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-xs font-bold transition shadow-xs cursor-pointer disabled:opacity-50"
-              >
+              <Button type="submit" disabled={savingCompany}>
                 <Save size={14} />
                 <span>{savingCompany ? tr('Menyimpan...', 'Saving...') : tr('Simpan Profil Perusahaan', 'Save Company Profile')}</span>
-              </button>
+              </Button>
             </div>
 
             <div className="p-4 rounded-2xl border border-slate-200 bg-slate-50/70 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
@@ -2391,14 +2315,10 @@ export const HRSettings: React.FC = () => {
           </div>
 
           <div className="pt-2 flex justify-end">
-              <button
-                type="submit"
-                disabled={savingCompany}
-                className="flex items-center gap-1.5 px-5 py-2.5 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-xs font-bold transition shadow-xs cursor-pointer disabled:opacity-50"
-              >
+              <Button type="submit" disabled={savingCompany}>
                 <Save size={15} />
                 <span>{savingCompany ? tr('Menyimpan...', 'Saving...') : tr('Simpan Profil, SMTP & API', 'Save Profile, SMTP & API')}</span>
-              </button>
+              </Button>
             </div>
           </div>
         </form>
@@ -2615,15 +2535,15 @@ export const HRSettings: React.FC = () => {
             {MODULE_DEFINITIONS.map((mod) => {
               const enabled = modulesConfig[mod.id] !== false;
               return (
-                <label
+                <div
                   key={mod.id}
-                  className={`flex items-start justify-between gap-3 rounded-2xl border p-4 cursor-pointer transition ${
-                    enabled ? 'border-blue-200 bg-blue-50/30' : 'border-slate-200 bg-slate-50/60 opacity-75'
+                  className={`flex items-start justify-between gap-3 rounded-xl border p-4 transition ${
+                    enabled ? 'border-zinc-200 bg-white' : 'border-zinc-200/70 bg-zinc-50/70 opacity-75'
                   }`}
                 >
                   <div className="min-w-0">
                     <div className="flex flex-wrap items-center gap-1.5">
-                      <span className="font-bold text-slate-900">{tr(mod.nameId, mod.nameEn)}</span>
+                      <span className="font-semibold text-zinc-900">{tr(mod.nameId, mod.nameEn)}</span>
                       {mod.requiresExternalCreds && (() => {
                         const isConfigured =
                           mod.id === 'signing'
@@ -2640,29 +2560,21 @@ export const HRSettings: React.FC = () => {
                             ? tr('Purelymail Terhubung', 'Purelymail Connected')
                             : tr('Opsional / Rekomendasi', 'Optional / Recommended');
                         return (
-                          <span
-                            className={`rounded-full px-2 py-0.5 text-[9px] font-bold ${
-                              isConfigured
-                                ? 'bg-emerald-100 text-emerald-700'
-                                : 'bg-amber-100 text-amber-800'
-                            }`}
-                          >
+                          <Badge variant={isConfigured ? 'success' : 'warning'} className="text-[10px]">
                             {label}
-                          </span>
+                          </Badge>
                         );
                       })()}
                     </div>
-                    <div className="text-[11px] text-slate-500 mt-0.5">{tr(mod.descId, mod.descEn)}</div>
+                    <div className="text-[11px] text-zinc-500 mt-0.5">{tr(mod.descId, mod.descEn)}</div>
                   </div>
-                  <input
-                    type="checkbox"
+                  <Switch
                     checked={enabled}
-                    onChange={(e) =>
-                      setModulesConfig((prev) => ({ ...prev, [mod.id]: e.target.checked }))
+                    onCheckedChange={(checked) =>
+                      setModulesConfig((prev) => ({ ...prev, [mod.id]: checked }))
                     }
-                    className="mt-0.5 h-4 w-4 shrink-0 rounded border-slate-300 text-blue-600"
                   />
-                </label>
+                </div>
               );
             })}
           </div>
@@ -2830,15 +2742,10 @@ export const HRSettings: React.FC = () => {
           </div>
 
           <div className="pt-2 flex justify-end">
-            <button
-              type="button"
-              onClick={handleSaveModules}
-              disabled={savingModules}
-              className="flex items-center gap-1.5 px-5 py-2.5 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-xs font-bold transition shadow-xs cursor-pointer disabled:opacity-50"
-            >
+            <Button type="button" onClick={handleSaveModules} disabled={savingModules}>
               <Save size={15} />
               <span>{savingModules ? tr('Menyimpan...', 'Saving...') : tr('Simpan Konfigurasi Modul', 'Save Module Settings')}</span>
-            </button>
+            </Button>
           </div>
         </div>
       )}
@@ -2951,7 +2858,6 @@ export const HRSettings: React.FC = () => {
         </Card>
       )}
         </div>
-      </div>
     </div>
   );
 };
