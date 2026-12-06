@@ -69,8 +69,9 @@ export const PublicCareersPage: React.FC = () => {
   const [deptFilter, setDeptFilter] = useState('all');
   const [workModeFilter, setWorkModeFilter] = useState('all');
 
-  // Role Detail & Application modal
-  const [selectedJob, setSelectedJob] = useState<any | null>(null);
+  // Desktop split-pane active role + Apply modal state
+  const [activeJobId, setActiveJobId] = useState<string | null>(null);
+  const [applyJob, setApplyJob] = useState<any | null>(null);
   const [fullName, setFullName] = useState('');
   const [email, setEmail] = useState('');
   const [phone, setPhone] = useState('');
@@ -85,7 +86,7 @@ export const PublicCareersPage: React.FC = () => {
   const [submittedJobTitle, setSubmittedJobTitle] = useState('');
   const [submittedTrackingCode, setSubmittedTrackingCode] = useState('');
   const [copiedCode, setCopiedCode] = useState(false);
-  const [copiedRoleLink, setCopiedRoleLink] = useState(false);
+  const [copiedRoleId, setCopiedRoleId] = useState<string | null>(null);
 
   // Track Application modal
   const [showTrack, setShowTrack] = useState(false);
@@ -126,13 +127,19 @@ export const PublicCareersPage: React.FC = () => {
         const loadedJobs = data.jobs || [];
         setCompany(data.company || null);
         setJobs(loadedJobs);
+
         const requestedJobId = new URLSearchParams(window.location.search).get('job');
         if (requestedJobId) {
           const matched = loadedJobs.find((j: any) => String(j.id) === requestedJobId);
           if (matched) {
-            setSelectedJob(matched);
-            loadCaptcha();
+            setActiveJobId(String(matched.id));
+            if (window.innerWidth < 1024) {
+              setApplyJob(matched);
+              loadCaptcha();
+            }
           }
+        } else if (loadedJobs.length > 0) {
+          setActiveJobId(String(loadedJobs[0].id));
         }
       } catch {
         setClosedMessage(tr('Gagal memuat daftar lowongan.', 'Failed to load job openings.'));
@@ -142,7 +149,6 @@ export const PublicCareersPage: React.FC = () => {
     };
     load();
 
-    // Check for ?track=<magic_token> in URL
     const params = new URLSearchParams(window.location.search);
     const trackToken = params.get('track');
     if (trackToken) {
@@ -230,6 +236,9 @@ export const PublicCareersPage: React.FC = () => {
     return true;
   });
 
+  const activeJob =
+    filteredJobs.find((j) => String(j.id) === activeJobId) || filteredJobs[0] || null;
+
   const loadCaptcha = async () => {
     try {
       const res = await fetch(`${API_BASE}/public/careers/captcha`);
@@ -244,8 +253,8 @@ export const PublicCareersPage: React.FC = () => {
     }
   };
 
-  const openApply = (job: any) => {
-    setSelectedJob(job);
+  const openApplyModal = (job: any) => {
+    setApplyJob(job);
     setFullName('');
     setEmail('');
     setPhone('');
@@ -253,8 +262,14 @@ export const PublicCareersPage: React.FC = () => {
     setResumeFile(null);
     setHoneypot('');
     setSubmitErr('');
-    setCopiedRoleLink(false);
     loadCaptcha();
+  };
+
+  const handleSelectRole = (job: any) => {
+    setActiveJobId(String(job.id));
+    if (typeof window !== 'undefined' && window.innerWidth < 1024) {
+      openApplyModal(job);
+    }
   };
 
   const handleCopyTrackingCode = async () => {
@@ -268,14 +283,14 @@ export const PublicCareersPage: React.FC = () => {
     }
   };
 
-  const handleCopyRoleLink = async () => {
-    if (!selectedJob) return;
+  const handleCopyRoleLink = async (job: any) => {
+    if (!job) return;
     try {
       const url = new URL(window.location.href);
-      url.searchParams.set('job', String(selectedJob.id));
+      url.searchParams.set('job', String(job.id));
       await navigator.clipboard.writeText(url.toString());
-      setCopiedRoleLink(true);
-      setTimeout(() => setCopiedRoleLink(false), 2000);
+      setCopiedRoleId(String(job.id));
+      setTimeout(() => setCopiedRoleId(null), 2000);
     } catch {
       // ignore clipboard errors
     }
@@ -283,12 +298,12 @@ export const PublicCareersPage: React.FC = () => {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!selectedJob) return;
+    if (!applyJob) return;
     setSubmitting(true);
     setSubmitErr('');
     try {
       const fd = new FormData();
-      fd.append('job_id', selectedJob.id);
+      fd.append('job_id', applyJob.id);
       fd.append('full_name', fullName.trim());
       fd.append('email', email.trim());
       fd.append('phone', phone.trim());
@@ -308,9 +323,9 @@ export const PublicCareersPage: React.FC = () => {
         loadCaptcha();
         throw new Error(data.error || tr('Gagal mengirim lamaran.', 'Failed to submit application.'));
       }
-      setSubmittedJobTitle(selectedJob.title);
+      setSubmittedJobTitle(applyJob.title);
       setSubmittedTrackingCode(data.tracking_code || '');
-      setSelectedJob(null);
+      setApplyJob(null);
       window.scrollTo({ top: 0, behavior: 'smooth' });
     } catch (err: any) {
       setSubmitErr(err.message);
@@ -389,18 +404,47 @@ export const PublicCareersPage: React.FC = () => {
   const legalName = company?.legal_name || '';
   const hasActiveFilters = Boolean(search.trim() || deptFilter !== 'all' || workModeFilter !== 'all');
 
+  const pipelineStages = [
+    {
+      num: '01',
+      title: tr('Lamaran Diterima', 'Applied'),
+      desc: tr('Berkas dan CV masuk langsung ke tim rekrutmen dengan kode pelacakan unik.', 'Your CV reaches our hiring desk directly with a unique tracking code.'),
+    },
+    {
+      num: '02',
+      title: tr('Penyaringan', 'Screening'),
+      desc: tr('Tim HR meninjau kesesuaian pengalaman dan kualifikasi posisi.', 'Our HR team reviews your background against role requirements.'),
+    },
+    {
+      num: '03',
+      title: tr('Wawancara', 'Interview'),
+      desc: tr('Diskusi teknis dan operasional bersama pimpinan departemen terkait.', 'Role-focused conversation with the hiring manager and team.'),
+    },
+    {
+      num: '04',
+      title: tr('Penawaran', 'Offer'),
+      desc: tr('Konfirmasi kompensasi, tanggal mulai, dan dokumen bergabung.', 'Compensation details, start date, and onboarding confirmation.'),
+    },
+  ];
+
   return (
-    <div className="min-h-screen flex flex-col bg-background text-foreground">
-      {/* Top Bar */}
-      <header className="sticky top-0 z-30 border-b border-border bg-background/95 backdrop-blur-xs">
-        <div className="mx-auto flex h-16 max-w-5xl items-center justify-between gap-4 px-4 sm:px-6">
+    <div
+      className="careers-theme min-h-screen flex flex-col"
+      style={{ backgroundColor: 'var(--careers-bg)', color: 'var(--careers-ink)' }}
+    >
+      {/* 1. Masthead */}
+      <header
+        className="sticky top-0 z-30 border-b"
+        style={{
+          backgroundColor: 'var(--careers-bg)',
+          borderColor: 'var(--careers-border)',
+        }}
+      >
+        <div className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-4 px-4 sm:px-6">
           {loading ? (
             <div className="flex items-center gap-3">
-              <div className="h-8 w-8 animate-pulse rounded-md bg-muted" />
-              <div className="space-y-1.5">
-                <div className="h-3.5 w-28 animate-pulse rounded bg-muted" />
-                <div className="h-2.5 w-20 animate-pulse rounded bg-muted" />
-              </div>
+              <div className="h-8 w-8 animate-pulse rounded-md" style={{ backgroundColor: 'var(--careers-surface-subtle)' }} />
+              <div className="h-4 w-32 animate-pulse rounded" style={{ backgroundColor: 'var(--careers-surface-subtle)' }} />
             </div>
           ) : (
             <div className="flex min-w-0 items-center gap-3">
@@ -411,114 +455,191 @@ export const PublicCareersPage: React.FC = () => {
                   className="h-8 w-auto max-w-[160px] object-contain"
                 />
               ) : (
-                <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-md bg-primary text-xs font-bold tracking-tight text-primary-foreground">
+                <div
+                  className="careers-display flex h-8 w-8 shrink-0 items-center justify-center rounded-md text-xs font-bold tracking-tight"
+                  style={{
+                    backgroundColor: 'var(--careers-ink)',
+                    color: 'var(--careers-bg)',
+                  }}
+                >
                   {getInitials(companyName || 'HR')}
                 </div>
               )}
               <div className="min-w-0">
-                <div className="truncate text-sm font-semibold tracking-tight text-foreground">
+                <div className="careers-display truncate text-sm font-bold tracking-tight">
                   {companyName || tr('Karir', 'Careers')}
                 </div>
-                <div className="truncate text-[11px] text-muted-foreground">
-                  {tr('Portal Rekrutmen', 'Careers')}
+                <div className="truncate text-[11px]" style={{ color: 'var(--careers-ink-muted)' }}>
+                  {legalName && legalName !== companyName ? legalName : tr('Portal Rekrutmen', 'Hiring Desk')}
                 </div>
               </div>
             </div>
           )}
 
-          <div className="flex shrink-0 items-center gap-2">
+          <div className="flex shrink-0 items-center gap-2 sm:gap-3">
+            {!loading && !closedMessage && (
+              <div
+                className="careers-mono hidden items-center gap-2 border-r pr-3 text-[11px] font-medium md:flex"
+                style={{
+                  borderColor: 'var(--careers-border)',
+                  color: 'var(--careers-ink-muted)',
+                }}
+              >
+                <span
+                  className="inline-block h-2 w-2 rounded-[2px]"
+                  style={{ backgroundColor: 'var(--careers-accent)' }}
+                />
+                <span>
+                  {String(jobs.length).padStart(2, '0')} {tr('Lowongan Aktif', 'Open Roles')}
+                </span>
+              </div>
+            )}
+
             {!closedMessage && (
-              <Button type="button" variant="outline" size="sm" onClick={openTrackModal}>
+              <button
+                type="button"
+                onClick={openTrackModal}
+                className="inline-flex h-8 items-center gap-1.5 rounded-md border px-3 text-xs font-semibold transition-colors cursor-pointer"
+                style={{
+                  backgroundColor: 'var(--careers-surface)',
+                  borderColor: 'var(--careers-border)',
+                  color: 'var(--careers-ink)',
+                }}
+              >
                 <Search className="h-3.5 w-3.5" />
                 <span className="hidden sm:inline">{tr('Pantau Lamaran', 'Track application')}</span>
                 <span className="sm:hidden">{tr('Pantau', 'Track')}</span>
-              </Button>
+              </button>
             )}
 
-            <div className="inline-flex items-center rounded-lg border border-border bg-muted/60 p-0.5 text-[11px] font-medium">
+            <div
+              className="inline-flex items-center rounded-md border p-0.5 text-[11px] font-semibold"
+              style={{
+                backgroundColor: 'var(--careers-surface-subtle)',
+                borderColor: 'var(--careers-border)',
+              }}
+            >
               <button
                 type="button"
                 onClick={() => setLang('id')}
-                className={`rounded-md px-2 py-1 transition-colors cursor-pointer ${
-                  lang === 'id' ? 'bg-background text-foreground shadow-2xs' : 'text-muted-foreground hover:text-foreground'
-                }`}
+                className="rounded px-2 py-1 transition-colors cursor-pointer"
+                style={
+                  lang === 'id'
+                    ? { backgroundColor: 'var(--careers-surface)', color: 'var(--careers-ink)' }
+                    : { color: 'var(--careers-ink-muted)' }
+                }
               >
                 ID
               </button>
               <button
                 type="button"
                 onClick={() => setLang('en')}
-                className={`rounded-md px-2 py-1 transition-colors cursor-pointer ${
-                  lang === 'en' ? 'bg-background text-foreground shadow-2xs' : 'text-muted-foreground hover:text-foreground'
-                }`}
+                className="rounded px-2 py-1 transition-colors cursor-pointer"
+                style={
+                  lang === 'en'
+                    ? { backgroundColor: 'var(--careers-surface)', color: 'var(--careers-ink)' }
+                    : { color: 'var(--careers-ink-muted)' }
+                }
               >
                 EN
               </button>
             </div>
 
-            <Button
+            <button
               type="button"
-              variant="ghost"
-              size="icon"
               onClick={toggleTheme}
               aria-label={theme === 'dark' ? tr('Mode terang', 'Light mode') : tr('Mode gelap', 'Dark mode')}
               title={theme === 'dark' ? tr('Mode terang', 'Light mode') : tr('Mode gelap', 'Dark mode')}
-              className="h-8 w-8"
+              className="inline-flex h-8 w-8 items-center justify-center rounded-md border transition-colors cursor-pointer"
+              style={{
+                backgroundColor: 'var(--careers-surface)',
+                borderColor: 'var(--careers-border)',
+                color: 'var(--careers-ink)',
+              }}
             >
               {theme === 'dark' ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
-            </Button>
+            </button>
           </div>
         </div>
       </header>
 
-      {/* Editorial Hero */}
-      <section className="border-b border-border bg-muted/25">
-        <div className="mx-auto max-w-5xl px-4 py-12 sm:px-6 sm:py-16">
+      {/* 2. Statement Editorial Hero + Live Spec Sheet */}
+      <section className="border-b" style={{ borderColor: 'var(--careers-border)' }}>
+        <div className="mx-auto max-w-6xl px-4 py-12 sm:px-6 sm:py-16 lg:py-20">
           {loading ? (
             <div className="grid grid-cols-1 gap-8 lg:grid-cols-12">
-              <div className="space-y-3 lg:col-span-8">
-                <div className="h-9 w-72 max-w-full animate-pulse rounded-md bg-muted" />
-                <div className="h-4 w-full max-w-lg animate-pulse rounded bg-muted" />
-                <div className="h-4 w-4/5 max-w-md animate-pulse rounded bg-muted" />
+              <div className="space-y-4 lg:col-span-8">
+                <div className="h-12 w-3/4 animate-pulse rounded-md" style={{ backgroundColor: 'var(--careers-surface-subtle)' }} />
+                <div className="h-5 w-2/3 animate-pulse rounded" style={{ backgroundColor: 'var(--careers-surface-subtle)' }} />
               </div>
-              <div className="space-y-3 lg:col-span-4">
-                <div className="h-24 animate-pulse rounded-lg bg-muted" />
-              </div>
+              <div className="h-36 animate-pulse rounded-lg lg:col-span-4" style={{ backgroundColor: 'var(--careers-surface-subtle)' }} />
             </div>
           ) : (
-            <div className="grid grid-cols-1 gap-8 lg:grid-cols-12 lg:items-end">
+            <div className="grid grid-cols-1 gap-10 lg:grid-cols-12 lg:items-end">
               <div className="lg:col-span-8">
-                <h1 className="text-3xl font-bold tracking-tight text-foreground sm:text-4xl">
+                <div
+                  className="mb-5 h-1 w-12"
+                  style={{ backgroundColor: 'var(--careers-accent)' }}
+                />
+                <h1
+                  className="careers-display font-bold tracking-[-0.035em]"
+                  style={{ fontSize: 'clamp(2.25rem, 5vw, 4.1rem)', lineHeight: 1.02 }}
+                >
                   {companyName
-                    ? tr(`Lowongan kerja di ${companyName}`, `Open positions at ${companyName}`)
-                    : tr('Lowongan kerja tersedia', 'Open positions')}
+                    ? tr(`Bergabung dengan tim ${companyName}.`, `Join the team at ${companyName}.`)
+                    : tr('Lowongan kerja terbuka.', 'Open roles across our team.')}
                 </h1>
-                <p className="mt-3 max-w-xl text-sm leading-relaxed text-muted-foreground sm:text-base">
+                <p
+                  className="mt-5 max-w-xl text-sm leading-relaxed sm:text-base"
+                  style={{ color: 'var(--careers-ink-muted)' }}
+                >
                   {tr(
-                    'Lihat posisi yang tersedia di bawah dan kirim CV Anda langsung ke tim rekrutmen kami. Setiap lamaran mendapat kode pelacakan untuk memantau status kapan saja.',
-                    'Review the roles below and send your CV directly to our hiring team. Every application receives a tracking code so you can check your status anytime.'
+                    'Pilih posisi di bawah untuk membaca tanggung jawab dan kualifikasi lengkap. Lamaran Anda masuk langsung ke tim rekrutmen kami dengan kode pelacakan status.',
+                    'Select any position below to read the full responsibilities and requirements. Your application goes straight to our hiring team with a live status code.'
                   )}
                 </p>
               </div>
 
+              {/* Live Spec Sheet (Real API Data Only) */}
               {!closedMessage && (
                 <div className="lg:col-span-4">
-                  <dl className="divide-y divide-border rounded-lg border border-border bg-card px-4 py-1 text-xs">
-                    <div className="flex items-center justify-between py-2.5">
-                      <dt className="text-muted-foreground">{tr('Posisi terbuka', 'Open roles')}</dt>
-                      <dd className="font-mono font-semibold tabular-nums text-foreground">{jobs.length}</dd>
+                  <div
+                    className="rounded-lg border p-5"
+                    style={{
+                      backgroundColor: 'var(--careers-surface)',
+                      borderColor: 'var(--careers-border)',
+                    }}
+                  >
+                    <div className="flex items-baseline justify-between border-b pb-4" style={{ borderColor: 'var(--careers-border)' }}>
+                      <span
+                        className="careers-mono text-[11px] font-semibold uppercase tracking-wider"
+                        style={{ color: 'var(--careers-ink-muted)' }}
+                      >
+                        {tr('Posisi Terbuka', 'Open Positions')}
+                      </span>
+                      <span
+                        className="careers-display text-4xl font-bold tabular-nums leading-none"
+                        style={{ color: 'var(--careers-accent)' }}
+                      >
+                        {String(jobs.length).padStart(2, '0')}
+                      </span>
                     </div>
-                    <div className="flex items-center justify-between py-2.5">
-                      <dt className="text-muted-foreground">{tr('Departemen', 'Departments')}</dt>
-                      <dd className="font-mono font-semibold tabular-nums text-foreground">{departments.length}</dd>
-                    </div>
-                    <div className="flex items-center justify-between gap-4 py-2.5">
-                      <dt className="shrink-0 text-muted-foreground">{tr('Lokasi', 'Locations')}</dt>
-                      <dd className="truncate font-medium text-foreground">
-                        {branches.length > 0 ? branches.join(', ') : tr('Kantor Pusat', 'Head Office')}
-                      </dd>
-                    </div>
-                  </dl>
+
+                    <dl className="divide-y pt-1 text-xs" style={{ borderColor: 'var(--careers-border)' }}>
+                      <div className="flex items-center justify-between py-2.5" style={{ borderColor: 'var(--careers-border)' }}>
+                        <dt style={{ color: 'var(--careers-ink-muted)' }}>{tr('Departemen', 'Departments')}</dt>
+                        <dd className="careers-mono font-semibold">
+                          {departments.length > 0 ? departments.length : 0}
+                        </dd>
+                      </div>
+                      <div className="flex items-center justify-between gap-4 py-2.5" style={{ borderColor: 'var(--careers-border)' }}>
+                        <dt className="shrink-0" style={{ color: 'var(--careers-ink-muted)' }}>{tr('Lokasi', 'Locations')}</dt>
+                        <dd className="truncate font-medium text-right">
+                          {branches.length > 0 ? branches.join(', ') : tr('Kantor Pusat', 'Head Office')}
+                        </dd>
+                      </div>
+                    </dl>
+                  </div>
                 </div>
               )}
             </div>
@@ -526,21 +647,28 @@ export const PublicCareersPage: React.FC = () => {
         </div>
       </section>
 
-      {/* Main Content */}
-      <main className="mx-auto w-full max-w-5xl flex-1 px-4 py-10 sm:px-6">
+      {/* 3. Main Interactive Split-Pane Role Workbench */}
+      <main id="openings" className="mx-auto w-full max-w-6xl flex-1 px-4 py-10 sm:px-6 lg:py-12">
         {/* Submission Confirmation Banner */}
         {submittedJobTitle && (
           <div
             role="status"
-            className="mb-8 flex flex-col gap-3 rounded-lg border border-emerald-500/30 bg-emerald-500/10 p-4 text-sm sm:flex-row sm:items-start sm:justify-between"
+            className="mb-8 flex flex-col gap-4 rounded-lg border p-4 sm:flex-row sm:items-center sm:justify-between"
+            style={{
+              backgroundColor: 'var(--careers-surface)',
+              borderColor: 'var(--careers-accent)',
+            }}
           >
             <div className="flex items-start gap-3">
-              <CheckCircle2 className="mt-0.5 h-5 w-5 shrink-0 text-emerald-600 dark:text-emerald-400" />
+              <CheckCircle2
+                className="mt-0.5 h-5 w-5 shrink-0"
+                style={{ color: 'var(--careers-accent)' }}
+              />
               <div className="space-y-1">
-                <p className="font-semibold text-foreground">
+                <p className="text-sm font-semibold">
                   {tr('Lamaran Anda berhasil dikirim.', 'Your application has been submitted.')}
                 </p>
-                <p className="text-xs leading-relaxed text-muted-foreground">
+                <p className="text-xs leading-relaxed" style={{ color: 'var(--careers-ink-muted)' }}>
                   {tr(
                     `Terima kasih telah melamar untuk posisi "${submittedJobTitle}". Tim HR kami akan meninjau berkas Anda dan menghubungi melalui email atau WhatsApp.`,
                     `Thank you for applying for "${submittedJobTitle}". Our HR team will review your details and follow up by email or phone.`
@@ -548,62 +676,121 @@ export const PublicCareersPage: React.FC = () => {
                 </p>
               </div>
             </div>
+
             {submittedTrackingCode && (
-              <div className="flex shrink-0 items-center gap-2 rounded-md border border-border bg-card px-3 py-1.5">
-                <span className="text-[11px] text-muted-foreground">{tr('Kode:', 'Code:')}</span>
-                <code className="font-mono text-xs font-bold text-foreground">{submittedTrackingCode}</code>
-                <Button
+              <div
+                className="flex shrink-0 items-center gap-2 rounded-md border px-3 py-2"
+                style={{
+                  backgroundColor: 'var(--careers-surface-subtle)',
+                  borderColor: 'var(--careers-border)',
+                }}
+              >
+                <span className="text-[11px]" style={{ color: 'var(--careers-ink-muted)' }}>
+                  {tr('Kode:', 'Code:')}
+                </span>
+                <code className="careers-mono text-xs font-bold">{submittedTrackingCode}</code>
+                <button
                   type="button"
-                  variant="ghost"
-                  size="icon"
                   onClick={handleCopyTrackingCode}
-                  className="h-6 w-6"
+                  className="ml-1 inline-flex h-6 w-6 items-center justify-center rounded transition-colors cursor-pointer"
                   title={tr('Salin kode', 'Copy code')}
                 >
-                  {copiedCode ? <Check className="h-3.5 w-3.5 text-emerald-600" /> : <Copy className="h-3.5 w-3.5" />}
-                </Button>
+                  {copiedCode ? (
+                    <Check className="h-3.5 w-3.5" style={{ color: 'var(--careers-accent)' }} />
+                  ) : (
+                    <Copy className="h-3.5 w-3.5" />
+                  )}
+                </button>
               </div>
             )}
           </div>
         )}
 
         {closedMessage ? (
-          <div className="rounded-lg border border-border bg-card px-6 py-16 text-center">
-            <Briefcase className="mx-auto h-7 w-7 text-muted-foreground/60" />
-            <p className="mt-3 text-sm font-medium text-foreground">{closedMessage}</p>
+          <div
+            className="rounded-lg border px-6 py-16 text-center"
+            style={{
+              backgroundColor: 'var(--careers-surface)',
+              borderColor: 'var(--careers-border)',
+            }}
+          >
+            <Briefcase className="mx-auto h-7 w-7 opacity-40" />
+            <p className="mt-3 text-sm font-semibold">{closedMessage}</p>
           </div>
         ) : (
           <div className="space-y-6">
-            {/* Filter Controls */}
+            {/* Search & Filter Controls */}
             {!loading && jobs.length > 0 && (
-              <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-                <div className="relative flex-1 sm:max-w-sm">
-                  <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-                  <Input
+              <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
+                <div className="relative flex-1 md:max-w-sm">
+                  <Search
+                    className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2"
+                    style={{ color: 'var(--careers-ink-muted)' }}
+                  />
+                  <input
                     value={search}
                     onChange={(e) => setSearch(e.target.value)}
                     placeholder={tr('Cari posisi, departemen, atau lokasi...', 'Search role, department, or location...')}
-                    className="pl-9"
+                    className="h-10 w-full rounded-md border pl-9 pr-3 text-sm outline-none transition-colors focus:ring-2"
+                    style={{
+                      backgroundColor: 'var(--careers-surface)',
+                      borderColor: 'var(--careers-border)',
+                      color: 'var(--careers-ink)',
+                    }}
                   />
                 </div>
 
                 <div className="flex flex-wrap items-center gap-2">
                   {departments.length > 1 && (
-                    <select
-                      aria-label={tr('Filter departemen', 'Filter by department')}
-                      value={deptFilter}
-                      onChange={(e) => setDeptFilter(e.target.value)}
-                      className="h-9 rounded-lg border border-input bg-background px-3 text-xs font-medium text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                    >
-                      <option value="all">
-                        {tr('Semua departemen', 'All departments')} ({jobs.length})
-                      </option>
-                      {departments.map((d) => (
-                        <option key={d} value={d}>
-                          {d} ({jobs.filter((j) => j.department_name === d).length})
-                        </option>
-                      ))}
-                    </select>
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <button
+                        type="button"
+                        onClick={() => setDeptFilter('all')}
+                        className="rounded-md border px-3 py-1.5 text-xs font-semibold transition-colors cursor-pointer"
+                        style={
+                          deptFilter === 'all'
+                            ? {
+                                backgroundColor: 'var(--careers-ink)',
+                                borderColor: 'var(--careers-ink)',
+                                color: 'var(--careers-bg)',
+                              }
+                            : {
+                                backgroundColor: 'var(--careers-surface)',
+                                borderColor: 'var(--careers-border)',
+                                color: 'var(--careers-ink-muted)',
+                              }
+                        }
+                      >
+                        {tr('Semua', 'All')} ({jobs.length})
+                      </button>
+                      {departments.map((d) => {
+                        const count = jobs.filter((j) => j.department_name === d).length;
+                        const active = deptFilter === d;
+                        return (
+                          <button
+                            key={d}
+                            type="button"
+                            onClick={() => setDeptFilter(d)}
+                            className="rounded-md border px-3 py-1.5 text-xs font-semibold transition-colors cursor-pointer"
+                            style={
+                              active
+                                ? {
+                                    backgroundColor: 'var(--careers-ink)',
+                                    borderColor: 'var(--careers-ink)',
+                                    color: 'var(--careers-bg)',
+                                  }
+                                : {
+                                    backgroundColor: 'var(--careers-surface)',
+                                    borderColor: 'var(--careers-border)',
+                                    color: 'var(--careers-ink-muted)',
+                                  }
+                            }
+                          >
+                            {d} ({count})
+                          </button>
+                        );
+                      })}
+                    </div>
                   )}
 
                   {workModes.length > 1 && (
@@ -611,7 +798,12 @@ export const PublicCareersPage: React.FC = () => {
                       aria-label={tr('Filter sistem kerja', 'Filter by work mode')}
                       value={workModeFilter}
                       onChange={(e) => setWorkModeFilter(e.target.value)}
-                      className="h-9 rounded-lg border border-input bg-background px-3 text-xs font-medium text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                      className="h-9 rounded-md border px-3 text-xs font-semibold outline-none"
+                      style={{
+                        backgroundColor: 'var(--careers-surface)',
+                        borderColor: 'var(--careers-border)',
+                        color: 'var(--careers-ink)',
+                      }}
                     >
                       <option value="all">{tr('Semua sistem kerja', 'All work modes')}</option>
                       {workModes.map((m) => (
@@ -623,206 +815,443 @@ export const PublicCareersPage: React.FC = () => {
                   )}
 
                   {hasActiveFilters && (
-                    <Button
+                    <button
                       type="button"
-                      variant="ghost"
-                      size="sm"
                       onClick={() => {
                         setSearch('');
                         setDeptFilter('all');
                         setWorkModeFilter('all');
                       }}
+                      className="px-2 py-1.5 text-xs font-semibold underline underline-offset-4 cursor-pointer"
+                      style={{ color: 'var(--careers-accent)' }}
                     >
                       {tr('Reset', 'Reset')}
-                    </Button>
+                    </button>
                   )}
                 </div>
               </div>
             )}
 
-            {/* Department Filter Strip (when multiple departments exist) */}
-            {!loading && departments.length > 1 && (
-              <div className="flex flex-wrap items-center gap-1.5 border-b border-border pb-4">
-                <button
-                  type="button"
-                  onClick={() => setDeptFilter('all')}
-                  className={`rounded-md px-2.5 py-1 text-xs font-medium transition-colors cursor-pointer ${
-                    deptFilter === 'all'
-                      ? 'bg-primary text-primary-foreground'
-                      : 'text-muted-foreground hover:bg-muted hover:text-foreground'
-                  }`}
-                >
-                  {tr('Semua', 'All')} <span className="font-mono opacity-75">({jobs.length})</span>
-                </button>
-                {departments.map((d) => {
-                  const count = jobs.filter((j) => j.department_name === d).length;
-                  return (
-                    <button
-                      key={d}
-                      type="button"
-                      onClick={() => setDeptFilter(d)}
-                      className={`rounded-md px-2.5 py-1 text-xs font-medium transition-colors cursor-pointer ${
-                        deptFilter === d
-                          ? 'bg-primary text-primary-foreground'
-                          : 'text-muted-foreground hover:bg-muted hover:text-foreground'
-                      }`}
-                    >
-                      {d} <span className="font-mono opacity-75">({count})</span>
-                    </button>
-                  );
-                })}
-              </div>
-            )}
-
-            {/* Open Roles Ledger */}
+            {/* Split Workbench */}
             {loading ? (
-              <div className="divide-y divide-border border-y border-border">
-                {[1, 2, 3].map((i) => (
-                  <div key={i} className="flex flex-col gap-3 py-6 sm:flex-row sm:items-center sm:justify-between">
-                    <div className="space-y-2">
-                      <div className="h-5 w-48 animate-pulse rounded bg-muted" />
-                      <div className="h-3.5 w-72 animate-pulse rounded bg-muted" />
-                    </div>
-                    <div className="h-9 w-28 animate-pulse rounded-lg bg-muted" />
-                  </div>
-                ))}
+              <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
+                <div className="space-y-3 lg:col-span-5">
+                  {[1, 2].map((i) => (
+                    <div
+                      key={i}
+                      className="h-28 animate-pulse rounded-lg border"
+                      style={{
+                        backgroundColor: 'var(--careers-surface)',
+                        borderColor: 'var(--careers-border)',
+                      }}
+                    />
+                  ))}
+                </div>
+                <div
+                  className="hidden h-96 animate-pulse rounded-lg border lg:col-span-7 lg:block"
+                  style={{
+                    backgroundColor: 'var(--careers-surface)',
+                    borderColor: 'var(--careers-border)',
+                  }}
+                />
               </div>
             ) : filteredJobs.length === 0 ? (
-              <div className="rounded-lg border border-dashed border-border bg-card px-6 py-14 text-center">
-                <Briefcase className="mx-auto h-6 w-6 text-muted-foreground/60" />
-                <p className="mt-2.5 text-sm font-semibold text-foreground">
+              <div
+                className="rounded-lg border border-dashed px-6 py-16 text-center"
+                style={{
+                  backgroundColor: 'var(--careers-surface)',
+                  borderColor: 'var(--careers-border)',
+                }}
+              >
+                <Briefcase className="mx-auto h-6 w-6 opacity-40" />
+                <p className="mt-2.5 text-sm font-semibold">
                   {jobs.length === 0
                     ? tr('Belum ada posisi terbuka saat ini', 'No open positions right now')
                     : tr('Tidak ada posisi yang sesuai filter', 'No positions match your filters')}
                 </p>
-                <p className="mt-1 text-xs text-muted-foreground">
+                <p className="mt-1 text-xs" style={{ color: 'var(--careers-ink-muted)' }}>
                   {jobs.length === 0
                     ? tr('Silakan periksa kembali halaman ini di lain waktu.', 'Please check back later for new openings.')
                     : tr('Ubah kata kunci pencarian atau pilih departemen lain.', 'Try a different keyword or clear the active filter.')}
                 </p>
               </div>
             ) : (
-              <div className="divide-y divide-border border-y border-border">
-                {filteredJobs.map((j, index) => {
-                  const descBullets = parseBullets(j.description);
-                  const roleNum = String(index + 1).padStart(2, '0');
-                  return (
-                    <article
-                      key={j.id}
-                      onClick={() => openApply(j)}
-                      onKeyDown={(e) => {
-                        if (e.key === 'Enter' || e.key === ' ') {
-                          e.preventDefault();
-                          openApply(j);
-                        }
-                      }}
-                      role="button"
-                      tabIndex={0}
-                      className="group grid cursor-pointer grid-cols-1 gap-4 py-6 transition-colors hover:bg-muted/40 focus-visible:bg-muted/40 focus-visible:outline-none sm:px-3 md:grid-cols-12 md:items-start"
-                    >
-                      {/* Index */}
-                      <div className="hidden pt-1 font-mono text-xs tabular-nums text-muted-foreground md:col-span-1 md:block">
-                        {roleNum}
-                      </div>
-
-                      {/* Main Role Info */}
-                      <div className="space-y-2.5 md:col-span-8">
-                        <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
-                          <span className="font-mono text-xs tabular-nums text-muted-foreground md:hidden">
-                            {roleNum}
+              <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-12">
+                {/* Left Column: Indexed Role List */}
+                <div className="space-y-3 lg:col-span-5">
+                  {filteredJobs.map((j, index) => {
+                    const roleNum = String(index + 1).padStart(2, '0');
+                    const isSelected = activeJob && String(activeJob.id) === String(j.id);
+                    const descPreview = parseBullets(j.description)[0] || '';
+                    return (
+                      <article
+                        key={j.id}
+                        role="button"
+                        tabIndex={0}
+                        onClick={() => handleSelectRole(j)}
+                        onKeyDown={(e) => {
+                          if (e.key === 'Enter' || e.key === ' ') {
+                            e.preventDefault();
+                            handleSelectRole(j);
+                          }
+                        }}
+                        className="group relative cursor-pointer rounded-lg border p-5 transition-colors focus-visible:outline-none focus-visible:ring-2"
+                        style={{
+                          backgroundColor: 'var(--careers-surface)',
+                          borderColor: isSelected ? 'var(--careers-ink)' : 'var(--careers-border)',
+                          borderLeftWidth: isSelected ? '4px' : '1px',
+                          borderLeftColor: isSelected ? 'var(--careers-accent)' : 'var(--careers-border)',
+                        }}
+                      >
+                        <div className="flex items-center justify-between gap-2">
+                          <span
+                            className="careers-mono text-[11px] font-semibold"
+                            style={{ color: isSelected ? 'var(--careers-accent)' : 'var(--careers-ink-muted)' }}
+                          >
+                            {roleNum} / {j.department_name || 'General'}
                           </span>
-                          <h2 className="text-lg font-semibold tracking-tight text-foreground group-hover:underline underline-offset-4">
-                            {j.title}
-                          </h2>
-                          {j.experience_level && (
-                            <Badge variant="outline" className="font-normal text-muted-foreground">
-                              {formatExpLevel(j.experience_level)}
-                            </Badge>
-                          )}
+                          <span
+                            className="rounded px-2 py-0.5 text-[10px] font-semibold"
+                            style={{
+                              backgroundColor: 'var(--careers-surface-subtle)',
+                              color: 'var(--careers-ink-muted)',
+                            }}
+                          >
+                            {formatEmploymentType(j.employment_type)}
+                          </span>
                         </div>
 
-                        <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
-                          <span className="inline-flex items-center gap-1.5 text-foreground/85 font-medium">
-                            <Building2 className="h-3.5 w-3.5 text-muted-foreground" />
-                            {j.department_name || 'General'}
-                          </span>
-                          <span aria-hidden="true">·</span>
-                          <span className="inline-flex items-center gap-1.5">
-                            <MapPin className="h-3.5 w-3.5 text-muted-foreground" />
+                        <h2 className="careers-display mt-2 text-lg font-bold tracking-tight">
+                          {j.title}
+                        </h2>
+
+                        <div
+                          className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs"
+                          style={{ color: 'var(--careers-ink-muted)' }}
+                        >
+                          <span className="inline-flex items-center gap-1">
+                            <MapPin className="h-3.5 w-3.5" />
                             {j.branch_name || tr('Kantor Pusat', 'Head Office')}
                           </span>
-                          <span aria-hidden="true">·</span>
-                          <span>{formatEmploymentType(j.employment_type)}</span>
-                          {j.work_mode && (
+                          {j.work_mode && <span>· {formatWorkMode(j.work_mode)}</span>}
+                          {j.experience_level && <span>· {formatExpLevel(j.experience_level)}</span>}
+                        </div>
+
+                        {descPreview && (
+                          <p
+                            className="mt-3 line-clamp-2 text-xs leading-relaxed"
+                            style={{ color: 'var(--careers-ink-muted)' }}
+                          >
+                            {descPreview}
+                          </p>
+                        )}
+
+                        <div
+                          className="mt-4 flex items-center justify-between border-t pt-3 text-[11px]"
+                          style={{ borderColor: 'var(--careers-border)' }}
+                        >
+                          {j.closing_date ? (
+                            <span className="careers-mono inline-flex items-center gap-1 font-medium" style={{ color: 'var(--careers-ink-muted)' }}>
+                              <Clock className="h-3 w-3" />
+                              {tr('Tutup', 'Closes')} {j.closing_date}
+                            </span>
+                          ) : (
+                            <span style={{ color: 'var(--careers-ink-muted)' }}>
+                              {Number(j.headcount) > 1
+                                ? `${j.headcount} ${tr('posisi', 'openings')}`
+                                : tr('Terbuka', 'Open now')}
+                            </span>
+                          )}
+                          <span
+                            className="font-semibold lg:hidden"
+                            style={{ color: 'var(--careers-accent)' }}
+                          >
+                            {tr('Lihat & Lamar', 'View & apply')}
+                          </span>
+                          <span
+                            className="hidden font-semibold lg:inline"
+                            style={{ color: isSelected ? 'var(--careers-accent)' : 'var(--careers-ink-muted)' }}
+                          >
+                            {isSelected ? tr('Sedang dibuka', 'Selected') : tr('Baca detail', 'Read details')}
+                          </span>
+                        </div>
+                      </article>
+                    );
+                  })}
+                </div>
+
+                {/* Right Column: Live Role Dossier (Desktop) */}
+                {activeJob && (
+                  <div
+                    className="hidden rounded-lg border lg:sticky lg:top-24 lg:col-span-7 lg:block"
+                    style={{
+                      backgroundColor: 'var(--careers-surface)',
+                      borderColor: 'var(--careers-border)',
+                    }}
+                  >
+                    {/* Dossier Header */}
+                    <div className="border-b p-6 sm:p-8" style={{ borderColor: 'var(--careers-border)' }}>
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <span
+                          className="careers-mono text-xs font-semibold uppercase tracking-wider"
+                          style={{ color: 'var(--careers-accent)' }}
+                        >
+                          {activeJob.department_name || 'General'}
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() => handleCopyRoleLink(activeJob)}
+                          className="inline-flex items-center gap-1.5 rounded-md border px-2.5 py-1 text-[11px] font-semibold transition-colors cursor-pointer"
+                          style={{
+                            backgroundColor: 'var(--careers-bg)',
+                            borderColor: 'var(--careers-border)',
+                            color: 'var(--careers-ink-muted)',
+                          }}
+                        >
+                          {copiedRoleId === String(activeJob.id) ? (
                             <>
-                              <span aria-hidden="true">·</span>
-                              <span>{formatWorkMode(j.work_mode)}</span>
+                              <Check className="h-3.5 w-3.5" style={{ color: 'var(--careers-accent)' }} />
+                              <span>{tr('Tautan tersalin', 'Link copied')}</span>
+                            </>
+                          ) : (
+                            <>
+                              <Copy className="h-3.5 w-3.5" />
+                              <span>{tr('Salin tautan', 'Copy link')}</span>
                             </>
                           )}
-                          {Number(j.headcount) > 1 && (
-                            <>
-                              <span aria-hidden="true">·</span>
-                              <span className="inline-flex items-center gap-1">
-                                <Users className="h-3.5 w-3.5" />
-                                {j.headcount} {tr('posisi', 'openings')}
+                        </button>
+                      </div>
+
+                      <h2 className="careers-display mt-2 text-2xl font-bold tracking-tight sm:text-3xl">
+                        {activeJob.title}
+                      </h2>
+
+                      <div
+                        className="mt-4 grid grid-cols-2 gap-3 rounded-md border p-3.5 text-xs sm:grid-cols-4"
+                        style={{
+                          backgroundColor: 'var(--careers-bg)',
+                          borderColor: 'var(--careers-border)',
+                        }}
+                      >
+                        <div>
+                          <div className="text-[10px] uppercase tracking-wider" style={{ color: 'var(--careers-ink-muted)' }}>
+                            {tr('Lokasi', 'Location')}
+                          </div>
+                          <div className="mt-0.5 font-semibold">
+                            {activeJob.branch_name || tr('Kantor Pusat', 'Head Office')}
+                          </div>
+                        </div>
+                        <div>
+                          <div className="text-[10px] uppercase tracking-wider" style={{ color: 'var(--careers-ink-muted)' }}>
+                            {tr('Tipe', 'Type')}
+                          </div>
+                          <div className="mt-0.5 font-semibold">
+                            {formatEmploymentType(activeJob.employment_type)}
+                          </div>
+                        </div>
+                        <div>
+                          <div className="text-[10px] uppercase tracking-wider" style={{ color: 'var(--careers-ink-muted)' }}>
+                            {tr('Sistem Kerja', 'Work Mode')}
+                          </div>
+                          <div className="mt-0.5 font-semibold">
+                            {activeJob.work_mode ? formatWorkMode(activeJob.work_mode) : 'On-site'}
+                          </div>
+                        </div>
+                        <div>
+                          <div className="text-[10px] uppercase tracking-wider" style={{ color: 'var(--careers-ink-muted)' }}>
+                            {tr('Level', 'Experience')}
+                          </div>
+                          <div className="mt-0.5 font-semibold">
+                            {activeJob.experience_level ? formatExpLevel(activeJob.experience_level) : '-'}
+                          </div>
+                        </div>
+                      </div>
+
+                      {Boolean(activeJob.show_salary) &&
+                        (activeJob.salary_min > 0 || activeJob.salary_max > 0) && (
+                          <div
+                            className="mt-4 inline-flex items-center gap-2 rounded-md border px-3 py-1.5 text-xs"
+                            style={{
+                              backgroundColor: 'var(--careers-surface-subtle)',
+                              borderColor: 'var(--careers-border)',
+                            }}
+                          >
+                            <span style={{ color: 'var(--careers-ink-muted)' }}>{tr('Kompensasi:', 'Compensation:')}</span>
+                            <span className="careers-mono font-semibold">
+                              Rp {Number(activeJob.salary_min || 0).toLocaleString('id-ID')} - Rp{' '}
+                              {Number(activeJob.salary_max || 0).toLocaleString('id-ID')} / {tr('bulan', 'month')}
+                            </span>
+                          </div>
+                        )}
+                    </div>
+
+                    {/* Dossier Body */}
+                    <div className="space-y-6 p-6 sm:p-8">
+                      {activeJob.description && (
+                        <div className="space-y-3">
+                          <h3
+                            className="careers-mono text-[11px] font-semibold uppercase tracking-wider"
+                            style={{ color: 'var(--careers-ink-muted)' }}
+                          >
+                            {tr('Tanggung Jawab', 'Responsibilities')}
+                          </h3>
+                          <ul className="space-y-2 text-sm leading-relaxed">
+                            {parseBullets(activeJob.description).map((item, idx) => (
+                              <li key={idx} className="flex items-start gap-2.5">
+                                <span
+                                  className="mt-2 h-1.5 w-1.5 shrink-0 rounded-[1px]"
+                                  style={{ backgroundColor: 'var(--careers-accent)' }}
+                                />
+                                <span>{item}</span>
+                              </li>
+                            ))}
+                          </ul>
+                        </div>
+                      )}
+
+                      {activeJob.requirements && (
+                        <div className="space-y-3">
+                          <h3
+                            className="careers-mono text-[11px] font-semibold uppercase tracking-wider"
+                            style={{ color: 'var(--careers-ink-muted)' }}
+                          >
+                            {tr('Kualifikasi & Persyaratan', 'Qualifications & Requirements')}
+                          </h3>
+                          <ul className="space-y-2 text-sm leading-relaxed">
+                            {parseBullets(activeJob.requirements).map((item, idx) => (
+                              <li key={idx} className="flex items-start gap-2.5">
+                                <span
+                                  className="mt-2 h-1.5 w-1.5 shrink-0 rounded-[1px]"
+                                  style={{ backgroundColor: 'var(--careers-ink-muted)' }}
+                                />
+                                <span>{item}</span>
+                              </li>
+                            ))}
+                          </ul>
+                        </div>
+                      )}
+
+                      {/* Dossier Action Footer */}
+                      <div
+                        className="flex flex-wrap items-center justify-between gap-4 border-t pt-6"
+                        style={{ borderColor: 'var(--careers-border)' }}
+                      >
+                        <div className="space-y-0.5 text-xs" style={{ color: 'var(--careers-ink-muted)' }}>
+                          {activeJob.closing_date ? (
+                            <div className="careers-mono inline-flex items-center gap-1.5">
+                              <Clock className="h-3.5 w-3.5" />
+                              <span>
+                                {tr('Batas akhir lamaran:', 'Deadline:')}{' '}
+                                <strong style={{ color: 'var(--careers-ink)' }}>{activeJob.closing_date}</strong>
                               </span>
-                            </>
+                            </div>
+                          ) : (
+                            <div className="inline-flex items-center gap-1.5">
+                              <Users className="h-3.5 w-3.5" />
+                              <span>
+                                {activeJob.headcount || 1} {tr('posisi dibutuhkan', 'position open')}
+                              </span>
+                            </div>
                           )}
                         </div>
 
-                        {Boolean(j.show_salary) && (j.salary_min > 0 || j.salary_max > 0) && (
-                          <p className="font-mono text-xs font-medium text-foreground">
-                            Rp {Number(j.salary_min || 0).toLocaleString('id-ID')} - Rp{' '}
-                            {Number(j.salary_max || 0).toLocaleString('id-ID')} / {tr('bulan', 'month')}
-                          </p>
-                        )}
-
-                        {descBullets.length > 0 && (
-                          <p className="line-clamp-2 max-w-2xl text-xs leading-relaxed text-muted-foreground">
-                            {descBullets.slice(0, 2).join(' ')}
-                          </p>
-                        )}
-                      </div>
-
-                      {/* Right Action Column */}
-                      <div className="flex flex-row items-center justify-between gap-3 md:col-span-3 md:flex-col md:items-end md:justify-start">
-                        <Button
+                        <button
                           type="button"
-                          variant="outline"
-                          size="sm"
-                          tabIndex={-1}
-                          className="group-hover:border-primary group-hover:bg-primary group-hover:text-primary-foreground"
+                          onClick={() => openApplyModal(activeJob)}
+                          className="inline-flex h-10 items-center justify-center rounded-md px-6 text-sm font-semibold text-white transition-opacity hover:opacity-90 cursor-pointer"
+                          style={{ backgroundColor: 'var(--careers-accent)' }}
                         >
-                          {tr('Lihat & Lamar', 'View role & apply')}
-                        </Button>
-                        {j.closing_date && (
-                          <span className="inline-flex items-center gap-1 text-[11px] font-medium text-muted-foreground">
-                            <Clock className="h-3 w-3" />
-                            {tr('Tutup', 'Closes')} {j.closing_date}
-                          </span>
-                        )}
+                          {tr('Lamar posisi ini', 'Apply for this role')}
+                        </button>
                       </div>
-                    </article>
-                  );
-                })}
+                    </div>
+                  </div>
+                )}
               </div>
             )}
           </div>
         )}
       </main>
 
-      {/* Footer */}
-      <footer className="border-t border-border py-6">
-        <div className="mx-auto flex max-w-5xl flex-col items-center justify-between gap-2 px-4 text-xs text-muted-foreground sm:flex-row sm:px-6">
+      {/* 4. High-Contrast Obsidian Pipeline & Tracking Band */}
+      {!closedMessage && (
+        <section
+          className="border-t"
+          style={{
+            backgroundColor: 'var(--careers-band-bg)',
+            color: 'var(--careers-band-ink)',
+            borderColor: 'var(--careers-band-border)',
+          }}
+        >
+          <div className="mx-auto max-w-6xl px-4 py-14 sm:px-6 lg:py-16">
+            <div className="flex flex-col justify-between gap-6 border-b pb-8 md:flex-row md:items-end" style={{ borderColor: 'var(--careers-band-border)' }}>
+              <div>
+                <div
+                  className="careers-mono text-[11px] font-semibold uppercase tracking-wider"
+                  style={{ color: 'var(--careers-accent)' }}
+                >
+                  {tr('Alur Rekrutmen', 'Hiring Process')}
+                </div>
+                <h2 className="careers-display mt-2 text-2xl font-bold tracking-tight sm:text-3xl">
+                  {tr('Empat tahap jelas, dapat dipantau kapan saja.', 'Four clear stages, trackable anytime.')}
+                </h2>
+              </div>
+
+              <button
+                type="button"
+                onClick={openTrackModal}
+                className="inline-flex h-10 shrink-0 items-center justify-center gap-2 rounded-md border px-5 text-xs font-semibold transition-colors cursor-pointer"
+                style={{
+                  borderColor: 'var(--careers-band-border)',
+                  backgroundColor: 'transparent',
+                  color: 'var(--careers-band-ink)',
+                }}
+              >
+                <Search className="h-3.5 w-3.5" />
+                <span>{tr('Pantau status lamaran', 'Track your application')}</span>
+              </button>
+            </div>
+
+            <div className="mt-8 grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-4">
+              {pipelineStages.map((stage) => (
+                <div key={stage.num} className="space-y-2">
+                  <div
+                    className="careers-mono text-xs font-semibold"
+                    style={{ color: 'var(--careers-accent)' }}
+                  >
+                    {stage.num}
+                  </div>
+                  <h3 className="careers-display text-base font-bold">{stage.title}</h3>
+                  <p className="text-xs leading-relaxed" style={{ color: 'var(--careers-band-muted)' }}>
+                    {stage.desc}
+                  </p>
+                </div>
+              ))}
+            </div>
+          </div>
+        </section>
+      )}
+
+      {/* 5. Footer */}
+      <footer
+        className="border-t py-6"
+        style={{
+          backgroundColor: 'var(--careers-bg)',
+          borderColor: 'var(--careers-border)',
+          color: 'var(--careers-ink-muted)',
+        }}
+      >
+        <div className="mx-auto flex max-w-6xl flex-col items-center justify-between gap-2 px-4 text-xs sm:flex-row sm:px-6">
           {loading ? (
-            <div className="h-3 w-44 animate-pulse rounded bg-muted" />
+            <div className="h-3 w-44 animate-pulse rounded" style={{ backgroundColor: 'var(--careers-surface-subtle)' }} />
           ) : (
             <>
               <span>
                 © {new Date().getFullYear()} {legalName || companyName || 'openHR'}
               </span>
               <span>
-                {tr('Didukung oleh', 'Powered by')} <span className="font-medium text-foreground">openHR</span>
+                {tr('Didukung oleh', 'Powered by')}{' '}
+                <strong style={{ color: 'var(--careers-ink)' }}>openHR</strong>
               </span>
             </>
           )}
@@ -1041,22 +1470,22 @@ export const PublicCareersPage: React.FC = () => {
         </DialogContent>
       </Dialog>
 
-      {/* Role Detail & Application Dialog */}
-      <Dialog open={Boolean(selectedJob)} onOpenChange={(open) => !open && setSelectedJob(null)}>
-        <DialogContent className="max-w-4xl p-0">
-          {selectedJob && (
+      {/* Application Modal (Shows full details on mobile, focused form on desktop) */}
+      <Dialog open={Boolean(applyJob)} onOpenChange={(open) => !open && setApplyJob(null)}>
+        <DialogContent className="max-w-3xl p-0">
+          {applyJob && (
             <>
               <DialogHeader className="pr-12">
                 <div className="flex flex-wrap items-center gap-2">
-                  <DialogTitle className="text-lg">{selectedJob.title}</DialogTitle>
+                  <DialogTitle className="text-lg">{applyJob.title}</DialogTitle>
                   <Button
                     type="button"
                     variant="ghost"
                     size="sm"
-                    onClick={handleCopyRoleLink}
+                    onClick={() => handleCopyRoleLink(applyJob)}
                     className="h-7 px-2 text-[11px] text-muted-foreground"
                   >
-                    {copiedRoleLink ? (
+                    {copiedRoleId === String(applyJob.id) ? (
                       <>
                         <Check className="h-3.5 w-3.5 text-emerald-600" />
                         <span>{tr('Tersalin', 'Copied')}</span>
@@ -1071,86 +1500,53 @@ export const PublicCareersPage: React.FC = () => {
                 </div>
                 <DialogDescription className="flex flex-wrap items-center gap-x-2.5 gap-y-1 pt-1">
                   <span className="font-medium text-foreground/85">
-                    {selectedJob.department_name || 'General'}
+                    {applyJob.department_name || 'General'}
                   </span>
                   <span aria-hidden="true">·</span>
-                  <span>{selectedJob.branch_name || tr('Kantor Pusat', 'Head Office')}</span>
+                  <span>{applyJob.branch_name || tr('Kantor Pusat', 'Head Office')}</span>
                   <span aria-hidden="true">·</span>
-                  <span>{formatEmploymentType(selectedJob.employment_type)}</span>
-                  {selectedJob.work_mode && (
+                  <span>{formatEmploymentType(applyJob.employment_type)}</span>
+                  {applyJob.work_mode && (
                     <>
                       <span aria-hidden="true">·</span>
-                      <span>{formatWorkMode(selectedJob.work_mode)}</span>
-                    </>
-                  )}
-                  {selectedJob.experience_level && (
-                    <>
-                      <span aria-hidden="true">·</span>
-                      <span>{formatExpLevel(selectedJob.experience_level)}</span>
+                      <span>{formatWorkMode(applyJob.work_mode)}</span>
                     </>
                   )}
                 </DialogDescription>
               </DialogHeader>
 
               <div className="grid min-h-0 flex-1 grid-cols-1 overflow-y-auto overscroll-contain lg:grid-cols-12">
-                {/* Left: Role Details */}
-                <div className="space-y-6 border-b border-border bg-muted/25 p-6 lg:col-span-6 lg:border-b-0 lg:border-r">
-                  {Boolean(selectedJob.show_salary) &&
-                    (selectedJob.salary_min > 0 || selectedJob.salary_max > 0) && (
-                      <div className="rounded-lg border border-border bg-card px-3.5 py-2.5">
-                        <div className="text-[11px] text-muted-foreground">
-                          {tr('Kisaran kompensasi', 'Compensation range')}
-                        </div>
-                        <div className="mt-0.5 font-mono text-sm font-semibold text-foreground">
-                          Rp {Number(selectedJob.salary_min || 0).toLocaleString('id-ID')} - Rp{' '}
-                          {Number(selectedJob.salary_max || 0).toLocaleString('id-ID')} / {tr('bulan', 'month')}
-                        </div>
-                      </div>
-                    )}
-
-                  {selectedJob.description ? (
-                    <div className="space-y-2.5">
+                {/* Mobile-only Role Details Summary */}
+                <div className="space-y-5 border-b border-border bg-muted/25 p-6 lg:hidden">
+                  {applyJob.description && (
+                    <div className="space-y-2">
                       <h3 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
                         {tr('Tanggung jawab', 'Responsibilities')}
                       </h3>
                       <ul className="list-disc space-y-1.5 pl-4 text-xs leading-relaxed text-foreground/90">
-                        {parseBullets(selectedJob.description).map((item, idx) => (
+                        {parseBullets(applyJob.description).map((item, idx) => (
                           <li key={idx}>{item}</li>
                         ))}
                       </ul>
                     </div>
-                  ) : (
-                    <p className="text-xs text-muted-foreground">
-                      {tr('Tidak ada deskripsi tambahan.', 'No additional description provided.')}
-                    </p>
                   )}
 
-                  {selectedJob.requirements && (
-                    <div className="space-y-2.5">
+                  {applyJob.requirements && (
+                    <div className="space-y-2">
                       <h3 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
                         {tr('Kualifikasi', 'Requirements')}
                       </h3>
                       <ul className="list-disc space-y-1.5 pl-4 text-xs leading-relaxed text-foreground/90">
-                        {parseBullets(selectedJob.requirements).map((item, idx) => (
+                        {parseBullets(applyJob.requirements).map((item, idx) => (
                           <li key={idx}>{item}</li>
                         ))}
                       </ul>
                     </div>
                   )}
-
-                  {selectedJob.closing_date && (
-                    <div className="inline-flex items-center gap-1.5 rounded-md border border-border bg-card px-3 py-1.5 text-xs text-muted-foreground">
-                      <Clock className="h-3.5 w-3.5" />
-                      <span>
-                        {tr('Batas akhir lamaran:', 'Application deadline:')}{' '}
-                        <strong className="font-mono text-foreground">{selectedJob.closing_date}</strong>
-                      </span>
-                    </div>
-                  )}
                 </div>
 
-                {/* Right: Application Form */}
-                <div className="p-6 lg:col-span-6">
+                {/* Application Form */}
+                <div className="p-6 lg:col-span-12">
                   <h3 className="mb-4 text-sm font-semibold text-foreground">
                     {tr('Kirim lamaran Anda', 'Submit your application')}
                   </h3>
@@ -1286,15 +1682,20 @@ export const PublicCareersPage: React.FC = () => {
                     </div>
 
                     <div className="flex justify-end gap-2 pt-2">
-                      <Button type="button" variant="outline" onClick={() => setSelectedJob(null)}>
+                      <Button type="button" variant="outline" onClick={() => setApplyJob(null)}>
                         {tr('Batal', 'Cancel')}
                       </Button>
-                      <Button type="submit" disabled={submitting}>
+                      <button
+                        type="submit"
+                        disabled={submitting}
+                        className="inline-flex h-9 items-center justify-center gap-2 rounded-md px-5 text-xs font-semibold text-white transition-opacity hover:opacity-90 disabled:opacity-50 cursor-pointer"
+                        style={{ backgroundColor: '#d94e1f' }}
+                      >
                         {submitting && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
                         <span>
                           {submitting ? tr('Mengirim...', 'Submitting...') : tr('Kirim Lamaran', 'Submit application')}
                         </span>
-                      </Button>
+                      </button>
                     </div>
                   </form>
                 </div>

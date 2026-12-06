@@ -495,3 +495,46 @@ html.admin-dark .admin-shell .bg-slate-900 {
   background-color: #fafafa !important;
   color: #09090b !important;
 }
+
+/* Public Careers Portal tokens (DESIGN.md: Drafting Paper & Signal Vermilion) */
+.careers-theme {
+  --careers-bg: #f5f2eb;
+  --careers-surface: #fffdf9;
+  --careers-surface-subtle: #ede8dc;
+  --careers-ink: #141413;
+  --careers-ink-muted: #5c5a54;
+  --careers-border: #d8d1c2;
+  --careers-accent: #d94e1f;
+  --careers-accent-hover: #bc3f15;
+  --careers-accent-soft: rgba(217, 78, 31, 0.1);
+  --careers-band-bg: #141413;
+  --careers-band-ink: #f5f2eb;
+  --careers-band-muted: #a6a195;
+  --careers-band-border: #2a2925;
+  --careers-font-display: 'Space Grotesk', system-ui, -apple-system, sans-serif;
+  --careers-font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+
+html.admin-dark .careers-theme {
+  --careers-bg: #0d0d0c;
+  --careers-surface: #161614;
+  --careers-surface-subtle: #1f1e1b;
+  --careers-ink: #f5f2eb;
+  --careers-ink-muted: #9a968c;
+  --careers-border: #2b2a25;
+  --careers-accent: #f06436;
+  --careers-accent-hover: #d94e1f;
+  --careers-accent-soft: rgba(240, 100, 54, 0.14);
+  --careers-band-bg: #161614;
+  --careers-band-ink: #f5f2eb;
+  --careers-band-muted: #9a968c;
+  --careers-band-border: #2b2a25;
+}
+
+.careers-display {
+  font-family: var(--careers-font-display);
+}
+
+.careers-mono {
+  font-family: var(--careers-font-mono);
+}
