@@ -21,6 +21,7 @@ import {
   Laptop,
   Star,
   AlertTriangle,
+  QrCode,
 } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
@@ -31,6 +32,7 @@ import { fileToDownscaledDataUrl } from '../utils/image';
 import { PageSkeleton } from '../components/Skeleton';
 import { EmployeeIdCardModal } from '../components/EmployeeIdCardModal';
 import { TwoFactorModal } from '../components/TwoFactorModal';
+import { ConnectAndroidQrModal } from '../components/ConnectAndroidQrModal';
 import { apiFetchCached } from '../utils/offlineCache';
 import { BANK_DIRECTORY, getBankPrefill } from '../utils/banks';
 import { MobileSelect } from '../components/pickers/MobileSelect';
@@ -52,6 +54,7 @@ export const EmployeeProfile: React.FC = () => {
   const [uploadingPhoto, setUploadingPhoto] = useState(false);
   const [showIdCard, setShowIdCard] = useState(false);
   const [show2faModal, setShow2faModal] = useState(false);
+  const [showAndroidQr, setShowAndroidQr] = useState(false);
   const [showChangePasswordModal, setShowChangePasswordModal] = useState(false);
   const [currentPassword, setCurrentPassword] = useState('');
   const [newPassword, setNewPassword] = useState('');
@@ -799,6 +802,23 @@ export const EmployeeProfile: React.FC = () => {
             </div>
             <ChevronRight size={16} className="text-slate-400 shrink-0" />
           </button>
+
+          {/* 7b. Hubungkan App Android (QR) */}
+          <button
+            type="button"
+            onClick={() => setShowAndroidQr(true)}
+            className="group w-full px-4 py-3.5 flex items-center justify-between gap-3 text-left hover:bg-slate-50/70 transition cursor-pointer"
+          >
+            <div className="flex items-center gap-3 min-w-0">
+              <span className="w-9 h-9 rounded-xl clay-tile bg-gradient-to-b from-blue-50 to-indigo-100 text-blue-600 flex items-center justify-center shrink-0">
+                <QrCode size={18} />
+              </span>
+              <span className="text-sm font-semibold text-slate-900">
+                {tr('Hubungkan App Android (QR)', 'Connect Android App (QR)')}
+              </span>
+            </div>
+            <ChevronRight size={16} className="text-slate-400 shrink-0" />
+          </button>
           </div>
         </div>
 
@@ -958,6 +978,8 @@ export const EmployeeProfile: React.FC = () => {
           </div>
         </div>
       )}
+
+      <ConnectAndroidQrModal open={showAndroidQr} onClose={() => setShowAndroidQr(false)} />
     </div>
   );
 };
