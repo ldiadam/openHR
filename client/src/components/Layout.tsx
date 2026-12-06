@@ -277,7 +277,7 @@ export const Layout: React.FC<{ children: React.ReactNode }> = ({ children }) =>
     return (
       <div className="flex-1 overflow-y-auto px-3 py-3 space-y-3">
         {canSwitchMode && (
-          <div className="grid grid-cols-2 gap-1 rounded-xl bg-slate-900 p-1 border border-slate-800">
+          <div className="grid grid-cols-2 gap-1 rounded-lg bg-zinc-100 p-1 border border-zinc-200/80">
             <button
               type="button"
               onClick={() => {
@@ -285,8 +285,8 @@ export const Layout: React.FC<{ children: React.ReactNode }> = ({ children }) =>
                 if (location.pathname.startsWith('/app')) navigate('/');
                 onItemClick?.();
               }}
-              className={`rounded-lg py-1.5 text-[11px] font-bold transition cursor-pointer ${
-                effectiveMode === 'admin' ? 'bg-blue-600 text-white shadow-xs' : 'text-slate-400 hover:text-white'
+              className={`rounded-md py-1.5 text-[11px] font-semibold transition cursor-pointer ${
+                effectiveMode === 'admin' ? 'bg-white text-zinc-950 shadow-2xs' : 'text-zinc-500 hover:text-zinc-900'
               }`}
             >
               {tr('Admin / HR', 'Admin / HR')}
@@ -298,8 +298,8 @@ export const Layout: React.FC<{ children: React.ReactNode }> = ({ children }) =>
                 if (!location.pathname.startsWith('/app')) navigate('/app');
                 onItemClick?.();
               }}
-              className={`rounded-lg py-1.5 text-[11px] font-bold transition cursor-pointer ${
-                effectiveMode === 'ess' ? 'bg-blue-600 text-white shadow-xs' : 'text-slate-400 hover:text-white'
+              className={`rounded-md py-1.5 text-[11px] font-semibold transition cursor-pointer ${
+                effectiveMode === 'ess' ? 'bg-white text-zinc-950 shadow-2xs' : 'text-zinc-500 hover:text-zinc-900'
               }`}
             >
               {tr('Self-Service', 'My ESS')}
@@ -309,19 +309,19 @@ export const Layout: React.FC<{ children: React.ReactNode }> = ({ children }) =>
 
         {effectiveMode === 'admin' && (
           <div className="relative">
-            <Search size={13} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-500 pointer-events-none" />
+            <Search size={13} className="absolute left-3 top-1/2 -translate-y-1/2 text-zinc-400 pointer-events-none" />
             <input
               type="text"
               value={navSearch}
               onChange={(e) => setNavSearch(e.target.value)}
-              placeholder={tr('Cari menu...', 'Jump to...')}
-              className="w-full rounded-lg bg-slate-900/90 border border-slate-800 pl-8 pr-7 py-1.5 text-xs text-slate-200 placeholder:text-slate-500 focus:outline-none focus:border-blue-500"
+              placeholder={tr('Cari menu...', 'Filter menu...')}
+              className="w-full rounded-lg bg-zinc-50 border border-zinc-200 pl-8 pr-7 py-1.5 text-xs text-zinc-900 placeholder:text-zinc-400 focus:outline-none focus:border-zinc-400 focus:bg-white transition"
             />
             {navSearch && (
               <button
                 type="button"
                 onClick={() => setNavSearch('')}
-                className="absolute right-2 top-1/2 -translate-y-1/2 text-slate-500 hover:text-slate-300 cursor-pointer"
+                className="absolute right-2 top-1/2 -translate-y-1/2 text-zinc-400 hover:text-zinc-700 cursor-pointer"
                 aria-label="Clear"
               >
                 <X size={12} />
@@ -340,11 +340,11 @@ export const Layout: React.FC<{ children: React.ReactNode }> = ({ children }) =>
                   key={item.path}
                   to={item.path}
                   onClick={onItemClick}
-                  className={`flex items-center gap-3 rounded-lg px-3.5 py-2.5 text-xs font-semibold transition ${
-                    active ? 'bg-blue-600 text-white shadow-xs' : 'text-slate-300 hover:bg-slate-800 hover:text-white'
+                  className={`flex items-center gap-3 rounded-lg px-3 py-2 text-xs font-medium transition ${
+                    active ? 'bg-zinc-900 text-white shadow-2xs' : 'text-zinc-600 hover:bg-zinc-100 hover:text-zinc-950'
                   }`}
                 >
-                  <Icon size={17} />
+                  <Icon size={16} />
                   <span>{item.name}</span>
                 </Link>
               );
@@ -355,11 +355,11 @@ export const Layout: React.FC<{ children: React.ReactNode }> = ({ children }) =>
                 <Link
                   to="/"
                   onClick={onItemClick}
-                  className={`flex items-center gap-3 px-3.5 py-2 rounded-lg text-xs font-semibold transition ${
-                    isNavActive('/') ? 'bg-blue-600 text-white shadow-xs' : 'text-slate-300 hover:bg-slate-800 hover:text-white'
+                  className={`flex items-center gap-2.5 px-3 py-2 rounded-lg text-xs font-medium transition ${
+                    isNavActive('/') ? 'bg-zinc-900 text-white shadow-2xs' : 'text-zinc-600 hover:bg-zinc-100 hover:text-zinc-950'
                   }`}
                 >
-                  <Home size={16} />
+                  <Home size={15} />
                   <span>{t.nav.dashboard}</span>
                 </Link>
               )}
@@ -372,19 +372,19 @@ export const Layout: React.FC<{ children: React.ReactNode }> = ({ children }) =>
                 const isOpen = q ? true : Boolean(openGroups[group.id]);
                 const hasActive = visibleItems.some((it) => isNavActive(it.path));
                 return (
-                  <div key={group.id} className="pt-1">
+                  <div key={group.id} className="pt-2">
                     <button
                       type="button"
                       onClick={() => setOpenGroups((prev) => ({ ...prev, [group.id]: !prev[group.id] }))}
-                      className={`w-full flex items-center justify-between px-3 py-1.5 rounded-lg text-[10px] font-bold uppercase tracking-wider transition cursor-pointer ${
-                        hasActive ? 'text-blue-400' : 'text-slate-500 hover:text-slate-300'
+                      className={`w-full flex items-center justify-between px-3 py-1 rounded-md text-[11px] font-semibold tracking-tight transition cursor-pointer ${
+                        hasActive ? 'text-zinc-950' : 'text-zinc-400 hover:text-zinc-700'
                       }`}
                     >
                       <span>{group.label}</span>
                       {isOpen ? <ChevronDown size={13} /> : <ChevronRight size={13} />}
                     </button>
                     {isOpen && (
-                      <div className="mt-0.5 space-y-0.5">
+                      <div className="mt-1 space-y-0.5">
                         {visibleItems.map((item) => {
                           const Icon = item.icon;
                           const active = isNavActive(item.path);
@@ -393,11 +393,11 @@ export const Layout: React.FC<{ children: React.ReactNode }> = ({ children }) =>
                               key={item.path}
                               to={item.path}
                               onClick={onItemClick}
-                              className={`flex items-center gap-3 px-3.5 py-2 rounded-lg text-xs font-semibold transition ${
-                                active ? 'bg-blue-600 text-white shadow-xs' : 'text-slate-300 hover:bg-slate-800 hover:text-white'
+                              className={`flex items-center gap-2.5 px-3 py-1.5 rounded-lg text-xs font-medium transition ${
+                                active ? 'bg-zinc-900 text-white shadow-2xs' : 'text-zinc-600 hover:bg-zinc-100 hover:text-zinc-950'
                               }`}
                             >
-                              <Icon size={16} />
+                              <Icon size={15} className={active ? 'text-white' : 'text-zinc-400'} />
                               <span className="truncate">{item.name}</span>
                             </Link>
                           );
@@ -421,7 +421,7 @@ export const Layout: React.FC<{ children: React.ReactNode }> = ({ children }) =>
       className={
         isEmployee
           ? 'min-h-screen bg-slate-100 flex flex-col items-center ess-no-select overscroll-y-none'
-          : 'min-h-screen bg-slate-50 flex flex-col md:flex-row overscroll-y-none'
+          : 'min-h-screen bg-zinc-50/60 flex flex-col md:flex-row overscroll-y-none'
       }
     >
       {/* Offline Alert Bar */}
@@ -452,50 +452,50 @@ export const Layout: React.FC<{ children: React.ReactNode }> = ({ children }) =>
 
       {/* Desktop Sidebar (Management / HR / Finance only — hidden for non-managerial roles) */}
       {!isEmployee && (
-      <aside className="hidden md:flex flex-col w-64 shrink-0 sticky top-0 h-screen bg-slate-900 text-slate-100 border-r border-slate-800">
-          <div className="p-5 border-b border-slate-800 flex items-center justify-between">
+      <aside className="hidden md:flex flex-col w-64 shrink-0 sticky top-0 h-screen bg-white text-zinc-700 border-r border-zinc-200/90">
+          <div className="h-14 px-4 border-b border-zinc-200/80 flex items-center justify-between">
             {logoUrl ? (
-              <div className="w-full space-y-1.5">
-                <div className="bg-white rounded-xl px-3 py-2 flex items-center justify-center shadow-xs overflow-hidden">
-                  <img src={logoUrl} alt={companyName} className="max-h-7 w-auto object-contain" />
-                </div>
-                <p className="text-[10px] text-slate-400 truncate text-center">
-                  {isCustomCompany ? (legalName !== companyName ? legalName : companyName) : 'SME HR & Payroll'}
-                </p>
+              <div className="flex items-center gap-2.5 overflow-hidden w-full">
+                <img src={logoUrl} alt={companyName} className="max-h-7 w-auto object-contain shrink-0" />
+                <span className="text-[11px] font-medium text-zinc-400 truncate">
+                  {isCustomCompany ? (legalName !== companyName ? legalName : '') : 'HRIS'}
+                </span>
               </div>
             ) : (
-              <div className="flex items-center gap-3 overflow-hidden">
-                <div className="w-8 h-8 rounded-lg bg-blue-600 flex items-center justify-center font-bold text-white text-xs shadow shrink-0">
+              <div className="flex items-center gap-2.5 overflow-hidden">
+                <div className="w-8 h-8 rounded-lg bg-zinc-900 flex items-center justify-center font-bold text-white text-xs shadow-2xs shrink-0">
                   {initials}
                 </div>
                 <div className="overflow-hidden">
-                  <h1 className="font-bold text-sm tracking-tight text-white truncate">{companyName}</h1>
-                  <p className="text-[10px] text-slate-400 truncate">{isCustomCompany ? (legalName !== companyName ? legalName : 'HR & Payroll') : 'SME HR & Payroll'}</p>
+                  <h1 className="font-semibold text-sm tracking-tight text-zinc-950 truncate">{companyName}</h1>
+                  <p className="text-[10px] text-zinc-400 truncate">{isCustomCompany ? (legalName !== companyName ? legalName : 'HR & Payroll') : 'Enterprise HRIS'}</p>
                 </div>
               </div>
             )}
           </div>
 
-          {/* User info */}
-          <div className="p-4 border-b border-slate-800/80 bg-slate-900/50">
-            <div className="text-sm font-semibold text-white truncate">{user?.name}</div>
-            <div className="text-xs text-slate-400 truncate mb-2">{user?.email}</div>
-            <span className={`inline-block text-[10px] font-medium px-2 py-0.5 rounded border ${currentRole.color}`}>
-              {currentRole.label}
-            </span>
-          </div>
-
           {renderSidebarNav()}
 
-          <div className="p-4 border-t border-slate-800 space-y-3">
-            <LanguageSwitcher />
-            <button
-              onClick={logout}
-              className="flex items-center gap-3 w-full px-3.5 py-2 text-xs font-semibold text-rose-400 hover:bg-rose-950/30 rounded-lg transition cursor-pointer"
-            >
-              <LogOut size={16} />
-              <span>{t.nav.logout}</span>
-            </button>
+          <div className="p-3 border-t border-zinc-200/80 space-y-2.5 bg-zinc-50/60">
+            <div className="flex items-center justify-between gap-2 px-1">
+              <div className="min-w-0">
+                <div className="text-xs font-semibold text-zinc-900 truncate">{user?.name}</div>
+                <div className="text-[11px] text-zinc-400 truncate">{user?.email}</div>
+              </div>
+              <Badge variant="outline" className="text-[10px] shrink-0">
+                {currentRole.label}
+              </Badge>
+            </div>
+            <div className="flex items-center justify-between gap-2 pt-1">
+              <LanguageSwitcher compact />
+              <button
+                onClick={logout}
+                className="inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-medium text-rose-600 hover:bg-rose-50 rounded-md transition cursor-pointer"
+              >
+                <LogOut size={14} />
+                <span>{t.nav.logout}</span>
+              </button>
+            </div>
           </div>
         </aside>
       )}
@@ -600,11 +600,11 @@ export const Layout: React.FC<{ children: React.ReactNode }> = ({ children }) =>
           } md:pt-0`}
         >
           {!location.pathname.startsWith('/app') && (
-            <div className="hidden md:flex items-center justify-between border-b border-slate-200/80 bg-white/80 backdrop-blur-sm px-8 py-3 sticky top-0 z-30">
-              <div className="flex items-center gap-2.5 min-w-0">
-                <span className="text-xs font-medium text-slate-400">openHR</span>
-                <span className="text-slate-300">/</span>
-                <span className="text-sm font-semibold text-slate-900 truncate">
+            <div className="hidden md:flex h-14 items-center justify-between border-b border-zinc-200/80 bg-white/95 backdrop-blur-sm px-8 sticky top-0 z-30">
+              <div className="flex items-center gap-2 min-w-0">
+                <span className="text-xs font-medium text-zinc-400">{companyName}</span>
+                <span className="text-zinc-300">/</span>
+                <span className="text-sm font-semibold text-zinc-950 truncate">
                   {adminNav.find((item) => isNavActive(item.path))?.name || t.nav.dashboard}
                 </span>
               </div>
@@ -612,17 +612,16 @@ export const Layout: React.FC<{ children: React.ReactNode }> = ({ children }) =>
                 <button
                   type="button"
                   onClick={() => setCommandOpen(true)}
-                  className="inline-flex items-center gap-2 rounded-lg border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs text-slate-500 hover:bg-slate-100 hover:text-slate-800 transition cursor-pointer"
+                  className="inline-flex w-64 items-center justify-between rounded-lg border border-zinc-200 bg-zinc-50/80 px-3 py-1.5 text-xs text-zinc-500 hover:bg-zinc-100 hover:text-zinc-900 transition cursor-pointer"
                 >
-                  <Search size={13} />
-                  <span>{tr('Cari cepat...', 'Quick jump...')}</span>
-                  <kbd className="ml-2 rounded border border-slate-200 bg-white px-1.5 py-0.5 text-[10px] font-mono text-slate-500">
+                  <span className="inline-flex items-center gap-2">
+                    <Search size={13} />
+                    <span>{tr('Cari cepat...', 'Search modules...')}</span>
+                  </span>
+                  <kbd className="rounded border border-zinc-200 bg-white px-1.5 py-0.5 text-[10px] font-mono text-zinc-500">
                     Ctrl K
                   </kbd>
                 </button>
-                <Badge variant="outline" className="text-[11px] font-medium">
-                  {currentRole.label}
-                </Badge>
               </div>
             </div>
           )}

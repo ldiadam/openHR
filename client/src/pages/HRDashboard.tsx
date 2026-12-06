@@ -124,71 +124,72 @@ export const HRDashboard: React.FC = () => {
 
   return (
     <div className="space-y-6">
-      {/* Welcome */}
-      <Card className="border-slate-800 bg-linear-to-r from-slate-900 via-blue-950 to-indigo-900 text-white shadow-lg">
-        <CardContent className="flex flex-col gap-4 p-6 md:flex-row md:items-center md:justify-between md:p-7">
+      {/* Clean shadcn Page Header */}
+      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+        <div>
+          <h1 className="text-2xl font-bold tracking-tight text-zinc-950">
+            {t.dashboard.welcome}, {user?.name}
+          </h1>
+          <p className="mt-0.5 text-xs text-zinc-500">
+            {formatDate(getLocalDateString())} · {tr('Ringkasan operasional HR & penggajian', 'HR operations & payroll overview')}
+          </p>
+        </div>
+        <div className="flex flex-wrap items-center gap-2">
+          {(isAdmin || isManager) && (
+            <Button asChild size="sm" variant="outline">
+              <Link to="/employees">
+                <Users size={14} />
+                {t.nav.employees}
+              </Link>
+            </Button>
+          )}
+          {(isAdmin || isFinance) && isModuleEnabled('payroll') && (
+            <Button asChild size="sm">
+              <Link to="/payroll">
+                <DollarSign size={14} />
+                {t.nav.payroll}
+              </Link>
+            </Button>
+          )}
+        </div>
+      </div>
+
+      {/* Main Menu — Quick Module Launcher */}
+      <Card>
+        <CardHeader className="flex-row items-center justify-between space-y-0 pb-3 border-b border-zinc-100">
           <div>
-            <p className="text-xs font-medium uppercase tracking-wider text-blue-200/80">
-              {formatDate(getLocalDateString())}
-            </p>
-            <h1 className="mt-1 text-2xl font-extrabold tracking-tight md:text-3xl">
-              {t.dashboard.welcome}, {user?.name}
-            </h1>
+            <CardTitle className="text-sm">{tr('Menu Utama Modul', 'Modules')}</CardTitle>
+            <CardDescription className="text-xs mt-0.5">{tr('Akses cepat ke seluruh modul HRIS aktif', 'Quick access to enabled HRIS modules')}</CardDescription>
           </div>
-          <div className="flex flex-wrap items-center gap-2">
-            {(isAdmin || isManager) && (
-              <Button asChild size="sm" variant="secondary" className="bg-white/10 text-white hover:bg-white/20 border border-white/15">
-                <Link to="/employees">
-                  <Users size={14} />
-                  {t.nav.employees}
+          {isAdmin && (
+            <Button asChild variant="ghost" size="sm" className="text-xs">
+              <Link to="/settings">{tr('Kelola Modul', 'Manage Modules')}</Link>
+            </Button>
+          )}
+        </CardHeader>
+        <CardContent className="pt-4">
+          <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3 lg:grid-cols-4">
+            {moduleMenu.map((mod) => {
+              const Icon = mod.icon;
+              return (
+                <Link
+                  key={mod.to}
+                  to={mod.to}
+                  className="group flex items-center gap-3 rounded-lg border border-zinc-200/90 bg-white p-3 transition hover:border-zinc-400 hover:bg-zinc-50/70"
+                >
+                  <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-md border border-zinc-200 bg-zinc-50 text-zinc-700 group-hover:bg-zinc-900 group-hover:text-white group-hover:border-zinc-900 transition">
+                    <Icon size={15} />
+                  </div>
+                  <div className="min-w-0">
+                    <div className="truncate text-xs font-semibold text-zinc-950">{mod.title}</div>
+                    <div className="mt-0.5 line-clamp-1 text-[11px] text-zinc-500">{mod.desc}</div>
+                  </div>
                 </Link>
-              </Button>
-            )}
-            {(isAdmin || isFinance) && isModuleEnabled('payroll') && (
-              <Button asChild size="sm" className="bg-blue-600 hover:bg-blue-500 text-white">
-                <Link to="/payroll">
-                  <DollarSign size={14} />
-                  {t.nav.payroll}
-                </Link>
-              </Button>
-            )}
+              );
+            })}
           </div>
         </CardContent>
       </Card>
-
-      {/* Main Menu — Quick Module Launcher */}
-      <div>
-        <div className="mb-3 flex items-center justify-between">
-          <h2 className="text-sm font-bold uppercase tracking-wider text-slate-700">
-            {tr('Menu Utama Modul', 'Main Module Menu')}
-          </h2>
-          {isAdmin && (
-            <Link to="/settings" className="text-xs font-semibold text-blue-600 hover:underline">
-              {tr('Kelola Modul', 'Manage Modules')}
-            </Link>
-          )}
-        </div>
-        <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
-          {moduleMenu.map((mod) => {
-            const Icon = mod.icon;
-            return (
-              <Link
-                key={mod.to}
-                to={mod.to}
-                className="group flex items-start gap-3 rounded-2xl border border-slate-200/80 bg-white p-3.5 shadow-2xs transition hover:border-blue-300 hover:shadow-sm"
-              >
-                <div className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl ${mod.color}`}>
-                  <Icon size={18} />
-                </div>
-                <div className="min-w-0">
-                  <div className="truncate text-xs font-bold text-slate-900 group-hover:text-blue-700">{mod.title}</div>
-                  <div className="mt-0.5 line-clamp-1 text-[11px] text-slate-500">{mod.desc}</div>
-                </div>
-              </Link>
-            );
-          })}
-        </div>
-      </div>
 
       {/* Contract Expiry Alerts (30 & 7 days warning) */}
       {contractAlerts.length > 0 && (
