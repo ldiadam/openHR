@@ -1,19 +1,42 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
 import {
-  LogIn,
   AlertCircle,
-  ShieldCheck,
-  Mail,
-  LockKeyhole,
-  Building2,
+  ArrowLeft,
+  Loader2,
+  Moon,
   QrCode,
+  ShieldCheck,
+  Sun,
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { useLanguage } from '../context/LanguageContext';
 import { useCompany } from '../context/CompanyContext';
 import { ConnectAndroidQrModal } from '../components/ConnectAndroidQrModal';
 import { LanguageSwitcher } from '../components/LanguageSwitcher';
+import { Button } from '../components/ui/button';
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from '../components/ui/card';
+import { Input } from '../components/ui/input';
+import { Label } from '../components/ui/label';
+
+function readInitialTheme(): 'light' | 'dark' {
+  try {
+    const saved = localStorage.getItem('openhr_admin_theme');
+    if (saved === 'dark' || saved === 'light') return saved;
+    if (typeof window !== 'undefined' && window.matchMedia?.('(prefers-color-scheme: dark)').matches) {
+      return 'dark';
+    }
+  } catch {
+    // ignore storage errors
+  }
+  return 'light';
+}
 
 export const Login: React.FC = () => {
   const { loginWith2fa, verify2fa } = useAuth();
@@ -28,6 +51,23 @@ export const Login: React.FC = () => {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [qrOpen, setQrOpen] = useState(false);
+  const [theme, setTheme] = useState<'light' | 'dark'>(readInitialTheme);
+
+  useEffect(() => {
+    document.documentElement.classList.toggle('admin-dark', theme === 'dark');
+  }, [theme]);
+
+  const toggleTheme = () => {
+    setTheme((prev) => {
+      const next = prev === 'dark' ? 'light' : 'dark';
+      try {
+        localStorage.setItem('openhr_admin_theme', next);
+      } catch {
+        // ignore storage errors
+      }
+      return next;
+    });
+  };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -74,220 +114,209 @@ export const Login: React.FC = () => {
   };
 
   return (
-    <div className="min-h-screen bg-slate-100 lg:grid lg:grid-cols-[1.05fr_1fr]">
-      {/* Brand panel */}
-      <aside className="relative hidden lg:flex flex-col justify-between overflow-hidden bg-slate-950 px-12 py-12 text-white">
-        <div
-          className="pointer-events-none absolute inset-0 opacity-[0.06]"
-          style={{
-            backgroundImage:
-              'linear-gradient(to right, #ffffff 1px, transparent 1px), linear-gradient(to bottom, #ffffff 1px, transparent 1px)',
-            backgroundSize: '48px 48px',
-          }}
-        />
-        <div className="pointer-events-none absolute -right-32 -top-32 h-96 w-96 rounded-full bg-blue-600/20 blur-3xl" />
+    <div className="relative flex min-h-screen flex-col items-center justify-center bg-muted/40 p-6 md:p-10">
+      {/* Top-right controls */}
+      <div className="fixed right-4 top-4 flex items-center gap-2">
+        <LanguageSwitcher compact />
+        <Button
+          type="button"
+          variant="outline"
+          size="icon"
+          onClick={toggleTheme}
+          aria-label={theme === 'dark' ? tr('Mode terang', 'Light mode') : tr('Mode gelap', 'Dark mode')}
+          title={theme === 'dark' ? tr('Mode terang', 'Light mode') : tr('Mode gelap', 'Dark mode')}
+          className="h-8 w-8"
+        >
+          {theme === 'dark' ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
+        </Button>
+      </div>
 
-        {logoUrl ? (
-          <div className="relative space-y-2.5">
-            <div className="inline-flex items-center rounded-2xl bg-white px-4 py-2.5 shadow-lg shadow-black/20">
-              <img src={logoUrl} alt={companyName} className="h-9 w-auto max-w-[260px] object-contain" />
-            </div>
-            <p className="truncate text-xs text-slate-400">
-              {isCustomCompany ? legalName : tr('Ruang Kerja HR & Payroll', 'HR & Payroll Workspace')}
-            </p>
-          </div>
-        ) : (
-          <div className="relative flex items-center gap-3">
-            <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-blue-600 text-sm font-black tracking-wide shadow-lg shadow-blue-900/40">
-              {initials}
-            </div>
-            <div className="min-w-0">
-              <p className="truncate text-sm font-bold tracking-tight">{companyName}</p>
-              <p className="truncate text-[11px] text-slate-400">
-                {isCustomCompany ? legalName : tr('Ruang Kerja HR & Payroll', 'HR & Payroll Workspace')}
-              </p>
-            </div>
-          </div>
-        )}
-
-        <div className="relative max-w-md" />
-
-        <div className="relative flex items-center gap-2 border-t border-slate-800 pt-4 text-[11px] text-slate-500">
-          <ShieldCheck size={13} className="shrink-0 text-slate-400" />
-          <span>{tr('Hanya untuk personel berwenang · Sesi aman', 'Authorized personnel only · Secure session')}</span>
-        </div>
-      </aside>
-
-      {/* Form panel */}
-      <main className="flex min-h-screen items-center justify-center px-4 py-10 sm:px-8">
-        <div className="w-full max-w-md">
-          {/* Mobile brand header */}
-          <div className="mb-8 flex items-center gap-3 lg:hidden">
-            {logoUrl ? (
-              <img src={logoUrl} alt={companyName} className="h-8 w-auto max-w-[240px] object-contain" />
-            ) : (
-              <>
-                <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-slate-900 text-xs font-black text-white shadow-sm">
-                  {initials}
-                </div>
-                <div className="min-w-0">
-                  <p className="truncate text-sm font-bold text-slate-900">{companyName}</p>
-                  <p className="truncate text-[11px] text-slate-500">
-                    {isCustomCompany ? legalName : tr('Ruang Kerja HR & Payroll', 'HR & Payroll Workspace')}
-                  </p>
-                </div>
-              </>
-            )}
-          </div>
-
-          <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm sm:p-8">
-            <div className="mb-6">
-              <div className="mb-2 flex items-center gap-2 text-[11px] font-semibold uppercase tracking-[0.16em] text-slate-400">
-                <Building2 size={13} />
-                <span>{t.auth.signIn}</span>
+      <div className="flex w-full max-w-sm flex-col gap-6">
+        {/* Brand header */}
+        <div className="flex flex-col items-center gap-2 text-center">
+          {logoUrl ? (
+            <img
+              src={logoUrl}
+              alt={companyName}
+              className="h-10 w-auto max-w-[220px] object-contain"
+            />
+          ) : (
+            <div className="flex items-center gap-2.5">
+              <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-primary text-xs font-bold tracking-wide text-primary-foreground shadow-xs">
+                {initials}
               </div>
-              <h2 className="text-xl font-bold tracking-tight text-slate-900">
-                {tr('Portal Kepegawaian', 'HR Portal')}
-              </h2>
-              <p className="mt-1 text-xs text-slate-500">
-                {tr(
-                  'Masuk dengan email perusahaan atau NIK karyawan.',
-                  'Sign in with your company email or employee ID.'
-                )}
-              </p>
+              <span className="text-base font-semibold tracking-tight text-foreground">
+                {companyName}
+              </span>
             </div>
+          )}
+          <p className="text-xs text-muted-foreground">
+            {isCustomCompany ? legalName : tr('Ruang Kerja HR & Payroll', 'HR & Payroll Workspace')}
+          </p>
+        </div>
 
+        {/* Login card */}
+        <Card className="shadow-sm">
+          <CardHeader className="space-y-1 p-6 pb-4 text-center">
+            <CardTitle className="text-lg font-semibold tracking-tight">
+              {challengeToken
+                ? tr('Verifikasi Dua Langkah', 'Two-Factor Verification')
+                : tr('Masuk ke Portal HR', 'Sign in to HR Portal')}
+            </CardTitle>
+            <CardDescription>
+              {challengeToken
+                ? tr(
+                    'Masukkan kode 6 digit dari aplikasi Authenticator atau kode cadangan.',
+                    'Enter the 6-digit code from your Authenticator app or a backup code.'
+                  )
+                : tr(
+                    'Gunakan email perusahaan atau NIK karyawan Anda.',
+                    'Enter your company email or employee ID below.'
+                  )}
+            </CardDescription>
+          </CardHeader>
+
+          <CardContent className="p-6 pt-2">
             {error && (
-              <div className="mb-4 flex items-start gap-2 rounded-xl border border-rose-200 bg-rose-50 px-3.5 py-3 text-xs text-rose-700">
-                <AlertCircle size={15} className="mt-0.5 shrink-0" />
+              <div
+                role="alert"
+                className="mb-4 flex items-start gap-2 rounded-lg border border-destructive/30 bg-destructive/10 px-3 py-2.5 text-xs text-destructive"
+              >
+                <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
                 <span>{error}</span>
               </div>
             )}
 
-            <form className="space-y-4" onSubmit={handleSubmit}>
+            <form className="grid gap-4" onSubmit={handleSubmit}>
               {challengeToken ? (
-                <div className="space-y-3">
-                  <div className="rounded-xl bg-blue-50 border border-blue-200 px-3.5 py-2.5 text-xs text-blue-800">
-                    {tr(
-                      'Masukkan kode 6 digit dari Authenticator (atau kode cadangan) untuk melanjutkan.',
-                      'Enter the 6-digit code from your Authenticator (or a backup code) to continue.'
-                    )}
-                  </div>
-                  <div>
-                    <label className="mb-1.5 block text-[11px] font-semibold uppercase tracking-wide text-slate-600">
+                <div className="grid gap-3">
+                  <div className="grid gap-2">
+                    <Label htmlFor="totp-code">
                       {tr('Kode Autentikasi (2FA)', '2FA Verification Code')}
-                    </label>
-                    <input
+                    </Label>
+                    <Input
+                      id="totp-code"
                       type="text"
+                      inputMode="numeric"
+                      autoComplete="one-time-code"
                       required
                       autoFocus
                       value={totpCode}
                       onChange={(e) => setTotpCode(e.target.value)}
                       placeholder="123456"
-                      className="w-full rounded-xl border border-slate-300 bg-white py-2.5 px-3.5 text-center font-mono text-base tracking-[0.25em] text-slate-900 focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/20"
+                      className="h-10 text-center font-mono text-base tracking-[0.25em]"
                     />
                   </div>
-                  <button
+                  <Button
                     type="button"
+                    variant="ghost"
+                    size="sm"
                     onClick={() => {
                       setChallengeToken(null);
                       setTotpCode('');
                       setError(null);
                     }}
-                    className="text-xs font-semibold text-slate-500 hover:text-slate-700 cursor-pointer"
+                    className="justify-start px-0 text-muted-foreground hover:bg-transparent hover:text-foreground"
                   >
-                    {tr('← Kembali ke login', '← Back to sign in')}
-                  </button>
+                    <ArrowLeft className="h-3.5 w-3.5" />
+                    <span>{tr('Kembali ke login', 'Back to sign in')}</span>
+                  </Button>
                 </div>
               ) : (
                 <>
-                  <div>
-                    <label className="mb-1.5 block text-[11px] font-semibold uppercase tracking-wide text-slate-600">
+                  <div className="grid gap-2">
+                    <Label htmlFor="login-email">
                       {tr(`${t.auth.email} / NIK`, `${t.auth.email} / Employee ID`)}
-                    </label>
-                    <div className="relative">
-                      <Mail size={15} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
-                      <input
-                        type="text"
-                        required
-                        value={email}
-                        onChange={(e) => setEmail(e.target.value)}
-                        placeholder={tr('nama@perusahaan.id atau EMP001', 'name@company.com or EMP001')}
-                        className="w-full rounded-xl border border-slate-300 bg-white py-2.5 pl-9 pr-3.5 text-sm text-slate-900 placeholder:text-slate-400 focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/20"
-                      />
-                    </div>
+                    </Label>
+                    <Input
+                      id="login-email"
+                      type="text"
+                      autoComplete="username"
+                      required
+                      value={email}
+                      onChange={(e) => setEmail(e.target.value)}
+                      placeholder={tr('nama@perusahaan.id atau EMP001', 'name@company.com or EMP001')}
+                    />
                   </div>
 
-                  <div>
-                    <div className="mb-1.5 flex items-center justify-between">
-                      <label className="block text-[11px] font-semibold uppercase tracking-wide text-slate-600">
-                        {t.auth.password}
-                      </label>
-                      <Link to="/reset-password" className="text-[11px] font-medium text-blue-600 hover:underline">
+                  <div className="grid gap-2">
+                    <div className="flex items-center justify-between">
+                      <Label htmlFor="login-password">{t.auth.password}</Label>
+                      <Link
+                        to="/reset-password"
+                        className="text-xs text-muted-foreground underline-offset-4 hover:text-foreground hover:underline"
+                      >
                         {t.auth.forgotPassword}
                       </Link>
                     </div>
-                    <div className="relative">
-                      <LockKeyhole size={15} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
-                      <input
-                        type="password"
-                        required
-                        value={password}
-                        onChange={(e) => setPassword(e.target.value)}
-                        placeholder="••••••••"
-                        className="w-full rounded-xl border border-slate-300 bg-white py-2.5 pl-9 pr-3.5 text-sm text-slate-900 placeholder:text-slate-400 focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/20"
-                      />
-                    </div>
+                    <Input
+                      id="login-password"
+                      type="password"
+                      autoComplete="current-password"
+                      required
+                      value={password}
+                      onChange={(e) => setPassword(e.target.value)}
+                      placeholder="••••••••"
+                    />
                   </div>
                 </>
               )}
 
-              <button
-                type="submit"
-                disabled={loading}
-                className="flex w-full items-center justify-center gap-2 rounded-xl bg-slate-900 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-slate-800 focus:outline-none focus:ring-2 focus:ring-slate-900/20 disabled:opacity-50 cursor-pointer"
-              >
-                <LogIn size={16} />
+              <Button type="submit" disabled={loading} className="w-full">
+                {loading && <Loader2 className="h-4 w-4 animate-spin" />}
                 <span>{loading ? t.auth.loggingIn : t.auth.signIn}</span>
-              </button>
+              </Button>
             </form>
 
-            <div className="mt-5 flex items-center justify-between border-t border-slate-100 pt-4 text-[11px] text-slate-500">
-              <button
-                type="button"
-                onClick={() => setQrOpen(true)}
-                className="inline-flex items-center gap-1.5 font-semibold text-blue-600 hover:text-blue-700 cursor-pointer"
-              >
-                <QrCode size={14} />
-                <span>{tr('Hubungkan App Android (QR)', 'Connect Android App (QR)')}</span>
-              </button>
-              <LanguageSwitcher compact />
+            <div className="relative my-5">
+              <div className="absolute inset-0 flex items-center">
+                <span className="w-full border-t border-border" />
+              </div>
+              <div className="relative flex justify-center text-[11px] uppercase">
+                <span className="bg-card px-2 text-muted-foreground">
+                  {tr('Aplikasi Mobile', 'Mobile App')}
+                </span>
+              </div>
             </div>
 
-            {import.meta.env.DEV && (
-              <div className="mt-5 border-t border-slate-200 pt-4">
-                <button
-                  type="button"
-                  onClick={() => handleQuickLogin('admin@openhr.id')}
-                  className="flex w-full items-center justify-center gap-2 rounded-xl border border-blue-200 bg-blue-50 px-4 py-2.5 text-xs font-semibold text-blue-900 transition hover:bg-blue-100 cursor-pointer"
-                >
-                  <ShieldCheck size={15} className="text-blue-600" />
-                  <span>{tr('Login Dev', 'Dev Login')} · <strong className="font-mono">admin@openhr.id</strong></span>
-                </button>
-              </div>
-            )}
-          </div>
+            <div className="grid gap-2">
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => setQrOpen(true)}
+                className="w-full"
+              >
+                <QrCode className="h-4 w-4" />
+                <span>{tr('Hubungkan App Android (QR)', 'Connect Android App (QR)')}</span>
+              </Button>
 
-          <p className="mt-6 text-center text-[11px] leading-relaxed text-slate-400">
-            © {new Date().getFullYear()} {isCustomCompany ? legalName : tr('HR & Payroll', 'HR & Payroll')}.
-            <br />
-            {tr(
-              'Akses hanya untuk personel yang berwenang.',
-              'Access is restricted to authorized personnel only.'
-            )}
-          </p>
-        </div>
-      </main>
+              {import.meta.env.DEV && (
+                <Button
+                  type="button"
+                  variant="secondary"
+                  onClick={() => handleQuickLogin('admin@openhr.id')}
+                  disabled={loading}
+                  className="w-full"
+                >
+                  <ShieldCheck className="h-4 w-4" />
+                  <span>
+                    {tr('Login Dev', 'Dev Login')} · <strong className="font-mono">admin@openhr.id</strong>
+                  </span>
+                </Button>
+              )}
+            </div>
+          </CardContent>
+        </Card>
+
+        {/* Footer */}
+        <p className="text-balance text-center text-[11px] leading-relaxed text-muted-foreground">
+          © {new Date().getFullYear()} {isCustomCompany ? legalName : 'HR & Payroll'}.{' '}
+          {tr(
+            'Akses hanya untuk personel berwenang.',
+            'Authorized personnel only.'
+          )}
+        </p>
+      </div>
 
       <ConnectAndroidQrModal open={qrOpen} onClose={() => setQrOpen(false)} />
     </div>
