@@ -361,3 +361,137 @@ a,
   border-color: #71717a;
   box-shadow: 0 0 0 2px rgba(24, 24, 27, 0.1);
 }
+
+/* Admin-only Dark Mode (activated via html.admin-dark, never applied on ESS /app) */
+html.admin-dark {
+  color-scheme: dark;
+  --color-background: #09090b;
+  --color-foreground: #fafafa;
+  --color-card: #111114;
+  --color-card-foreground: #fafafa;
+  --color-popover: #141418;
+  --color-popover-foreground: #fafafa;
+  --color-secondary: #1c1c21;
+  --color-secondary-foreground: #fafafa;
+  --color-border: #27272a;
+  --color-input: #27272a;
+  --color-muted: #18181b;
+  --color-muted-foreground: #a1a1aa;
+  --color-accent: #1f1f24;
+  --color-accent-foreground: #fafafa;
+  --color-primary: #fafafa;
+  --color-primary-foreground: #09090b;
+  --color-ring: #d4d4d8;
+}
+
+html.admin-dark body,
+html.admin-dark .admin-root {
+  background-color: #09090b !important;
+  color: #fafafa;
+}
+
+html.admin-dark .admin-sidebar {
+  background-color: #111113 !important;
+  border-color: #27272a !important;
+  color: #e4e4e7 !important;
+}
+
+html.admin-dark .admin-topbar {
+  background-color: rgba(9, 9, 11, 0.9) !important;
+  border-color: #27272a !important;
+}
+
+html.admin-dark .admin-shell .bg-white,
+html.admin-dark .admin-sidebar .bg-white,
+html.admin-dark [role='dialog'].bg-card,
+html.admin-dark [role='menu'] {
+  background-color: #111114 !important;
+}
+
+html.admin-dark .admin-shell .bg-slate-50,
+html.admin-dark .admin-shell .bg-zinc-50,
+html.admin-dark .admin-shell .bg-slate-50\/80,
+html.admin-dark .admin-shell .bg-zinc-50\/80,
+html.admin-dark .admin-shell .bg-zinc-100,
+html.admin-dark .admin-shell .bg-slate-100,
+html.admin-dark .admin-shell .bg-zinc-100\/90,
+html.admin-dark .admin-sidebar .bg-zinc-100,
+html.admin-dark .admin-sidebar .bg-zinc-100\/70 {
+  background-color: #18181b !important;
+}
+
+html.admin-dark .admin-sidebar .hover\:bg-zinc-100:hover,
+html.admin-dark .admin-sidebar .hover\:bg-zinc-100\/80:hover,
+html.admin-dark .admin-sidebar .hover\:bg-zinc-100\/70:hover,
+html.admin-dark .admin-topbar .hover\:bg-zinc-100:hover,
+html.admin-dark .admin-shell .hover\:bg-slate-50:hover,
+html.admin-dark .admin-shell .hover\:bg-zinc-50:hover,
+html.admin-dark .admin-shell .hover\:bg-slate-100:hover {
+  background-color: #27272a !important;
+}
+
+html.admin-dark .admin-shell .border-slate-200,
+html.admin-dark .admin-shell .border-slate-200\/80,
+html.admin-dark .admin-shell .border-slate-300,
+html.admin-dark .admin-shell .border-slate-100,
+html.admin-dark .admin-shell .border-zinc-200,
+html.admin-dark .admin-shell .border-zinc-200\/80,
+html.admin-dark .admin-shell .border-zinc-200\/90,
+html.admin-dark .admin-shell .border-zinc-100,
+html.admin-dark .admin-sidebar .border-zinc-200,
+html.admin-dark .admin-sidebar .border-zinc-200\/70,
+html.admin-dark .admin-topbar .border-zinc-200 {
+  border-color: #27272a !important;
+}
+
+html.admin-dark .admin-shell .divide-slate-100 > :not([hidden]) ~ :not([hidden]),
+html.admin-dark .admin-shell .divide-zinc-100 > :not([hidden]) ~ :not([hidden]) {
+  border-color: #27272a !important;
+}
+
+html.admin-dark .admin-shell .text-slate-900,
+html.admin-dark .admin-shell .text-zinc-950,
+html.admin-dark .admin-shell .text-zinc-900,
+html.admin-dark .admin-sidebar .text-zinc-950,
+html.admin-dark .admin-sidebar .text-zinc-900,
+html.admin-dark .admin-topbar .text-zinc-950 {
+  color: #fafafa !important;
+}
+
+html.admin-dark .admin-shell .text-slate-800,
+html.admin-dark .admin-shell .text-slate-700,
+html.admin-dark .admin-shell .text-zinc-800,
+html.admin-dark .admin-shell .text-zinc-700,
+html.admin-dark .admin-sidebar .text-zinc-700 {
+  color: #e4e4e7 !important;
+}
+
+html.admin-dark .admin-shell .text-slate-600,
+html.admin-dark .admin-shell .text-slate-500,
+html.admin-dark .admin-shell .text-zinc-600,
+html.admin-dark .admin-shell .text-zinc-500,
+html.admin-dark .admin-sidebar .text-zinc-600,
+html.admin-dark .admin-sidebar .text-zinc-500 {
+  color: #a1a1aa !important;
+}
+
+html.admin-dark .admin-shell input:not([type='checkbox']):not([type='radio']):not([type='range']):not([type='file']):not([type='color']),
+html.admin-dark .admin-shell select,
+html.admin-dark .admin-shell textarea {
+  background-color: #18181b !important;
+  color: #fafafa !important;
+  border-color: #27272a !important;
+}
+
+html.admin-dark .admin-shell input:not([type='checkbox']):not([type='radio']):not([type='range']):not([type='file']):not([type='color']):focus,
+html.admin-dark .admin-shell select:focus,
+html.admin-dark .admin-shell textarea:focus {
+  border-color: #52525b !important;
+  box-shadow: 0 0 0 2px rgba(250, 250, 250, 0.12);
+}
+
+html.admin-dark .admin-shell .bg-zinc-900,
+html.admin-dark .admin-shell .bg-slate-900 {
+  background-color: #fafafa !important;
+  color: #09090b !important;
+}

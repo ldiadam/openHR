@@ -43,6 +43,8 @@ import {
   PanelLeft,
   ChevronsUpDown,
   Globe,
+  Sun,
+  Moon,
 } from 'lucide-react';
 import {
   DropdownMenu,
@@ -76,11 +78,38 @@ export const Layout: React.FC<{ children: React.ReactNode }> = ({ children }) =>
   const navigate = useNavigate();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
+  const [adminTheme, setAdminTheme] = useState<'light' | 'dark'>(() => {
+    try {
+      return localStorage.getItem('openhr_admin_theme') === 'dark' ? 'dark' : 'light';
+    } catch {
+      return 'light';
+    }
+  });
   const [navSearch, setNavSearch] = useState('');
   const [commandOpen, setCommandOpen] = useState(false);
   const [sidebarMode, setSidebarMode] = useState<'admin' | 'ess'>(() =>
     location.pathname.startsWith('/app') ? 'ess' : 'admin'
   );
+
+  useEffect(() => {
+    const applyDark = !isEmployee && !location.pathname.startsWith('/app') && adminTheme === 'dark';
+    document.documentElement.classList.toggle('admin-dark', applyDark);
+    return () => {
+      document.documentElement.classList.remove('admin-dark');
+    };
+  }, [isEmployee, location.pathname, adminTheme]);
+
+  const toggleAdminTheme = () => {
+    setAdminTheme((prev) => {
+      const next = prev === 'dark' ? 'light' : 'dark';
+      try {
+        localStorage.setItem('openhr_admin_theme', next);
+      } catch {
+        // ignore storage errors
+      }
+      return next;
+    });
+  };
 
   useEffect(() => {
     if (isEmployee) return;
@@ -418,7 +447,7 @@ export const Layout: React.FC<{ children: React.ReactNode }> = ({ children }) =>
       className={
         isEmployee
           ? 'min-h-screen bg-slate-100 flex flex-col items-center ess-no-select overscroll-y-none'
-          : 'min-h-screen bg-zinc-50/60 flex flex-col md:flex-row overscroll-y-none'
+          : 'admin-root min-h-screen bg-zinc-50/60 flex flex-col md:flex-row overscroll-y-none'
       }
     >
       {/* Offline Alert Bar */}
@@ -450,7 +479,7 @@ export const Layout: React.FC<{ children: React.ReactNode }> = ({ children }) =>
       {/* Desktop Sidebar — shadcn sidebar-07 (collapsible icon rail + nested tree + user dropdown) */}
       {!isEmployee && (
         <aside
-          className={`hidden md:flex flex-col shrink-0 sticky top-0 h-screen bg-white text-zinc-700 border-r border-zinc-200/90 transition-all duration-200 ${
+          className={`admin-sidebar hidden md:flex flex-col shrink-0 sticky top-0 h-screen bg-white text-zinc-700 border-r border-zinc-200/90 transition-all duration-200 ${
             sidebarCollapsed ? 'w-14' : 'w-64'
           }`}
         >
@@ -566,6 +595,14 @@ export const Layout: React.FC<{ children: React.ReactNode }> = ({ children }) =>
                   </div>
                 </DropdownMenuLabel>
                 <DropdownMenuSeparator />
+                <DropdownMenuItem onClick={toggleAdminTheme}>
+                  {adminTheme === 'dark' ? (
+                    <Sun size={14} className="mr-2 text-amber-400" />
+                  ) : (
+                    <Moon size={14} className="mr-2 text-zinc-500" />
+                  )}
+                  <span>{adminTheme === 'dark' ? tr('Mode Terang', 'Light Mode') : tr('Mode Gelap', 'Dark Mode')}</span>
+                </DropdownMenuItem>
                 <DropdownMenuItem onClick={() => setLang(lang === 'id' ? 'en' : 'id')}>
                   <Globe size={14} className="mr-2 text-zinc-500" />
                   <span>{lang === 'id' ? 'Switch to English' : 'Ganti ke Bahasa Indonesia'}</span>
@@ -681,7 +718,7 @@ export const Layout: React.FC<{ children: React.ReactNode }> = ({ children }) =>
           } md:pt-0`}
         >
           {!location.pathname.startsWith('/app') && (
-            <div className="hidden md:flex h-14 items-center justify-between border-b border-zinc-200/80 bg-white/95 backdrop-blur-sm px-6 sticky top-0 z-30">
+            <div className="admin-topbar hidden md:flex h-14 items-center justify-between border-b border-zinc-200/80 bg-white/95 backdrop-blur-sm px-6 sticky top-0 z-30">
               <div className="flex items-center gap-2.5 min-w-0">
                 <button
                   type="button"
@@ -698,7 +735,7 @@ export const Layout: React.FC<{ children: React.ReactNode }> = ({ children }) =>
                   {adminNav.find((item) => isNavActive(item.path))?.name || t.nav.dashboard}
                 </span>
               </div>
-              <div className="flex items-center gap-3">
+              <div className="flex items-center gap-2">
                 <button
                   type="button"
                   onClick={() => setCommandOpen(true)}
@@ -711,6 +748,15 @@ export const Layout: React.FC<{ children: React.ReactNode }> = ({ children }) =>
                   <kbd className="rounded border border-zinc-200 bg-white px-1.5 py-0.5 text-[10px] font-mono text-zinc-500">
                     Ctrl K
                   </kbd>
+                </button>
+                <button
+                  type="button"
+                  onClick={toggleAdminTheme}
+                  className="inline-flex h-8 w-8 items-center justify-center rounded-md border border-zinc-200 bg-white text-zinc-600 hover:bg-zinc-100 hover:text-zinc-950 transition cursor-pointer"
+                  title={adminTheme === 'dark' ? tr('Ganti ke Mode Terang', 'Switch to Light Mode') : tr('Ganti ke Mode Gelap', 'Switch to Dark Mode')}
+                  aria-label="Toggle theme"
+                >
+                  {adminTheme === 'dark' ? <Sun size={15} className="text-amber-400" /> : <Moon size={15} />}
                 </button>
               </div>
             </div>
