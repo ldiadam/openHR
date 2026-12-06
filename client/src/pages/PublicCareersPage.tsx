@@ -5,22 +5,62 @@ import {
   Building2,
   Upload,
   CheckCircle2,
-  X,
   Search,
-  Send,
   RefreshCw,
   ShieldCheck,
-  ArrowRight,
   Clock,
   Users,
   Mail,
   KeyRound,
+  Copy,
+  Check,
+  Sun,
+  Moon,
+  Loader2,
+  FileText,
 } from 'lucide-react';
 import { API_BASE } from '../api';
 import { useLanguage } from '../context/LanguageContext';
+import { Button } from '../components/ui/button';
+import { Input } from '../components/ui/input';
+import { Label } from '../components/ui/label';
+import { Textarea } from '../components/ui/textarea';
+import { Badge } from '../components/ui/badge';
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from '../components/ui/dialog';
+import { Tabs, TabsList, TabsTrigger } from '../components/ui/tabs';
+
+function readInitialTheme(): 'light' | 'dark' {
+  try {
+    const saved = localStorage.getItem('openhr_admin_theme');
+    if (saved === 'dark' || saved === 'light') return saved;
+    if (typeof window !== 'undefined' && window.matchMedia?.('(prefers-color-scheme: dark)').matches) {
+      return 'dark';
+    }
+  } catch {
+    // ignore storage errors
+  }
+  return 'light';
+}
+
+function getInitials(name: string): string {
+  const words = name
+    .replace(/^(PT|CV|UD|TBK|NV|FIRMA)\.?\s+/i, '')
+    .trim()
+    .split(/\s+/)
+    .filter(Boolean);
+  if (words.length >= 2) return (words[0][0] + words[1][0]).toUpperCase();
+  return (name.trim().slice(0, 2) || 'HR').toUpperCase();
+}
 
 export const PublicCareersPage: React.FC = () => {
   const { tr, lang, setLang } = useLanguage();
+  const [theme, setTheme] = useState<'light' | 'dark'>(readInitialTheme);
   const [company, setCompany] = useState<any | null>(null);
   const [jobs, setJobs] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
@@ -44,6 +84,8 @@ export const PublicCareersPage: React.FC = () => {
   const [submitErr, setSubmitErr] = useState('');
   const [submittedJobTitle, setSubmittedJobTitle] = useState('');
   const [submittedTrackingCode, setSubmittedTrackingCode] = useState('');
+  const [copiedCode, setCopiedCode] = useState(false);
+  const [copiedRoleLink, setCopiedRoleLink] = useState(false);
 
   // Track Application modal
   const [showTrack, setShowTrack] = useState(false);
@@ -54,6 +96,22 @@ export const PublicCareersPage: React.FC = () => {
   const [trackMsg, setTrackMsg] = useState('');
   const [trackErr, setTrackErr] = useState('');
   const [trackLoading, setTrackLoading] = useState(false);
+
+  useEffect(() => {
+    document.documentElement.classList.toggle('admin-dark', theme === 'dark');
+  }, [theme]);
+
+  const toggleTheme = () => {
+    setTheme((prev) => {
+      const next = prev === 'dark' ? 'light' : 'dark';
+      try {
+        localStorage.setItem('openhr_admin_theme', next);
+      } catch {
+        // ignore storage errors
+      }
+      return next;
+    });
+  };
 
   useEffect(() => {
     const load = async () => {
@@ -71,7 +129,10 @@ export const PublicCareersPage: React.FC = () => {
         const requestedJobId = new URLSearchParams(window.location.search).get('job');
         if (requestedJobId) {
           const matched = loadedJobs.find((j: any) => String(j.id) === requestedJobId);
-          if (matched) setSelectedJob(matched);
+          if (matched) {
+            setSelectedJob(matched);
+            loadCaptcha();
+          }
         }
       } catch {
         setClosedMessage(tr('Gagal memuat daftar lowongan.', 'Failed to load job openings.'));
@@ -102,7 +163,7 @@ export const PublicCareersPage: React.FC = () => {
   const formatEmploymentType = (type: string) => {
     switch (type) {
       case 'PKWTT':
-        return tr('Penuh Waktu (Tetap)', 'Full-Time');
+        return tr('Penuh Waktu', 'Full-Time');
       case 'PKWT':
         return tr('Kontrak', 'Contract');
       case 'probation':
@@ -151,6 +212,9 @@ export const PublicCareersPage: React.FC = () => {
       .filter(Boolean);
 
   const departments = Array.from(new Set(jobs.map((j) => j.department_name).filter(Boolean))) as string[];
+  const branches = Array.from(new Set(jobs.map((j) => j.branch_name).filter(Boolean))) as string[];
+  const workModes = Array.from(new Set(jobs.map((j) => j.work_mode).filter(Boolean))) as string[];
+
   const q = search.trim().toLowerCase();
   const filteredJobs = jobs.filter((j) => {
     if (deptFilter !== 'all' && j.department_name !== deptFilter) return false;
@@ -189,7 +253,32 @@ export const PublicCareersPage: React.FC = () => {
     setResumeFile(null);
     setHoneypot('');
     setSubmitErr('');
+    setCopiedRoleLink(false);
     loadCaptcha();
+  };
+
+  const handleCopyTrackingCode = async () => {
+    if (!submittedTrackingCode) return;
+    try {
+      await navigator.clipboard.writeText(submittedTrackingCode);
+      setCopiedCode(true);
+      setTimeout(() => setCopiedCode(false), 2000);
+    } catch {
+      // ignore clipboard errors
+    }
+  };
+
+  const handleCopyRoleLink = async () => {
+    if (!selectedJob) return;
+    try {
+      const url = new URL(window.location.href);
+      url.searchParams.set('job', String(selectedJob.id));
+      await navigator.clipboard.writeText(url.toString());
+      setCopiedRoleLink(true);
+      setTimeout(() => setCopiedRoleLink(false), 2000);
+    } catch {
+      // ignore clipboard errors
+    }
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -222,6 +311,7 @@ export const PublicCareersPage: React.FC = () => {
       setSubmittedJobTitle(selectedJob.title);
       setSubmittedTrackingCode(data.tracking_code || '');
       setSelectedJob(null);
+      window.scrollTo({ top: 0, behavior: 'smooth' });
     } catch (err: any) {
       setSubmitErr(err.message);
     } finally {
@@ -296,180 +386,273 @@ export const PublicCareersPage: React.FC = () => {
   };
 
   const companyName = company?.name || '';
+  const legalName = company?.legal_name || '';
+  const hasActiveFilters = Boolean(search.trim() || deptFilter !== 'all' || workModeFilter !== 'all');
 
   return (
-    <div className="min-h-screen flex flex-col bg-slate-50 text-slate-900">
-      {/* Top Navbar */}
-      <header className="sticky top-0 z-30 border-b border-slate-200/80 bg-white/90 backdrop-blur">
-        <div className="mx-auto flex max-w-6xl items-center justify-between px-4 py-3.5 sm:px-6">
+    <div className="min-h-screen flex flex-col bg-background text-foreground">
+      {/* Top Bar */}
+      <header className="sticky top-0 z-30 border-b border-border bg-background/95 backdrop-blur-xs">
+        <div className="mx-auto flex h-16 max-w-5xl items-center justify-between gap-4 px-4 sm:px-6">
           {loading ? (
             <div className="flex items-center gap-3">
-              <div className="h-9 w-9 animate-pulse rounded-xl bg-slate-200" />
+              <div className="h-8 w-8 animate-pulse rounded-md bg-muted" />
               <div className="space-y-1.5">
-                <div className="h-3.5 w-32 animate-pulse rounded bg-slate-200" />
-                <div className="h-2.5 w-20 animate-pulse rounded bg-slate-100" />
+                <div className="h-3.5 w-28 animate-pulse rounded bg-muted" />
+                <div className="h-2.5 w-20 animate-pulse rounded bg-muted" />
               </div>
             </div>
           ) : (
-            <div className="flex items-center gap-3">
+            <div className="flex min-w-0 items-center gap-3">
               {company?.logo_url ? (
                 <img
                   src={company.logo_url}
                   alt={companyName || 'Company'}
-                  className="h-9 w-9 rounded-xl border border-slate-200 object-contain bg-white p-0.5"
+                  className="h-8 w-auto max-w-[160px] object-contain"
                 />
               ) : (
-                <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-gradient-to-br from-blue-600 to-indigo-600 text-white shadow-sm">
-                  <Briefcase size={17} />
+                <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-md bg-primary text-xs font-bold tracking-tight text-primary-foreground">
+                  {getInitials(companyName || 'HR')}
                 </div>
               )}
-              <div>
-                <div className="text-sm font-black tracking-tight text-slate-900">{companyName || tr('Karir', 'Careers')}</div>
-                <div className="text-[11px] font-medium text-slate-500">{tr('Portal Karir', 'Careers Portal')}</div>
+              <div className="min-w-0">
+                <div className="truncate text-sm font-semibold tracking-tight text-foreground">
+                  {companyName || tr('Karir', 'Careers')}
+                </div>
+                <div className="truncate text-[11px] text-muted-foreground">
+                  {tr('Portal Rekrutmen', 'Careers')}
+                </div>
               </div>
             </div>
           )}
 
-          <div className="flex items-center gap-2.5">
+          <div className="flex shrink-0 items-center gap-2">
             {!closedMessage && (
-              <button
-                type="button"
-                onClick={openTrackModal}
-                className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-xs font-bold text-slate-700 hover:bg-slate-50 transition"
-              >
-                <Search size={13} /> {tr('Pantau Lamaran', 'Track Application')}
-              </button>
+              <Button type="button" variant="outline" size="sm" onClick={openTrackModal}>
+                <Search className="h-3.5 w-3.5" />
+                <span className="hidden sm:inline">{tr('Pantau Lamaran', 'Track application')}</span>
+                <span className="sm:hidden">{tr('Pantau', 'Track')}</span>
+              </Button>
             )}
-            <div className="flex items-center gap-0.5 rounded-xl border border-slate-200 bg-slate-100 p-0.5 text-[11px] font-bold">
+
+            <div className="inline-flex items-center rounded-lg border border-border bg-muted/60 p-0.5 text-[11px] font-medium">
               <button
                 type="button"
                 onClick={() => setLang('id')}
-                className={`rounded-lg px-2.5 py-1 transition ${lang === 'id' ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-500'}`}
+                className={`rounded-md px-2 py-1 transition-colors cursor-pointer ${
+                  lang === 'id' ? 'bg-background text-foreground shadow-2xs' : 'text-muted-foreground hover:text-foreground'
+                }`}
               >
                 ID
               </button>
               <button
                 type="button"
                 onClick={() => setLang('en')}
-                className={`rounded-lg px-2.5 py-1 transition ${lang === 'en' ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-500'}`}
+                className={`rounded-md px-2 py-1 transition-colors cursor-pointer ${
+                  lang === 'en' ? 'bg-background text-foreground shadow-2xs' : 'text-muted-foreground hover:text-foreground'
+                }`}
               >
                 EN
               </button>
             </div>
+
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon"
+              onClick={toggleTheme}
+              aria-label={theme === 'dark' ? tr('Mode terang', 'Light mode') : tr('Mode gelap', 'Dark mode')}
+              title={theme === 'dark' ? tr('Mode terang', 'Light mode') : tr('Mode gelap', 'Dark mode')}
+              className="h-8 w-8"
+            >
+              {theme === 'dark' ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
+            </Button>
           </div>
         </div>
       </header>
 
-      {/* Hero Section */}
-      <section className="relative overflow-hidden border-b border-slate-200 bg-gradient-to-br from-slate-900 via-slate-900 to-blue-950 text-white">
-        <div className="absolute inset-0 bg-[radial-gradient(circle_at_top_right,rgba(59,130,246,0.22),transparent_55%)]" />
-        <div className="relative mx-auto max-w-6xl px-4 py-12 sm:px-6 sm:py-16">
+      {/* Editorial Hero */}
+      <section className="border-b border-border bg-muted/25">
+        <div className="mx-auto max-w-5xl px-4 py-12 sm:px-6 sm:py-16">
           {loading ? (
-            <div className="space-y-4">
-              <div className="h-9 w-80 max-w-full animate-pulse rounded-xl bg-white/15" />
-              <div className="h-4 w-96 max-w-full animate-pulse rounded bg-white/10" />
-              <div className="mt-7 h-14 w-full animate-pulse rounded-2xl bg-white/10" />
+            <div className="grid grid-cols-1 gap-8 lg:grid-cols-12">
+              <div className="space-y-3 lg:col-span-8">
+                <div className="h-9 w-72 max-w-full animate-pulse rounded-md bg-muted" />
+                <div className="h-4 w-full max-w-lg animate-pulse rounded bg-muted" />
+                <div className="h-4 w-4/5 max-w-md animate-pulse rounded bg-muted" />
+              </div>
+              <div className="space-y-3 lg:col-span-4">
+                <div className="h-24 animate-pulse rounded-lg bg-muted" />
+              </div>
             </div>
           ) : (
-            <>
-              <h1 className="max-w-2xl text-2xl font-black tracking-tight sm:text-4xl">
-                {companyName
-                  ? tr(`Berkembang Bersama ${companyName}`, `Build Your Career at ${companyName}`)
-                  : tr('Berkembang Bersama Kami', 'Build Your Career With Us')}
-              </h1>
-              <p className="mt-2.5 max-w-xl text-sm leading-relaxed text-slate-300">
-                {tr(
-                  'Temukan peran yang sesuai dengan keahlian Anda dan kirimkan lamaran langsung secara online dalam hitungan menit.',
-                  'Explore open roles across our teams and submit your application directly online in minutes.'
-                )}
-              </p>
+            <div className="grid grid-cols-1 gap-8 lg:grid-cols-12 lg:items-end">
+              <div className="lg:col-span-8">
+                <h1 className="text-3xl font-bold tracking-tight text-foreground sm:text-4xl">
+                  {companyName
+                    ? tr(`Lowongan kerja di ${companyName}`, `Open positions at ${companyName}`)
+                    : tr('Lowongan kerja tersedia', 'Open positions')}
+                </h1>
+                <p className="mt-3 max-w-xl text-sm leading-relaxed text-muted-foreground sm:text-base">
+                  {tr(
+                    'Lihat posisi yang tersedia di bawah dan kirim CV Anda langsung ke tim rekrutmen kami. Setiap lamaran mendapat kode pelacakan untuk memantau status kapan saja.',
+                    'Review the roles below and send your CV directly to our hiring team. Every application receives a tracking code so you can check your status anytime.'
+                  )}
+                </p>
+              </div>
 
               {!closedMessage && (
-                <div className="mt-7 flex flex-col gap-2.5 rounded-2xl border border-white/15 bg-white/10 p-2 backdrop-blur-md sm:flex-row sm:items-center">
-                  <div className="relative flex-1">
-                    <Search size={15} className="absolute left-3.5 top-3 text-slate-300" />
-                    <input
-                      value={search}
-                      onChange={(e) => setSearch(e.target.value)}
-                      placeholder={tr('Cari posisi, departemen, atau lokasi...', 'Search role, department, or location...')}
-                      className="w-full rounded-xl bg-white/95 py-2.5 pl-10 pr-4 text-xs font-medium text-slate-900 placeholder:text-slate-400 focus:outline-none"
-                    />
-                  </div>
-                  <div className="flex flex-wrap gap-2">
-                    {departments.length > 0 && (
-                      <select
-                        value={deptFilter}
-                        onChange={(e) => setDeptFilter(e.target.value)}
-                        className="rounded-xl bg-white/95 px-3 py-2.5 text-xs font-semibold text-slate-800 focus:outline-none"
-                      >
-                        <option value="all">{tr('Semua Departemen', 'All Departments')}</option>
-                        {departments.map((d) => (
-                          <option key={d} value={d}>{d}</option>
-                        ))}
-                      </select>
-                    )}
-                    <select
-                      value={workModeFilter}
-                      onChange={(e) => setWorkModeFilter(e.target.value)}
-                      className="rounded-xl bg-white/95 px-3 py-2.5 text-xs font-semibold text-slate-800 focus:outline-none"
-                    >
-                      <option value="all">{tr('Semua Sistem Kerja', 'All Work Modes')}</option>
-                      <option value="onsite">On-site</option>
-                      <option value="hybrid">Hybrid</option>
-                      <option value="remote">Remote</option>
-                    </select>
-                  </div>
+                <div className="lg:col-span-4">
+                  <dl className="divide-y divide-border rounded-lg border border-border bg-card px-4 py-1 text-xs">
+                    <div className="flex items-center justify-between py-2.5">
+                      <dt className="text-muted-foreground">{tr('Posisi terbuka', 'Open roles')}</dt>
+                      <dd className="font-mono font-semibold tabular-nums text-foreground">{jobs.length}</dd>
+                    </div>
+                    <div className="flex items-center justify-between py-2.5">
+                      <dt className="text-muted-foreground">{tr('Departemen', 'Departments')}</dt>
+                      <dd className="font-mono font-semibold tabular-nums text-foreground">{departments.length}</dd>
+                    </div>
+                    <div className="flex items-center justify-between gap-4 py-2.5">
+                      <dt className="shrink-0 text-muted-foreground">{tr('Lokasi', 'Locations')}</dt>
+                      <dd className="truncate font-medium text-foreground">
+                        {branches.length > 0 ? branches.join(', ') : tr('Kantor Pusat', 'Head Office')}
+                      </dd>
+                    </div>
+                  </dl>
                 </div>
               )}
-            </>
+            </div>
           )}
         </div>
       </section>
 
       {/* Main Content */}
-      <main className="mx-auto w-full max-w-6xl flex-1 space-y-6 px-4 py-8 sm:px-6">
+      <main className="mx-auto w-full max-w-5xl flex-1 px-4 py-10 sm:px-6">
+        {/* Submission Confirmation Banner */}
         {submittedJobTitle && (
-          <div className="flex items-start gap-3 rounded-2xl border border-emerald-200 bg-emerald-50 p-4 text-xs text-emerald-900 shadow-sm">
-            <CheckCircle2 size={18} className="mt-0.5 shrink-0 text-emerald-600" />
-            <div>
-              <div className="font-black">
-                {tr('Lamaran Anda berhasil dikirim!', 'Your application has been submitted!')}
+          <div
+            role="status"
+            className="mb-8 flex flex-col gap-3 rounded-lg border border-emerald-500/30 bg-emerald-500/10 p-4 text-sm sm:flex-row sm:items-start sm:justify-between"
+          >
+            <div className="flex items-start gap-3">
+              <CheckCircle2 className="mt-0.5 h-5 w-5 shrink-0 text-emerald-600 dark:text-emerald-400" />
+              <div className="space-y-1">
+                <p className="font-semibold text-foreground">
+                  {tr('Lamaran Anda berhasil dikirim.', 'Your application has been submitted.')}
+                </p>
+                <p className="text-xs leading-relaxed text-muted-foreground">
+                  {tr(
+                    `Terima kasih telah melamar untuk posisi "${submittedJobTitle}". Tim HR kami akan meninjau berkas Anda dan menghubungi melalui email atau WhatsApp.`,
+                    `Thank you for applying for "${submittedJobTitle}". Our HR team will review your details and follow up by email or phone.`
+                  )}
+                </p>
               </div>
-              <p className="mt-0.5 text-emerald-800">
-                {tr(
-                  `Terima kasih telah melamar untuk posisi "${submittedJobTitle}". Tim HR kami akan meninjau lamaran Anda dan menghubungi melalui email/WhatsApp.`,
-                  `Thank you for applying for "${submittedJobTitle}". Our HR team will review your application and contact you via email/phone.`
-                )}
-              </p>
-              {submittedTrackingCode && (
-                <div className="mt-2 inline-flex items-center gap-2 rounded-xl border border-emerald-300 bg-white px-3 py-1.5 font-mono text-xs font-black text-emerald-800">
-                  <span>{tr('Kode Pelacakan:', 'Tracking Code:')}</span>
-                  <span>{submittedTrackingCode}</span>
-                </div>
-              )}
             </div>
+            {submittedTrackingCode && (
+              <div className="flex shrink-0 items-center gap-2 rounded-md border border-border bg-card px-3 py-1.5">
+                <span className="text-[11px] text-muted-foreground">{tr('Kode:', 'Code:')}</span>
+                <code className="font-mono text-xs font-bold text-foreground">{submittedTrackingCode}</code>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon"
+                  onClick={handleCopyTrackingCode}
+                  className="h-6 w-6"
+                  title={tr('Salin kode', 'Copy code')}
+                >
+                  {copiedCode ? <Check className="h-3.5 w-3.5 text-emerald-600" /> : <Copy className="h-3.5 w-3.5" />}
+                </Button>
+              </div>
+            )}
           </div>
         )}
 
         {closedMessage ? (
-          <div className="rounded-3xl border border-slate-200 bg-white p-12 text-center text-sm text-slate-500 shadow-sm">
-            {closedMessage}
+          <div className="rounded-lg border border-border bg-card px-6 py-16 text-center">
+            <Briefcase className="mx-auto h-7 w-7 text-muted-foreground/60" />
+            <p className="mt-3 text-sm font-medium text-foreground">{closedMessage}</p>
           </div>
         ) : (
-          <>
-            {/* Department Quick Pills */}
-            {departments.length > 0 && (
-              <div className="flex flex-wrap items-center gap-2">
+          <div className="space-y-6">
+            {/* Filter Controls */}
+            {!loading && jobs.length > 0 && (
+              <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+                <div className="relative flex-1 sm:max-w-sm">
+                  <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+                  <Input
+                    value={search}
+                    onChange={(e) => setSearch(e.target.value)}
+                    placeholder={tr('Cari posisi, departemen, atau lokasi...', 'Search role, department, or location...')}
+                    className="pl-9"
+                  />
+                </div>
+
+                <div className="flex flex-wrap items-center gap-2">
+                  {departments.length > 1 && (
+                    <select
+                      aria-label={tr('Filter departemen', 'Filter by department')}
+                      value={deptFilter}
+                      onChange={(e) => setDeptFilter(e.target.value)}
+                      className="h-9 rounded-lg border border-input bg-background px-3 text-xs font-medium text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                    >
+                      <option value="all">
+                        {tr('Semua departemen', 'All departments')} ({jobs.length})
+                      </option>
+                      {departments.map((d) => (
+                        <option key={d} value={d}>
+                          {d} ({jobs.filter((j) => j.department_name === d).length})
+                        </option>
+                      ))}
+                    </select>
+                  )}
+
+                  {workModes.length > 1 && (
+                    <select
+                      aria-label={tr('Filter sistem kerja', 'Filter by work mode')}
+                      value={workModeFilter}
+                      onChange={(e) => setWorkModeFilter(e.target.value)}
+                      className="h-9 rounded-lg border border-input bg-background px-3 text-xs font-medium text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                    >
+                      <option value="all">{tr('Semua sistem kerja', 'All work modes')}</option>
+                      {workModes.map((m) => (
+                        <option key={m} value={m}>
+                          {formatWorkMode(m)}
+                        </option>
+                      ))}
+                    </select>
+                  )}
+
+                  {hasActiveFilters && (
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="sm"
+                      onClick={() => {
+                        setSearch('');
+                        setDeptFilter('all');
+                        setWorkModeFilter('all');
+                      }}
+                    >
+                      {tr('Reset', 'Reset')}
+                    </Button>
+                  )}
+                </div>
+              </div>
+            )}
+
+            {/* Department Filter Strip (when multiple departments exist) */}
+            {!loading && departments.length > 1 && (
+              <div className="flex flex-wrap items-center gap-1.5 border-b border-border pb-4">
                 <button
                   type="button"
                   onClick={() => setDeptFilter('all')}
-                  className={`rounded-full px-3.5 py-1.5 text-xs font-bold transition ${
+                  className={`rounded-md px-2.5 py-1 text-xs font-medium transition-colors cursor-pointer ${
                     deptFilter === 'all'
-                      ? 'bg-slate-900 text-white shadow-sm'
-                      : 'border border-slate-200 bg-white text-slate-600 hover:bg-slate-100'
+                      ? 'bg-primary text-primary-foreground'
+                      : 'text-muted-foreground hover:bg-muted hover:text-foreground'
                   }`}
                 >
-                  {tr('Semua', 'All')} ({jobs.length})
+                  {tr('Semua', 'All')} <span className="font-mono opacity-75">({jobs.length})</span>
                 </button>
                 {departments.map((d) => {
                   const count = jobs.filter((j) => j.department_name === d).length;
@@ -478,500 +661,648 @@ export const PublicCareersPage: React.FC = () => {
                       key={d}
                       type="button"
                       onClick={() => setDeptFilter(d)}
-                      className={`rounded-full px-3.5 py-1.5 text-xs font-bold transition ${
+                      className={`rounded-md px-2.5 py-1 text-xs font-medium transition-colors cursor-pointer ${
                         deptFilter === d
-                          ? 'bg-slate-900 text-white shadow-sm'
-                          : 'border border-slate-200 bg-white text-slate-600 hover:bg-slate-100'
+                          ? 'bg-primary text-primary-foreground'
+                          : 'text-muted-foreground hover:bg-muted hover:text-foreground'
                       }`}
                     >
-                      {d} ({count})
+                      {d} <span className="font-mono opacity-75">({count})</span>
                     </button>
                   );
                 })}
               </div>
             )}
 
+            {/* Open Roles Ledger */}
             {loading ? (
-              <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-                {[1, 2, 3, 4].map((i) => (
-                  <div key={i} className="h-44 animate-pulse rounded-2xl border border-slate-200 bg-white p-5" />
+              <div className="divide-y divide-border border-y border-border">
+                {[1, 2, 3].map((i) => (
+                  <div key={i} className="flex flex-col gap-3 py-6 sm:flex-row sm:items-center sm:justify-between">
+                    <div className="space-y-2">
+                      <div className="h-5 w-48 animate-pulse rounded bg-muted" />
+                      <div className="h-3.5 w-72 animate-pulse rounded bg-muted" />
+                    </div>
+                    <div className="h-9 w-28 animate-pulse rounded-lg bg-muted" />
+                  </div>
                 ))}
               </div>
             ) : filteredJobs.length === 0 ? (
-              <div className="rounded-3xl border border-dashed border-slate-300 bg-white p-14 text-center">
-                <Briefcase size={28} className="mx-auto text-slate-300" />
-                <p className="mt-2 text-sm font-bold text-slate-700">
-                  {tr('Belum ada lowongan yang cocok', 'No matching positions found')}
+              <div className="rounded-lg border border-dashed border-border bg-card px-6 py-14 text-center">
+                <Briefcase className="mx-auto h-6 w-6 text-muted-foreground/60" />
+                <p className="mt-2.5 text-sm font-semibold text-foreground">
+                  {jobs.length === 0
+                    ? tr('Belum ada posisi terbuka saat ini', 'No open positions right now')
+                    : tr('Tidak ada posisi yang sesuai filter', 'No positions match your filters')}
                 </p>
-                <p className="mt-1 text-xs text-slate-500">
-                  {tr('Coba ubah kata kunci pencarian atau filter departemen.', 'Try adjusting your search keywords or department filter.')}
+                <p className="mt-1 text-xs text-muted-foreground">
+                  {jobs.length === 0
+                    ? tr('Silakan periksa kembali halaman ini di lain waktu.', 'Please check back later for new openings.')
+                    : tr('Ubah kata kunci pencarian atau pilih departemen lain.', 'Try a different keyword or clear the active filter.')}
                 </p>
               </div>
             ) : (
-              <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-                {filteredJobs.map((j) => {
+              <div className="divide-y divide-border border-y border-border">
+                {filteredJobs.map((j, index) => {
                   const descBullets = parseBullets(j.description);
+                  const roleNum = String(index + 1).padStart(2, '0');
                   return (
-                    <div
+                    <article
                       key={j.id}
                       onClick={() => openApply(j)}
-                      className="group flex cursor-pointer flex-col justify-between rounded-2xl border border-slate-200 bg-white p-5 shadow-sm transition hover:-translate-y-0.5 hover:border-blue-400 hover:shadow-md"
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter' || e.key === ' ') {
+                          e.preventDefault();
+                          openApply(j);
+                        }
+                      }}
+                      role="button"
+                      tabIndex={0}
+                      className="group grid cursor-pointer grid-cols-1 gap-4 py-6 transition-colors hover:bg-muted/40 focus-visible:bg-muted/40 focus-visible:outline-none sm:px-3 md:grid-cols-12 md:items-start"
                     >
-                      <div className="space-y-3">
-                        <div className="flex flex-wrap items-center justify-between gap-2">
-                          <div className="flex flex-wrap items-center gap-1.5">
-                            <span className="rounded-full bg-blue-50 px-2.5 py-0.5 text-[10px] font-bold uppercase text-blue-700">
-                              {formatEmploymentType(j.employment_type)}
-                            </span>
-                            {j.work_mode && (
-                              <span className="rounded-full bg-slate-100 px-2.5 py-0.5 text-[10px] font-bold uppercase text-slate-700">
-                                {formatWorkMode(j.work_mode)}
-                              </span>
-                            )}
-                            {j.experience_level && (
-                              <span className="rounded-full bg-amber-50 px-2.5 py-0.5 text-[10px] font-bold uppercase text-amber-700">
-                                {formatExpLevel(j.experience_level)}
-                              </span>
-                            )}
-                          </div>
-                          <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-slate-400">
-                            <Users size={12} /> {j.headcount || 1}
-                          </span>
-                        </div>
+                      {/* Index */}
+                      <div className="hidden pt-1 font-mono text-xs tabular-nums text-muted-foreground md:col-span-1 md:block">
+                        {roleNum}
+                      </div>
 
-                        <div>
-                          <h2 className="text-base font-black text-slate-900 group-hover:text-blue-600 transition">
+                      {/* Main Role Info */}
+                      <div className="space-y-2.5 md:col-span-8">
+                        <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
+                          <span className="font-mono text-xs tabular-nums text-muted-foreground md:hidden">
+                            {roleNum}
+                          </span>
+                          <h2 className="text-lg font-semibold tracking-tight text-foreground group-hover:underline underline-offset-4">
                             {j.title}
                           </h2>
-                          <div className="mt-1.5 flex flex-wrap items-center gap-3 text-xs text-slate-500">
-                            <span className="inline-flex items-center gap-1">
-                              <Building2 size={12} /> {j.department_name || 'General'}
-                            </span>
-                            <span className="inline-flex items-center gap-1">
-                              <MapPin size={12} /> {j.branch_name || 'Head Office'}
-                            </span>
-                            {j.closing_date && (
-                              <span className="inline-flex items-center gap-1 text-rose-600 font-semibold">
-                                <Clock size={12} /> {tr('Tutup:', 'Closes:')} {j.closing_date}
+                          {j.experience_level && (
+                            <Badge variant="outline" className="font-normal text-muted-foreground">
+                              {formatExpLevel(j.experience_level)}
+                            </Badge>
+                          )}
+                        </div>
+
+                        <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
+                          <span className="inline-flex items-center gap-1.5 text-foreground/85 font-medium">
+                            <Building2 className="h-3.5 w-3.5 text-muted-foreground" />
+                            {j.department_name || 'General'}
+                          </span>
+                          <span aria-hidden="true">·</span>
+                          <span className="inline-flex items-center gap-1.5">
+                            <MapPin className="h-3.5 w-3.5 text-muted-foreground" />
+                            {j.branch_name || tr('Kantor Pusat', 'Head Office')}
+                          </span>
+                          <span aria-hidden="true">·</span>
+                          <span>{formatEmploymentType(j.employment_type)}</span>
+                          {j.work_mode && (
+                            <>
+                              <span aria-hidden="true">·</span>
+                              <span>{formatWorkMode(j.work_mode)}</span>
+                            </>
+                          )}
+                          {Number(j.headcount) > 1 && (
+                            <>
+                              <span aria-hidden="true">·</span>
+                              <span className="inline-flex items-center gap-1">
+                                <Users className="h-3.5 w-3.5" />
+                                {j.headcount} {tr('posisi', 'openings')}
                               </span>
-                            )}
-                          </div>
+                            </>
+                          )}
                         </div>
 
                         {Boolean(j.show_salary) && (j.salary_min > 0 || j.salary_max > 0) && (
-                          <div className="inline-block rounded-lg bg-emerald-50 px-2.5 py-1 text-xs font-bold text-emerald-700">
-                            Rp {Number(j.salary_min || 0).toLocaleString('id-ID')} – Rp{' '}
-                            {Number(j.salary_max || 0).toLocaleString('id-ID')} / {tr('bln', 'mo')}
-                          </div>
+                          <p className="font-mono text-xs font-medium text-foreground">
+                            Rp {Number(j.salary_min || 0).toLocaleString('id-ID')} - Rp{' '}
+                            {Number(j.salary_max || 0).toLocaleString('id-ID')} / {tr('bulan', 'month')}
+                          </p>
                         )}
 
                         {descBullets.length > 0 && (
-                          <ul className="list-disc space-y-1 pl-4 text-xs text-slate-600">
-                            {descBullets.slice(0, 3).map((item, idx) => (
-                              <li key={idx} className="line-clamp-1">{item}</li>
-                            ))}
-                          </ul>
+                          <p className="line-clamp-2 max-w-2xl text-xs leading-relaxed text-muted-foreground">
+                            {descBullets.slice(0, 2).join(' ')}
+                          </p>
                         )}
                       </div>
 
-                      <div className="mt-4 flex items-center justify-between border-t border-slate-100 pt-3">
-                        <span className="text-[11px] font-semibold text-slate-400">
-                          {parseBullets(j.requirements).length > 0
-                            ? tr('Lihat kualifikasi & detail', 'View qualifications & details')
-                            : tr('Lihat detail posisi', 'View role details')}
-                        </span>
-                        <span className="inline-flex items-center gap-1.5 rounded-xl bg-slate-900 px-3.5 py-1.5 text-xs font-bold text-white group-hover:bg-blue-600 transition">
-                          {tr('Detail & Lamar', 'Details & Apply')} <ArrowRight size={13} />
-                        </span>
+                      {/* Right Action Column */}
+                      <div className="flex flex-row items-center justify-between gap-3 md:col-span-3 md:flex-col md:items-end md:justify-start">
+                        <Button
+                          type="button"
+                          variant="outline"
+                          size="sm"
+                          tabIndex={-1}
+                          className="group-hover:border-primary group-hover:bg-primary group-hover:text-primary-foreground"
+                        >
+                          {tr('Lihat & Lamar', 'View role & apply')}
+                        </Button>
+                        {j.closing_date && (
+                          <span className="inline-flex items-center gap-1 text-[11px] font-medium text-muted-foreground">
+                            <Clock className="h-3 w-3" />
+                            {tr('Tutup', 'Closes')} {j.closing_date}
+                          </span>
+                        )}
                       </div>
-                    </div>
+                    </article>
                   );
                 })}
               </div>
             )}
-          </>
+          </div>
         )}
       </main>
 
       {/* Footer */}
-      <footer className="border-t border-slate-200 bg-white py-6 text-center text-xs text-slate-400">
-        {loading ? (
-          <div className="mx-auto h-3 w-48 animate-pulse rounded bg-slate-200" />
-        ) : (
-          <>
-            {companyName ? `${companyName} · ` : ''}
-            {tr('Didukung oleh', 'Powered by')} <span className="font-bold text-slate-600">openHR</span>
-          </>
-        )}
+      <footer className="border-t border-border py-6">
+        <div className="mx-auto flex max-w-5xl flex-col items-center justify-between gap-2 px-4 text-xs text-muted-foreground sm:flex-row sm:px-6">
+          {loading ? (
+            <div className="h-3 w-44 animate-pulse rounded bg-muted" />
+          ) : (
+            <>
+              <span>
+                © {new Date().getFullYear()} {legalName || companyName || 'openHR'}
+              </span>
+              <span>
+                {tr('Didukung oleh', 'Powered by')} <span className="font-medium text-foreground">openHR</span>
+              </span>
+            </>
+          )}
+        </div>
       </footer>
 
-      {/* Track Application Modal */}
-      {showTrack && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 p-4 backdrop-blur-xs">
-          <div className="flex max-h-[90vh] w-full max-w-lg flex-col overflow-hidden rounded-3xl bg-white shadow-2xl">
-            <div className="flex shrink-0 items-center justify-between border-b border-slate-100 px-6 py-4">
-              <div>
-                <h2 className="text-base font-black text-slate-900">{tr('Pantau Status Lamaran', 'Track Your Application')}</h2>
-                <p className="text-[11px] text-slate-500">
-                  {tr('Gunakan kode pelacakan atau tautan email tanpa perlu akun.', 'Use your tracking code or email magic link — no account required.')}
-                </p>
-              </div>
-              <button type="button" onClick={() => setShowTrack(false)} className="rounded-xl p-1 text-slate-400 hover:bg-slate-100">
-                <X size={18} />
-              </button>
-            </div>
+      {/* Track Application Dialog */}
+      <Dialog open={showTrack} onOpenChange={setShowTrack}>
+        <DialogContent className="max-w-lg p-0">
+          <DialogHeader>
+            <DialogTitle>{tr('Pantau Status Lamaran', 'Track your application')}</DialogTitle>
+            <DialogDescription>
+              {tr(
+                'Masukkan kode pelacakan atau minta tautan email tanpa perlu membuat akun.',
+                'Check progress with your tracking code or an email link. No account needed.'
+              )}
+            </DialogDescription>
+          </DialogHeader>
 
-            <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain p-6">
-
+          <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain p-6">
             {trackApps !== null ? (
-              <div className="space-y-3">
+              <div className="space-y-4">
                 {trackApps.length === 0 ? (
-                  <div className="rounded-2xl border border-dashed border-slate-300 p-6 text-center text-xs text-slate-500">
-                    {tr('Tidak ada lamaran ditemukan.', 'No applications found.')}
+                  <div className="rounded-lg border border-dashed border-border p-6 text-center text-xs text-muted-foreground">
+                    {tr('Tidak ada lamaran ditemukan untuk data tersebut.', 'No applications found for those details.')}
                   </div>
                 ) : (
                   trackApps.map((app) => {
                     const steps = ['applied', 'screening', 'interview', 'offer', 'hired'];
                     const idx = steps.indexOf(app.stage);
                     return (
-                      <div key={app.id} className="rounded-2xl border border-slate-200 p-4 space-y-3 text-xs">
+                      <div key={app.id} className="space-y-3 rounded-lg border border-border bg-muted/20 p-4 text-xs">
                         <div className="flex items-start justify-between gap-2">
                           <div>
-                            <div className="font-black text-slate-900">{app.job_title}</div>
-                            <div className="text-[11px] text-slate-500">
-                              {app.department_name || 'General'} · {app.branch_name || 'Head Office'}
+                            <div className="font-semibold text-foreground">{app.job_title}</div>
+                            <div className="mt-0.5 text-[11px] text-muted-foreground">
+                              {app.department_name || 'General'} · {app.branch_name || tr('Kantor Pusat', 'Head Office')}
                             </div>
                           </div>
-                          <span className={`rounded-full px-2.5 py-0.5 text-[10px] font-black uppercase ${
-                            app.stage === 'hired'
-                              ? 'bg-emerald-50 text-emerald-700'
-                              : app.stage === 'rejected'
-                              ? 'bg-rose-50 text-rose-700'
-                              : 'bg-blue-50 text-blue-700'
-                          }`}>
+                          <Badge
+                            variant={
+                              app.stage === 'hired'
+                                ? 'success'
+                                : app.stage === 'rejected'
+                                ? 'destructive'
+                                : 'secondary'
+                            }
+                            className="uppercase"
+                          >
                             {app.stage}
-                          </span>
+                          </Badge>
                         </div>
+
                         {app.stage !== 'rejected' && (
-                          <div className="grid grid-cols-5 gap-1 pt-1">
+                          <div className="grid grid-cols-5 gap-1.5 pt-1">
                             {steps.map((s, sIdx) => (
                               <div key={s} className="space-y-1 text-center">
-                                <div className={`h-1.5 rounded-full ${sIdx <= idx ? 'bg-blue-600' : 'bg-slate-200'}`} />
-                                <div className={`text-[9px] font-bold uppercase ${sIdx <= idx ? 'text-blue-700' : 'text-slate-400'}`}>{s}</div>
+                                <div
+                                  className={`h-1.5 rounded-full ${
+                                    sIdx <= idx ? 'bg-primary' : 'bg-muted'
+                                  }`}
+                                />
+                                <div
+                                  className={`text-[10px] font-medium capitalize ${
+                                    sIdx <= idx ? 'text-foreground' : 'text-muted-foreground'
+                                  }`}
+                                >
+                                  {s}
+                                </div>
                               </div>
                             ))}
                           </div>
                         )}
-                        <div className="flex items-center justify-between border-t border-slate-100 pt-2 text-[11px] text-slate-400">
-                          <span>Code: <strong className="font-mono text-slate-600">{app.tracking_code || '-'}</strong></span>
-                          <span>{String(app.updated_at || app.created_at || '').slice(0, 10)}</span>
+
+                        <div className="flex items-center justify-between border-t border-border pt-2.5 text-[11px] text-muted-foreground">
+                          <span>
+                            {tr('Kode:', 'Code:')}{' '}
+                            <strong className="font-mono text-foreground">{app.tracking_code || '-'}</strong>
+                          </span>
+                          <span className="font-mono">{String(app.updated_at || app.created_at || '').slice(0, 10)}</span>
                         </div>
                       </div>
                     );
                   })
                 )}
-                <div className="flex justify-end pt-2">
-                  <button type="button" onClick={() => { setTrackApps(null); loadCaptcha(); }} className="rounded-xl border border-slate-200 px-4 py-2 text-xs font-bold text-slate-700 hover:bg-slate-50">
-                    {tr('Cari Lagi', 'Check Another')}
-                  </button>
+
+                <div className="flex justify-end pt-1">
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    onClick={() => {
+                      setTrackApps(null);
+                      loadCaptcha();
+                    }}
+                  >
+                    {tr('Cek lamaran lain', 'Check another')}
+                  </Button>
                 </div>
               </div>
             ) : (
-              <>
-                <div className="mb-4 flex gap-1 rounded-2xl border border-slate-200 bg-slate-50 p-1 text-xs font-bold">
-                  <button
-                    type="button"
-                    onClick={() => { setTrackTab('code'); setTrackErr(''); setTrackMsg(''); }}
-                    className={`flex-1 inline-flex items-center justify-center gap-1.5 rounded-xl py-2 ${trackTab === 'code' ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-500'}`}
-                  >
-                    <KeyRound size={13} /> {tr('Kode Pelacakan', 'Tracking Code')}
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => { setTrackTab('magic'); setTrackErr(''); setTrackMsg(''); }}
-                    className={`flex-1 inline-flex items-center justify-center gap-1.5 rounded-xl py-2 ${trackTab === 'magic' ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-500'}`}
-                  >
-                    <Mail size={13} /> {tr('Tautan Email', 'Email Magic Link')}
-                  </button>
-                </div>
+              <div className="space-y-4">
+                <Tabs
+                  value={trackTab}
+                  onValueChange={(v) => {
+                    setTrackTab(v as 'code' | 'magic');
+                    setTrackErr('');
+                    setTrackMsg('');
+                  }}
+                >
+                  <TabsList className="grid w-full grid-cols-2">
+                    <TabsTrigger value="code" className="gap-1.5">
+                      <KeyRound className="h-3.5 w-3.5" />
+                      {tr('Kode Pelacakan', 'Tracking code')}
+                    </TabsTrigger>
+                    <TabsTrigger value="magic" className="gap-1.5">
+                      <Mail className="h-3.5 w-3.5" />
+                      {tr('Tautan Email', 'Email link')}
+                    </TabsTrigger>
+                  </TabsList>
+                </Tabs>
 
                 {trackErr && (
-                  <div className="mb-3 rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-xs font-semibold text-rose-700">
+                  <div
+                    role="alert"
+                    className="rounded-lg border border-destructive/30 bg-destructive/10 px-3 py-2 text-xs text-destructive"
+                  >
                     {trackErr}
                   </div>
                 )}
                 {trackMsg && (
-                  <div className="mb-3 rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs font-semibold text-emerald-800">
+                  <div
+                    role="status"
+                    className="rounded-lg border border-emerald-500/30 bg-emerald-500/10 px-3 py-2 text-xs text-foreground"
+                  >
                     {trackMsg}
                   </div>
                 )}
 
-                <form onSubmit={trackTab === 'code' ? handleTrackByCode : handleTrackMagicLink} className="space-y-3 text-xs">
-                  <div>
-                    <label className="mb-1 block font-semibold text-slate-700">Email *</label>
-                    <input required type="email" value={trackEmail} onChange={(e) => setTrackEmail(e.target.value)} placeholder="budi@email.com" className="w-full rounded-xl border border-slate-300 p-2.5" />
-                  </div>
-                  {trackTab === 'code' && (
-                    <div>
-                      <label className="mb-1 block font-semibold text-slate-700">{tr('Kode Pelacakan *', 'Tracking Code *')}</label>
-                      <input required value={trackCode} onChange={(e) => setTrackCode(e.target.value.toUpperCase())} placeholder="APP-XXXXXX" className="w-full rounded-xl border border-slate-300 p-2.5 font-mono uppercase" />
-                    </div>
-                  )}
-                  <div className="rounded-2xl border border-slate-200 bg-slate-50 p-3">
-                    <div className="mb-1.5 flex items-center justify-between">
-                      <span className="inline-flex items-center gap-1.5 font-bold text-slate-700">
-                        <ShieldCheck size={14} className="text-blue-600" />
-                        {tr('Verifikasi Keamanan *', 'Security Check *')}
-                      </span>
-                      <button type="button" onClick={loadCaptcha} className="inline-flex items-center gap-1 text-[11px] font-semibold text-blue-600 hover:underline">
-                        <RefreshCw size={11} /> {tr('Ganti Soal', 'Refresh')}
-                      </button>
-                    </div>
-                    <div className="flex items-center gap-2">
-                      <span className="rounded-xl border border-slate-200 bg-white px-3 py-2 font-mono text-xs font-black text-slate-900">
-                        {captchaQuestion || '...'}
-                      </span>
-                      <input required inputMode="numeric" value={captchaAnswer} onChange={(e) => setCaptchaAnswer(e.target.value)} placeholder={tr('Jawaban', 'Answer')} className="w-full rounded-xl border border-slate-300 bg-white p-2 text-xs" />
-                    </div>
-                  </div>
-                  <div className="flex justify-end gap-2 pt-2">
-                    <button type="button" onClick={() => setShowTrack(false)} className="rounded-xl border border-slate-200 px-4 py-2 font-bold text-slate-600">{tr('Tutup', 'Close')}</button>
-                    <button type="submit" disabled={trackLoading} className="rounded-xl bg-slate-900 px-5 py-2 font-bold text-white hover:bg-blue-600 disabled:opacity-50">
-                      {trackLoading ? '...' : trackTab === 'code' ? tr('Cek Status', 'Check Status') : tr('Kirim Tautan', 'Send Magic Link')}
-                    </button>
-                  </div>
-                </form>
-              </>
-            )}
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* Role Detail & Application Modal */}
-      {selectedJob && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 p-3 sm:p-5 backdrop-blur-xs">
-          <div className="w-full max-w-4xl rounded-3xl bg-white shadow-2xl max-h-[92vh] overflow-hidden flex flex-col">
-            {/* Modal Header */}
-            <div className="flex items-start justify-between border-b border-slate-100 px-6 py-4">
-              <div>
-                <div className="flex flex-wrap items-center gap-1.5 mb-1.5">
-                  <span className="rounded-full bg-blue-50 px-2.5 py-0.5 text-[10px] font-bold uppercase text-blue-700">
-                    {formatEmploymentType(selectedJob.employment_type)}
-                  </span>
-                  {selectedJob.work_mode && (
-                    <span className="rounded-full bg-slate-100 px-2.5 py-0.5 text-[10px] font-bold uppercase text-slate-700">
-                      {formatWorkMode(selectedJob.work_mode)}
-                    </span>
-                  )}
-                  {selectedJob.experience_level && (
-                    <span className="rounded-full bg-amber-50 px-2.5 py-0.5 text-[10px] font-bold uppercase text-amber-700">
-                      {formatExpLevel(selectedJob.experience_level)}
-                    </span>
-                  )}
-                </div>
-                <h2 className="text-lg font-black text-slate-900">{selectedJob.title}</h2>
-                <div className="mt-1 flex flex-wrap items-center gap-3 text-xs text-slate-500">
-                  <span className="inline-flex items-center gap-1">
-                    <Building2 size={12} /> {selectedJob.department_name || 'General'}
-                  </span>
-                  <span className="inline-flex items-center gap-1">
-                    <MapPin size={12} /> {selectedJob.branch_name || 'Head Office'}
-                  </span>
-                  {Boolean(selectedJob.show_salary) && (selectedJob.salary_min > 0 || selectedJob.salary_max > 0) && (
-                    <span className="font-bold text-emerald-700">
-                      Rp {Number(selectedJob.salary_min || 0).toLocaleString('id-ID')} – Rp{' '}
-                      {Number(selectedJob.salary_max || 0).toLocaleString('id-ID')} / {tr('bln', 'mo')}
-                    </span>
-                  )}
-                </div>
-              </div>
-              <button
-                type="button"
-                onClick={() => setSelectedJob(null)}
-                className="rounded-xl p-1.5 text-slate-400 hover:bg-slate-100 hover:text-slate-700"
-              >
-                <X size={20} />
-              </button>
-            </div>
-
-            {/* Modal Body: Split Role Details (left) + Application Form (right) */}
-            <div className="grid grid-cols-1 lg:grid-cols-12 overflow-y-auto">
-              {/* Left: Full Bulleted Job Details */}
-              <div className="lg:col-span-6 space-y-5 border-b border-slate-100 bg-slate-50/70 p-6 lg:border-b-0 lg:border-r">
-                {selectedJob.description ? (
-                  <div>
-                    <h3 className="mb-2 text-xs font-black uppercase tracking-wide text-slate-700">
-                      {tr('Deskripsi & Tanggung Jawab', 'Job Description & Responsibilities')}
-                    </h3>
-                    <ul className="list-disc space-y-1.5 pl-4 text-xs leading-relaxed text-slate-600">
-                      {parseBullets(selectedJob.description).map((item, idx) => (
-                        <li key={idx}>{item}</li>
-                      ))}
-                    </ul>
-                  </div>
-                ) : (
-                  <p className="text-xs text-slate-400">
-                    {tr('Tidak ada deskripsi tambahan.', 'No additional description provided.')}
-                  </p>
-                )}
-
-                {selectedJob.requirements && (
-                  <div>
-                    <h3 className="mb-2 text-xs font-black uppercase tracking-wide text-slate-700">
-                      {tr('Kualifikasi & Persyaratan', 'Qualifications & Requirements')}
-                    </h3>
-                    <ul className="list-disc space-y-1.5 pl-4 text-xs leading-relaxed text-slate-600">
-                      {parseBullets(selectedJob.requirements).map((item, idx) => (
-                        <li key={idx}>{item}</li>
-                      ))}
-                    </ul>
-                  </div>
-                )}
-
-                {selectedJob.closing_date && (
-                  <div className="rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-xs font-semibold text-rose-700">
-                    {tr('Batas akhir lamaran:', 'Application deadline:')} {selectedJob.closing_date}
-                  </div>
-                )}
-              </div>
-
-              {/* Right: Application Form */}
-              <div className="lg:col-span-6 p-6">
-                <h3 className="mb-3 text-sm font-black text-slate-900">
-                  {tr('Kirim Lamaran Anda', 'Submit Your Application')}
-                </h3>
-                {submitErr && (
-                  <div className="mb-3 rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-xs font-semibold text-rose-700">
-                    {submitErr}
-                  </div>
-                )}
-                <form onSubmit={handleSubmit} className="space-y-3 text-xs">
-                  <div>
-                    <label className="mb-1 block font-semibold text-slate-700">{tr('Nama Lengkap *', 'Full Name *')}</label>
-                    <input
+                <form
+                  onSubmit={trackTab === 'code' ? handleTrackByCode : handleTrackMagicLink}
+                  className="grid gap-3.5"
+                >
+                  <div className="grid gap-1.5">
+                    <Label htmlFor="track-email">Email *</Label>
+                    <Input
+                      id="track-email"
                       required
-                      value={fullName}
-                      onChange={(e) => setFullName(e.target.value)}
-                      placeholder="e.g. Budi Santoso"
-                      className="w-full rounded-xl border border-slate-300 p-2.5"
+                      type="email"
+                      value={trackEmail}
+                      onChange={(e) => setTrackEmail(e.target.value)}
+                      placeholder="name@email.com"
                     />
                   </div>
-                  <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
-                    <div>
-                      <label className="mb-1 block font-semibold text-slate-700">Email *</label>
-                      <input
+
+                  {trackTab === 'code' && (
+                    <div className="grid gap-1.5">
+                      <Label htmlFor="track-code">{tr('Kode Pelacakan *', 'Tracking code *')}</Label>
+                      <Input
+                        id="track-code"
                         required
-                        type="email"
-                        value={email}
-                        onChange={(e) => setEmail(e.target.value)}
-                        placeholder="budi@email.com"
-                        className="w-full rounded-xl border border-slate-300 p-2.5"
+                        value={trackCode}
+                        onChange={(e) => setTrackCode(e.target.value.toUpperCase())}
+                        placeholder="APP-XXXXXX"
+                        className="font-mono uppercase"
                       />
                     </div>
-                    <div>
-                      <label className="mb-1 block font-semibold text-slate-700">{tr('No. HP / WhatsApp', 'Phone / WhatsApp')}</label>
-                      <input
-                        value={phone}
-                        onChange={(e) => setPhone(e.target.value)}
-                        placeholder="0812..."
-                        className="w-full rounded-xl border border-slate-300 p-2.5"
-                      />
-                    </div>
-                  </div>
-                  <div>
-                    <label className="mb-1 block font-semibold text-slate-700">{tr('Catatan / Tautan Portofolio', 'Cover Note / Portfolio Link')}</label>
-                    <textarea
-                      rows={3}
-                      value={coverNote}
-                      onChange={(e) => setCoverNote(e.target.value)}
-                      placeholder={tr('Ceritakan singkat pengalaman Anda...', 'Briefly share your relevant experience...')}
-                      className="w-full rounded-xl border border-slate-300 p-2.5"
-                    />
-                  </div>
-                  <div>
-                    <label className="mb-1 block font-semibold text-slate-700">
-                      {tr('Unggah CV / Resume (PDF/DOC/DOCX, maks 5 MB)', 'Upload CV / Resume (PDF/DOC/DOCX, max 5 MB)')}
-                    </label>
-                    <label className="flex cursor-pointer items-center justify-between rounded-xl border border-dashed border-slate-300 px-3 py-2.5 text-slate-600 hover:bg-slate-50">
-                      <span className="flex items-center gap-2 truncate">
-                        <Upload size={14} className="shrink-0 text-slate-400" />
-                        <span className="truncate">{resumeFile ? resumeFile.name : tr('Pilih file CV...', 'Choose CV file...')}</span>
-                      </span>
-                      <input
-                        type="file"
-                        accept=".pdf,.doc,.docx"
-                        className="hidden"
-                        onChange={(e) => setResumeFile(e.target.files?.[0] || null)}
-                      />
-                    </label>
-                  </div>
+                  )}
 
-                  {/* Honeypot anti-bot trap */}
-                  <input
-                    type="text"
-                    name="website"
-                    value={honeypot}
-                    onChange={(e) => setHoneypot(e.target.value)}
-                    tabIndex={-1}
-                    autoComplete="off"
-                    className="hidden"
-                    aria-hidden="true"
-                  />
-
-                  {/* CAPTCHA Challenge */}
-                  <div className="rounded-2xl border border-slate-200 bg-slate-50 p-3">
-                    <div className="mb-1.5 flex items-center justify-between">
-                      <span className="inline-flex items-center gap-1.5 font-bold text-slate-700">
-                        <ShieldCheck size={14} className="text-blue-600" />
-                        {tr('Verifikasi Keamanan *', 'Security Check *')}
+                  <div className="rounded-lg border border-border bg-muted/40 p-3">
+                    <div className="mb-2 flex items-center justify-between text-xs">
+                      <span className="inline-flex items-center gap-1.5 font-medium text-foreground">
+                        <ShieldCheck className="h-3.5 w-3.5 text-muted-foreground" />
+                        {tr('Verifikasi keamanan *', 'Security check *')}
                       </span>
                       <button
                         type="button"
                         onClick={loadCaptcha}
-                        className="inline-flex items-center gap-1 text-[11px] font-semibold text-blue-600 hover:underline"
+                        className="inline-flex items-center gap-1 text-[11px] font-medium text-muted-foreground hover:text-foreground cursor-pointer"
                       >
-                        <RefreshCw size={11} /> {tr('Ganti Soal', 'Refresh')}
+                        <RefreshCw className="h-3 w-3" /> {tr('Ganti soal', 'Refresh')}
                       </button>
                     </div>
                     <div className="flex items-center gap-2">
-                      <span className="rounded-xl border border-slate-200 bg-white px-3 py-2 font-mono text-xs font-black text-slate-900">
+                      <span className="shrink-0 rounded-md border border-border bg-background px-3 py-2 font-mono text-xs font-semibold text-foreground">
                         {captchaQuestion || '...'}
                       </span>
-                      <input
+                      <Input
                         required
                         inputMode="numeric"
                         value={captchaAnswer}
                         onChange={(e) => setCaptchaAnswer(e.target.value)}
                         placeholder={tr('Jawaban', 'Answer')}
-                        className="w-full rounded-xl border border-slate-300 bg-white p-2 text-xs"
+                        className="h-8 text-xs"
                       />
                     </div>
                   </div>
 
-                  <div className="flex justify-end gap-2 pt-2">
-                    <button
-                      type="button"
-                      onClick={() => setSelectedJob(null)}
-                      className="rounded-xl border border-slate-200 px-4 py-2 font-bold text-slate-600"
-                    >
-                      {tr('Batal', 'Cancel')}
-                    </button>
-                    <button
-                      type="submit"
-                      disabled={submitting}
-                      className="inline-flex items-center gap-1.5 rounded-xl bg-blue-600 px-5 py-2 font-bold text-white hover:bg-blue-700 disabled:opacity-50"
-                    >
-                      <Send size={13} />
-                      {submitting ? tr('Mengirim...', 'Submitting...') : tr('Kirim Lamaran', 'Submit Application')}
-                    </button>
+                  <div className="flex justify-end gap-2 pt-1">
+                    <Button type="button" variant="outline" onClick={() => setShowTrack(false)}>
+                      {tr('Tutup', 'Close')}
+                    </Button>
+                    <Button type="submit" disabled={trackLoading}>
+                      {trackLoading && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
+                      <span>
+                        {trackTab === 'code'
+                          ? tr('Cek Status', 'Check status')
+                          : tr('Kirim Tautan', 'Send link')}
+                      </span>
+                    </Button>
                   </div>
                 </form>
               </div>
-            </div>
+            )}
           </div>
-        </div>
-      )}
+        </DialogContent>
+      </Dialog>
+
+      {/* Role Detail & Application Dialog */}
+      <Dialog open={Boolean(selectedJob)} onOpenChange={(open) => !open && setSelectedJob(null)}>
+        <DialogContent className="max-w-4xl p-0">
+          {selectedJob && (
+            <>
+              <DialogHeader className="pr-12">
+                <div className="flex flex-wrap items-center gap-2">
+                  <DialogTitle className="text-lg">{selectedJob.title}</DialogTitle>
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    onClick={handleCopyRoleLink}
+                    className="h-7 px-2 text-[11px] text-muted-foreground"
+                  >
+                    {copiedRoleLink ? (
+                      <>
+                        <Check className="h-3.5 w-3.5 text-emerald-600" />
+                        <span>{tr('Tersalin', 'Copied')}</span>
+                      </>
+                    ) : (
+                      <>
+                        <Copy className="h-3.5 w-3.5" />
+                        <span>{tr('Salin tautan', 'Copy link')}</span>
+                      </>
+                    )}
+                  </Button>
+                </div>
+                <DialogDescription className="flex flex-wrap items-center gap-x-2.5 gap-y-1 pt-1">
+                  <span className="font-medium text-foreground/85">
+                    {selectedJob.department_name || 'General'}
+                  </span>
+                  <span aria-hidden="true">·</span>
+                  <span>{selectedJob.branch_name || tr('Kantor Pusat', 'Head Office')}</span>
+                  <span aria-hidden="true">·</span>
+                  <span>{formatEmploymentType(selectedJob.employment_type)}</span>
+                  {selectedJob.work_mode && (
+                    <>
+                      <span aria-hidden="true">·</span>
+                      <span>{formatWorkMode(selectedJob.work_mode)}</span>
+                    </>
+                  )}
+                  {selectedJob.experience_level && (
+                    <>
+                      <span aria-hidden="true">·</span>
+                      <span>{formatExpLevel(selectedJob.experience_level)}</span>
+                    </>
+                  )}
+                </DialogDescription>
+              </DialogHeader>
+
+              <div className="grid min-h-0 flex-1 grid-cols-1 overflow-y-auto overscroll-contain lg:grid-cols-12">
+                {/* Left: Role Details */}
+                <div className="space-y-6 border-b border-border bg-muted/25 p-6 lg:col-span-6 lg:border-b-0 lg:border-r">
+                  {Boolean(selectedJob.show_salary) &&
+                    (selectedJob.salary_min > 0 || selectedJob.salary_max > 0) && (
+                      <div className="rounded-lg border border-border bg-card px-3.5 py-2.5">
+                        <div className="text-[11px] text-muted-foreground">
+                          {tr('Kisaran kompensasi', 'Compensation range')}
+                        </div>
+                        <div className="mt-0.5 font-mono text-sm font-semibold text-foreground">
+                          Rp {Number(selectedJob.salary_min || 0).toLocaleString('id-ID')} - Rp{' '}
+                          {Number(selectedJob.salary_max || 0).toLocaleString('id-ID')} / {tr('bulan', 'month')}
+                        </div>
+                      </div>
+                    )}
+
+                  {selectedJob.description ? (
+                    <div className="space-y-2.5">
+                      <h3 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+                        {tr('Tanggung jawab', 'Responsibilities')}
+                      </h3>
+                      <ul className="list-disc space-y-1.5 pl-4 text-xs leading-relaxed text-foreground/90">
+                        {parseBullets(selectedJob.description).map((item, idx) => (
+                          <li key={idx}>{item}</li>
+                        ))}
+                      </ul>
+                    </div>
+                  ) : (
+                    <p className="text-xs text-muted-foreground">
+                      {tr('Tidak ada deskripsi tambahan.', 'No additional description provided.')}
+                    </p>
+                  )}
+
+                  {selectedJob.requirements && (
+                    <div className="space-y-2.5">
+                      <h3 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+                        {tr('Kualifikasi', 'Requirements')}
+                      </h3>
+                      <ul className="list-disc space-y-1.5 pl-4 text-xs leading-relaxed text-foreground/90">
+                        {parseBullets(selectedJob.requirements).map((item, idx) => (
+                          <li key={idx}>{item}</li>
+                        ))}
+                      </ul>
+                    </div>
+                  )}
+
+                  {selectedJob.closing_date && (
+                    <div className="inline-flex items-center gap-1.5 rounded-md border border-border bg-card px-3 py-1.5 text-xs text-muted-foreground">
+                      <Clock className="h-3.5 w-3.5" />
+                      <span>
+                        {tr('Batas akhir lamaran:', 'Application deadline:')}{' '}
+                        <strong className="font-mono text-foreground">{selectedJob.closing_date}</strong>
+                      </span>
+                    </div>
+                  )}
+                </div>
+
+                {/* Right: Application Form */}
+                <div className="p-6 lg:col-span-6">
+                  <h3 className="mb-4 text-sm font-semibold text-foreground">
+                    {tr('Kirim lamaran Anda', 'Submit your application')}
+                  </h3>
+
+                  {submitErr && (
+                    <div
+                      role="alert"
+                      className="mb-4 rounded-lg border border-destructive/30 bg-destructive/10 px-3 py-2.5 text-xs text-destructive"
+                    >
+                      {submitErr}
+                    </div>
+                  )}
+
+                  <form onSubmit={handleSubmit} className="grid gap-3.5">
+                    <div className="grid gap-1.5">
+                      <Label htmlFor="apply-name">{tr('Nama lengkap *', 'Full name *')}</Label>
+                      <Input
+                        id="apply-name"
+                        required
+                        value={fullName}
+                        onChange={(e) => setFullName(e.target.value)}
+                        placeholder="Budi Santoso"
+                      />
+                    </div>
+
+                    <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                      <div className="grid gap-1.5">
+                        <Label htmlFor="apply-email">Email *</Label>
+                        <Input
+                          id="apply-email"
+                          required
+                          type="email"
+                          value={email}
+                          onChange={(e) => setEmail(e.target.value)}
+                          placeholder="budi@email.com"
+                        />
+                      </div>
+                      <div className="grid gap-1.5">
+                        <Label htmlFor="apply-phone">{tr('No. HP / WhatsApp', 'Phone / WhatsApp')}</Label>
+                        <Input
+                          id="apply-phone"
+                          value={phone}
+                          onChange={(e) => setPhone(e.target.value)}
+                          placeholder="0812..."
+                        />
+                      </div>
+                    </div>
+
+                    <div className="grid gap-1.5">
+                      <Label htmlFor="apply-note">
+                        {tr('Catatan singkat / tautan portofolio', 'Short note or portfolio link')}
+                      </Label>
+                      <Textarea
+                        id="apply-note"
+                        rows={3}
+                        value={coverNote}
+                        onChange={(e) => setCoverNote(e.target.value)}
+                        placeholder={tr(
+                          'Ceritakan pengalaman relevan Anda secara singkat...',
+                          'Share your relevant experience briefly...'
+                        )}
+                      />
+                    </div>
+
+                    <div className="grid gap-1.5">
+                      <Label htmlFor="apply-cv">
+                        {tr('Unggah CV / Resume (PDF/DOC/DOCX, maks 5 MB)', 'Upload CV / Resume (PDF/DOC/DOCX, max 5 MB)')}
+                      </Label>
+                      <label
+                        htmlFor="apply-cv"
+                        className="flex cursor-pointer items-center justify-between gap-2 rounded-lg border border-dashed border-input bg-background px-3 py-2.5 text-xs text-muted-foreground transition-colors hover:bg-muted/40"
+                      >
+                        <span className="flex min-w-0 items-center gap-2">
+                          {resumeFile ? (
+                            <FileText className="h-4 w-4 shrink-0 text-foreground" />
+                          ) : (
+                            <Upload className="h-4 w-4 shrink-0 text-muted-foreground" />
+                          )}
+                          <span className={`truncate ${resumeFile ? 'font-medium text-foreground' : ''}`}>
+                            {resumeFile ? resumeFile.name : tr('Pilih file CV...', 'Choose CV file...')}
+                          </span>
+                        </span>
+                        <input
+                          id="apply-cv"
+                          type="file"
+                          accept=".pdf,.doc,.docx"
+                          className="sr-only"
+                          onChange={(e) => setResumeFile(e.target.files?.[0] || null)}
+                        />
+                      </label>
+                    </div>
+
+                    {/* Honeypot anti-bot trap */}
+                    <input
+                      type="text"
+                      name="website"
+                      value={honeypot}
+                      onChange={(e) => setHoneypot(e.target.value)}
+                      tabIndex={-1}
+                      autoComplete="off"
+                      className="hidden"
+                      aria-hidden="true"
+                    />
+
+                    {/* CAPTCHA Challenge */}
+                    <div className="rounded-lg border border-border bg-muted/40 p-3">
+                      <div className="mb-2 flex items-center justify-between text-xs">
+                        <span className="inline-flex items-center gap-1.5 font-medium text-foreground">
+                          <ShieldCheck className="h-3.5 w-3.5 text-muted-foreground" />
+                          {tr('Verifikasi keamanan *', 'Security check *')}
+                        </span>
+                        <button
+                          type="button"
+                          onClick={loadCaptcha}
+                          className="inline-flex items-center gap-1 text-[11px] font-medium text-muted-foreground hover:text-foreground cursor-pointer"
+                        >
+                          <RefreshCw className="h-3 w-3" /> {tr('Ganti soal', 'Refresh')}
+                        </button>
+                      </div>
+                      <div className="flex items-center gap-2">
+                        <span className="shrink-0 rounded-md border border-border bg-background px-3 py-2 font-mono text-xs font-semibold text-foreground">
+                          {captchaQuestion || '...'}
+                        </span>
+                        <Input
+                          required
+                          inputMode="numeric"
+                          value={captchaAnswer}
+                          onChange={(e) => setCaptchaAnswer(e.target.value)}
+                          placeholder={tr('Jawaban', 'Answer')}
+                          className="h-8 text-xs"
+                        />
+                      </div>
+                    </div>
+
+                    <div className="flex justify-end gap-2 pt-2">
+                      <Button type="button" variant="outline" onClick={() => setSelectedJob(null)}>
+                        {tr('Batal', 'Cancel')}
+                      </Button>
+                      <Button type="submit" disabled={submitting}>
+                        {submitting && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
+                        <span>
+                          {submitting ? tr('Mengirim...', 'Submitting...') : tr('Kirim Lamaran', 'Submit application')}
+                        </span>
+                      </Button>
+                    </div>
+                  </form>
+                </div>
+              </div>
+            </>
+          )}
+        </DialogContent>
+      </Dialog>
     </div>
   );
 };
