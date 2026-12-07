@@ -19,10 +19,13 @@ import {
   ChevronLeft,
   ChevronRight,
   Clock,
+  Sparkles,
+  RefreshCw,
 } from 'lucide-react';
 import { API_BASE, apiFetch, getToken } from '../api';
 import { toast } from 'sonner';
 import { confirmAction } from '@/components/ui/confirm-dialog';
+import { AtsCvReviewDialog, atsScoreBadgeClass } from '../components/AtsCvReviewDialog';
 import { useLanguage } from '../context/LanguageContext';
 import { useCompany } from '../context/CompanyContext';
 import { buildOfferLetterPdf } from '../utils/offerLetterPdf';
@@ -94,6 +97,10 @@ export const RecruitmentPage: React.FC = () => {
 
   const [search, setSearch] = useState('');
   const [jobFilter, setJobFilter] = useState('all');
+  const [atsMinScore, setAtsMinScore] = useState<'all' | '60' | '80'>('all');
+  const [sortBy, setSortBy] = useState<'updated' | 'ats_desc'>('updated');
+  const [atsReviewCand, setAtsReviewCand] = useState<any | null>(null);
+  const [rescoringJobId, setRescoringJobId] = useState<string | null>(null);
   const [draggedCandId, setDraggedCandId] = useState<string | null>(null);
   const [dragOverStage, setDragOverStage] = useState<string | null>(null);
   const [dragPos, setDragPos] = useState<{ x: number; y: number } | null>(null);
@@ -116,6 +123,10 @@ export const RecruitmentPage: React.FC = () => {
   const [jobStatus, setJobStatus] = useState('open');
   const [jobDesc, setJobDesc] = useState('');
   const [jobRequirements, setJobRequirements] = useState('');
+  const [jobRequiredSkills, setJobRequiredSkills] = useState('');
+  const [jobPreferredSkills, setJobPreferredSkills] = useState('');
+  const [jobMinExpYears, setJobMinExpYears] = useState('0');
+  const [suggestingSkills, setSuggestingSkills] = useState(false);
 
   // Candidate Create/Edit modal
   const [showCand, setShowCand] = useState(false);
@@ -215,6 +226,35 @@ export const RecruitmentPage: React.FC = () => {
     }
   };
 
+  const parseSkillsInput = (raw: string): string[] =>
+    Array.from(
+      new Set(
+        String(raw || '')
+          .split(/[,;\n]/)
+          .map((s) => s.trim())
+          .filter(Boolean)
+      )
+    );
+
+  const formatSkillsJson = (raw: string | null | undefined): string => {
+    if (!raw) return '';
+    try {
+      const parsed = JSON.parse(raw);
+      return Array.isArray(parsed) ? parsed.join(', ') : '';
+    } catch {
+      return '';
+    }
+  };
+
+  const parseBreakdown = (raw: string | null | undefined): any => {
+    if (!raw) return null;
+    try {
+      return JSON.parse(raw);
+    } catch {
+      return null;
+    }
+  };
+
   const openNewJob = () => {
     setEditingJobId(null);
     setJobTitle('');
@@ -231,6 +271,9 @@ export const RecruitmentPage: React.FC = () => {
     setJobStatus('open');
     setJobDesc('');
     setJobRequirements('');
+    setJobRequiredSkills('');
+    setJobPreferredSkills('');
+    setJobMinExpYears('0');
     setShowJob(true);
   };
 
@@ -250,7 +293,56 @@ export const RecruitmentPage: React.FC = () => {
     setJobStatus(j.status || 'open');
     setJobDesc(j.description || '');
     setJobRequirements(j.requirements || '');
+    setJobRequiredSkills(formatSkillsJson(j.required_skills_json));
+    setJobPreferredSkills(formatSkillsJson(j.preferred_skills_json));
+    setJobMinExpYears(String(j.min_experience_years || 0));
     setShowJob(true);
+  };
+
+  const handleSuggestSkills = async () => {
+    const combined = [jobTitle, jobRequirements, jobDesc].filter(Boolean).join('\n');
+    if (!combined.trim()) {
+      flash('err', tr('Isi deskripsi atau kualifikasi terlebih dahulu.', 'Enter description or requirements first.'));
+      return;
+    }
+    setSuggestingSkills(true);
+    try {
+      const res = await apiFetch('/recruitment/jobs/suggest-skills', {
+        method: 'POST',
+        body: JSON.stringify({ text: combined }),
+      });
+      const detected: string[] = res.skills || [];
+      if (detected.length === 0) {
+        flash('err', tr('Tidak ada skill standar yang terdeteksi otomatis. Ketik manual dipisahkan koma.', 'No standard skills auto-detected. Type them manually separated by commas.'));
+      } else {
+        const merged = Array.from(new Set([...parseSkillsInput(jobRequiredSkills), ...detected]));
+        setJobRequiredSkills(merged.join(', '));
+        flash('ok', tr(`${detected.length} keahlian terdeteksi.`, `${detected.length} skills detected.`));
+      }
+    } catch (err: any) {
+      flash('err', err.message);
+    } finally {
+      setSuggestingSkills(false);
+    }
+  };
+
+  const handleRescoreJob = async (jobId: string) => {
+    setRescoringJobId(jobId);
+    try {
+      const res = await apiFetch(`/recruitment/jobs/${jobId}/rescore`, { method: 'POST' });
+      flash(
+        'ok',
+        tr(
+          `${res.rescored || 0} CV kandidat berhasil dinilai ulang.`,
+          `${res.rescored || 0} candidate CVs rescored.`
+        )
+      );
+      await load();
+    } catch (err: any) {
+      flash('err', err.message);
+    } finally {
+      setRescoringJobId(null);
+    }
   };
 
   const handleSaveJob = async (e: React.FormEvent) => {
@@ -271,6 +363,9 @@ export const RecruitmentPage: React.FC = () => {
         status: jobStatus,
         description: jobDesc.trim(),
         requirements: jobRequirements.trim(),
+        required_skills: parseSkillsInput(jobRequiredSkills),
+        preferred_skills: parseSkillsInput(jobPreferredSkills),
+        min_experience_years: Math.max(0, Number(jobMinExpYears || 0) || 0),
       };
       if (editingJobId) {
         await apiFetch(`/recruitment/jobs/${editingJobId}`, { method: 'PUT', body: JSON.stringify(payload) });
@@ -660,11 +755,31 @@ export const RecruitmentPage: React.FC = () => {
   };
 
   const q = search.trim().toLowerCase();
-  const filteredCandidates = candidates.filter((c) => {
-    if (jobFilter !== 'all' && c.job_id !== jobFilter) return false;
-    if (q && !`${c.full_name} ${c.email || ''} ${c.job_title || ''}`.toLowerCase().includes(q)) return false;
-    return true;
-  });
+  const filteredCandidates = candidates
+    .filter((c) => {
+      if (jobFilter !== 'all' && c.job_id !== jobFilter) return false;
+      if (atsMinScore !== 'all') {
+        const min = Number(atsMinScore);
+        if (typeof c.ats_score !== 'number' || c.ats_score < min) return false;
+      }
+      if (
+        q &&
+        !`${c.full_name} ${c.email || ''} ${c.job_title || ''} ${c.ats_breakdown_json || ''}`
+          .toLowerCase()
+          .includes(q)
+      ) {
+        return false;
+      }
+      return true;
+    })
+    .sort((a, b) => {
+      if (sortBy === 'ats_desc') {
+        const sa = typeof a.ats_score === 'number' ? a.ats_score : -1;
+        const sb = typeof b.ats_score === 'number' ? b.ats_score : -1;
+        if (sb !== sa) return sb - sa;
+      }
+      return String(b.updated_at || '').localeCompare(String(a.updated_at || ''));
+    });
 
   const openJobsCount = jobs.filter((j) => j.status === 'open').length;
   const interviewOfferCount = candidates.filter((c) => c.stage === 'interview' || c.stage === 'offer').length;
@@ -806,7 +921,7 @@ export const RecruitmentPage: React.FC = () => {
             </div>
 
             <Select value={jobFilter} onValueChange={setJobFilter}>
-              <SelectTrigger className="w-[180px] h-9 text-xs">
+              <SelectTrigger className="w-[170px] h-9 text-xs">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
@@ -816,6 +931,27 @@ export const RecruitmentPage: React.FC = () => {
                     {j.title}
                   </SelectItem>
                 ))}
+              </SelectContent>
+            </Select>
+
+            <Select value={atsMinScore} onValueChange={(v) => setAtsMinScore(v as any)}>
+              <SelectTrigger className="w-[130px] h-9 text-xs">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="all">{tr('Semua ATS', 'All ATS')}</SelectItem>
+                <SelectItem value="60">ATS ≥ 60%</SelectItem>
+                <SelectItem value="80">ATS ≥ 80%</SelectItem>
+              </SelectContent>
+            </Select>
+
+            <Select value={sortBy} onValueChange={(v) => setSortBy(v as any)}>
+              <SelectTrigger className="w-[140px] h-9 text-xs">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="updated">{tr('Urut: Terbaru', 'Sort: Latest')}</SelectItem>
+                <SelectItem value="ats_desc">{tr('Urut: Skor ATS', 'Sort: ATS Score')}</SelectItem>
               </SelectContent>
             </Select>
 
@@ -851,6 +987,17 @@ export const RecruitmentPage: React.FC = () => {
                         </Badge>
                       </div>
                       <div className="flex items-center gap-0.5">
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="icon"
+                          className="h-7 w-7"
+                          disabled={rescoringJobId === j.id}
+                          onClick={() => handleRescoreJob(j.id)}
+                          title={tr('Nilai Ulang ATS Semua CV', 'Re-score All CVs')}
+                        >
+                          <RefreshCw size={13} className={rescoringJobId === j.id ? 'animate-spin' : ''} />
+                        </Button>
                         <Button
                           type="button"
                           variant="ghost"
@@ -948,6 +1095,37 @@ export const RecruitmentPage: React.FC = () => {
 
                               <div className="text-[11px] text-muted-foreground truncate">{c.job_title}</div>
 
+                              {(c.resume_name || c.ats_score !== null) && (
+                                <div className="flex flex-wrap items-center gap-1">
+                                  <button
+                                    type="button"
+                                    onClick={() => setAtsReviewCand(c)}
+                                    className={`inline-flex items-center gap-1 rounded-md border px-1.5 py-0.5 text-[10px] font-semibold font-mono transition-opacity hover:opacity-80 ${atsScoreBadgeClass(
+                                      c.ats_score,
+                                      c.ats_status
+                                    )}`}
+                                    title={tr('Buka analisis ATS CV', 'Open ATS CV analysis')}
+                                  >
+                                    <Sparkles size={9} />
+                                    {c.ats_status === 'unreadable'
+                                      ? tr('Scan/Unreadable', 'Unreadable')
+                                      : typeof c.ats_score === 'number'
+                                        ? `ATS ${c.ats_score}%`
+                                        : tr('Analisis CV', 'Analyze CV')}
+                                  </button>
+                                  {(parseBreakdown(c.ats_breakdown_json)?.matched_required || [])
+                                    .slice(0, 2)
+                                    .map((sk: string) => (
+                                      <span
+                                        key={sk}
+                                        className="rounded bg-muted px-1.5 py-0.5 text-[9px] text-muted-foreground truncate max-w-[88px]"
+                                      >
+                                        {sk}
+                                      </span>
+                                    ))}
+                                </div>
+                              )}
+
                               {c.interview_at && (
                                 <Button
                                   type="button"
@@ -983,7 +1161,7 @@ export const RecruitmentPage: React.FC = () => {
                                       type="button"
                                       variant="link"
                                       size="sm"
-                                      onClick={() => viewResume(c)}
+                                      onClick={() => setAtsReviewCand(c)}
                                       className="h-auto p-0 text-[10px]"
                                     >
                                       <FileText size={10} /> CV
@@ -1062,6 +1240,7 @@ export const RecruitmentPage: React.FC = () => {
                       <TableHead className="px-4">{tr('Kandidat', 'Candidate')}</TableHead>
                       <TableHead className="px-4">{tr('Posisi', 'Position')}</TableHead>
                       <TableHead className="px-4">{tr('Kontak', 'Contact')}</TableHead>
+                      <TableHead className="px-4">ATS Score</TableHead>
                       <TableHead className="px-4">CV</TableHead>
                       <TableHead className="px-4">{tr('Tahap', 'Stage')}</TableHead>
                       <TableHead className="px-4 text-right">{tr('Aksi', 'Action')}</TableHead>
@@ -1070,12 +1249,14 @@ export const RecruitmentPage: React.FC = () => {
                   <TableBody>
                     {filteredCandidates.length === 0 ? (
                       <TableRow>
-                        <TableCell colSpan={6} className="p-8 text-center text-muted-foreground">
+                        <TableCell colSpan={7} className="p-8 text-center text-muted-foreground">
                           {tr('Belum ada kandidat.', 'No candidates yet.')}
                         </TableCell>
                       </TableRow>
                     ) : (
-                      filteredCandidates.map((c) => (
+                      filteredCandidates.map((c) => {
+                        const bd = parseBreakdown(c.ats_breakdown_json);
+                        return (
                         <TableRow key={c.id}>
                           <TableCell className="px-4">
                             <div className="font-semibold text-foreground">{c.full_name}</div>
@@ -1088,8 +1269,34 @@ export const RecruitmentPage: React.FC = () => {
                             {[c.email, c.phone].filter(Boolean).join(' · ') || '-'}
                           </TableCell>
                           <TableCell className="px-4">
+                            {c.resume_name || typeof c.ats_score === 'number' ? (
+                              <button
+                                type="button"
+                                onClick={() => setAtsReviewCand(c)}
+                                className={`inline-flex items-center gap-1 rounded-md border px-2 py-0.5 text-[11px] font-semibold font-mono hover:opacity-80 ${atsScoreBadgeClass(
+                                  c.ats_score,
+                                  c.ats_status
+                                )}`}
+                              >
+                                <Sparkles size={11} />
+                                {c.ats_status === 'unreadable'
+                                  ? tr('Unreadable', 'Unreadable')
+                                  : typeof c.ats_score === 'number'
+                                    ? `${c.ats_score}%`
+                                    : tr('Analisis', 'Analyze')}
+                              </button>
+                            ) : (
+                              <span className="text-muted-foreground text-xs">-</span>
+                            )}
+                            {bd?.matched_required?.length > 0 && (
+                              <div className="mt-0.5 text-[10px] text-muted-foreground">
+                                {bd.matched_required.length}/{bd.matched_required.length + (bd.missing_required?.length || 0)} skills
+                              </div>
+                            )}
+                          </TableCell>
+                          <TableCell className="px-4">
                             {c.resume_name ? (
-                              <Button type="button" size="sm" variant="outline" className="h-7 px-2 text-[11px]" onClick={() => viewResume(c)}>
+                              <Button type="button" size="sm" variant="outline" className="h-7 px-2 text-[11px]" onClick={() => setAtsReviewCand(c)}>
                                 <FileText size={11} />
                                 <span className="max-w-[140px] truncate">{c.resume_name}</span>
                               </Button>
@@ -1157,7 +1364,8 @@ export const RecruitmentPage: React.FC = () => {
                             </div>
                           </TableCell>
                         </TableRow>
-                      ))
+                        );
+                      })
                     )}
                   </TableBody>
                 </Table>
@@ -1593,6 +1801,69 @@ export const RecruitmentPage: React.FC = () => {
                   />
                 </div>
               </div>
+
+              {/* Section 4: ATS CV Screening Criteria */}
+              <div className="rounded-lg border border-border bg-muted/30 p-4 space-y-3">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div>
+                    <div className="flex items-center gap-1.5 text-xs font-semibold text-foreground">
+                      <Sparkles size={13} className="text-primary" />
+                      <span>{tr('Kriteria Penilaian ATS CV', 'ATS CV Screening Criteria')}</span>
+                    </div>
+                    <p className="text-[11px] text-muted-foreground">
+                      {tr(
+                        'Opsional — digunakan untuk menghitung skor kecocokan CV otomatis (pisahkan dengan koma).',
+                        'Optional — used to auto-score candidate CVs (comma-separated).'
+                      )}
+                    </p>
+                  </div>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    className="h-7 text-xs"
+                    disabled={suggestingSkills}
+                    onClick={handleSuggestSkills}
+                  >
+                    <Sparkles size={12} />
+                    <span>
+                      {suggestingSkills
+                        ? tr('Mendeteksi...', 'Detecting...')
+                        : tr('Deteksi dari Kualifikasi', 'Auto-detect Skills')}
+                    </span>
+                  </Button>
+                </div>
+
+                <div className="grid grid-cols-1 gap-3 md:grid-cols-12">
+                  <div className="grid gap-1.5 md:col-span-5">
+                    <Label>{tr('Keahlian Wajib (Required Skills)', 'Required Skills')}</Label>
+                    <Input
+                      value={jobRequiredSkills}
+                      onChange={(e) => setJobRequiredSkills(e.target.value)}
+                      placeholder="React, TypeScript, SQL, ..."
+                    />
+                  </div>
+                  <div className="grid gap-1.5 md:col-span-5">
+                    <Label>{tr('Keahlian Tambahan (Preferred Skills)', 'Preferred Skills')}</Label>
+                    <Input
+                      value={jobPreferredSkills}
+                      onChange={(e) => setJobPreferredSkills(e.target.value)}
+                      placeholder="Docker, Cloudflare, Figma, ..."
+                    />
+                  </div>
+                  <div className="grid gap-1.5 md:col-span-2">
+                    <Label>{tr('Min. Tahun', 'Min. Years')}</Label>
+                    <Input
+                      type="number"
+                      min={0}
+                      max={30}
+                      value={jobMinExpYears}
+                      onChange={(e) => setJobMinExpYears(e.target.value)}
+                      className="font-mono"
+                    />
+                  </div>
+                </div>
+              </div>
             </div>
 
             <DialogFooter className="bg-muted/30 shrink-0">
@@ -1965,6 +2236,17 @@ export const RecruitmentPage: React.FC = () => {
           )}
         </DialogContent>
       </Dialog>
+
+      {/* 5. ATS CV Review Split-Pane Dialog */}
+      <AtsCvReviewDialog
+        candidate={atsReviewCand}
+        open={Boolean(atsReviewCand)}
+        onOpenChange={(open) => {
+          if (!open) setAtsReviewCand(null);
+        }}
+        onStageChange={moveStage}
+        onRescored={load}
+      />
 
       {/* Drag Ghost */}
       {draggedCandId && dragPos && (

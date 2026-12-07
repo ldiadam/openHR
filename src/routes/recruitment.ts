@@ -4,6 +4,7 @@ import { AuthContext, authMiddleware, requireRole, signJwt } from '../middleware
 import { makeId } from '../utils/id';
 import { putFile, getFile } from '../services/storage';
 import { sendEmailInBackground } from '../services/smtp';
+import { analyzeCandidateResume, extractSkillsFromText, parseSkillArray } from '../services/ats-cv';
 
 export const recruitmentRoutes = new Hono<{ Bindings: Bindings; Variables: AuthContext }>();
 
@@ -22,7 +23,15 @@ recruitmentRoutes.get('/', async (c) => {
        ORDER BY j.created_at DESC`
     ).all<any>(),
     c.env.DB.prepare(
-      `SELECT c.*, j.title AS job_title
+      `SELECT c.id, c.job_id, c.full_name, c.email, c.phone, c.stage,
+              c.resume_key, c.resume_name, c.interview_notes, c.rating,
+              c.offered_salary, c.hired_employee_id, c.tracking_code,
+              c.interview_at, c.interview_location, c.interviewer_name, c.interview_type,
+              c.offer_start_date, c.offer_expires_at, c.offer_notes,
+              c.offer_letter_key, c.offer_letter_name, c.offer_agreement_no,
+              c.ats_score, c.ats_status, c.ats_breakdown_json, c.cv_parsed_json, c.ats_parsed_at,
+              c.created_at, c.updated_at,
+              j.title AS job_title
        FROM candidates c
        JOIN job_openings j ON j.id = c.job_id
        ORDER BY c.updated_at DESC`
@@ -49,12 +58,18 @@ recruitmentRoutes.post('/jobs', async (c) => {
   if (!title) return c.json({ error: 'Judul lowongan wajib diisi.' }, 400);
 
   const id = crypto.randomUUID();
+  const requiredSkills = parseSkillArray(body.required_skills);
+  const preferredSkills = parseSkillArray(body.preferred_skills);
+  const minExpYears = Math.max(0, Math.round(Number(body.min_experience_years || 0) || 0));
+
   await c.env.DB.prepare(
     `INSERT INTO job_openings (
        id, title, department_id, branch_id, employment_type, headcount,
        work_mode, experience_level, salary_min, salary_max, show_salary,
-       description, requirements, closing_date, status, created_by
-     ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'open', ?)`
+       description, requirements, closing_date,
+       required_skills_json, preferred_skills_json, min_experience_years,
+       status, created_by
+     ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'open', ?)`
   )
     .bind(
       id,
@@ -71,11 +86,21 @@ recruitmentRoutes.post('/jobs', async (c) => {
       body.description ? String(body.description).trim() : null,
       body.requirements ? String(body.requirements).trim() : null,
       body.closing_date ? String(body.closing_date).trim() : null,
+      requiredSkills.length > 0 ? JSON.stringify(requiredSkills) : null,
+      preferredSkills.length > 0 ? JSON.stringify(preferredSkills) : null,
+      minExpYears,
       user.employeeId || user.userId
     )
     .run();
 
   return c.json({ id, status: 'open' }, 201);
+});
+
+// Suggest skills from job description / requirements text
+recruitmentRoutes.post('/jobs/suggest-skills', async (c) => {
+  const body = await c.req.json().catch(() => ({}));
+  const text = String(body.text || '');
+  return c.json({ skills: extractSkillsFromText(text) });
 });
 
 // Update job opening
@@ -84,6 +109,13 @@ recruitmentRoutes.put('/jobs/:id', async (c) => {
   const body = await c.req.json().catch(() => ({}));
   const validStatuses = new Set(['open', 'paused', 'closed']);
   const status = validStatuses.has(String(body.status)) ? String(body.status) : undefined;
+
+  const requiredSkillsJson =
+    body.required_skills !== undefined ? JSON.stringify(parseSkillArray(body.required_skills)) : null;
+  const preferredSkillsJson =
+    body.preferred_skills !== undefined ? JSON.stringify(parseSkillArray(body.preferred_skills)) : null;
+  const minExpYears =
+    body.min_experience_years !== undefined ? Math.max(0, Math.round(Number(body.min_experience_years) || 0)) : null;
 
   await c.env.DB.prepare(
     `UPDATE job_openings
@@ -100,6 +132,9 @@ recruitmentRoutes.put('/jobs/:id', async (c) => {
          description = COALESCE(?, description),
          requirements = COALESCE(?, requirements),
          closing_date = COALESCE(?, closing_date),
+         required_skills_json = COALESCE(?, required_skills_json),
+         preferred_skills_json = COALESCE(?, preferred_skills_json),
+         min_experience_years = COALESCE(?, min_experience_years),
          status = COALESCE(?, status)
      WHERE id = ?`
   )
@@ -117,12 +152,36 @@ recruitmentRoutes.put('/jobs/:id', async (c) => {
       body.description !== undefined ? String(body.description).trim() : null,
       body.requirements !== undefined ? String(body.requirements).trim() : null,
       body.closing_date !== undefined ? (body.closing_date ? String(body.closing_date).trim() : null) : null,
+      requiredSkillsJson,
+      preferredSkillsJson,
+      minExpYears,
       status ?? null,
       id
     )
     .run();
 
   return c.json({ updated: true });
+});
+
+// Batch re-score all candidates for a job opening
+recruitmentRoutes.post('/jobs/:id/rescore', async (c) => {
+  const jobId = c.req.param('id');
+  const rows = await c.env.DB.prepare(
+    `SELECT id, cv_text FROM candidates WHERE job_id = ? AND resume_key IS NOT NULL`
+  )
+    .bind(jobId)
+    .all<any>();
+
+  const candidates = rows.results || [];
+  let rescored = 0;
+  for (const cand of candidates) {
+    const res = await analyzeCandidateResume(c.env, cand.id, {
+      reuseText: Boolean(cand.cv_text && String(cand.cv_text).trim().length > 0),
+    });
+    if (res) rescored++;
+  }
+
+  return c.json({ rescored, total: candidates.length });
 });
 
 // Delete job opening
@@ -487,12 +546,89 @@ recruitmentRoutes.post('/candidates/:id/resume', async (c) => {
   });
 
   await c.env.DB.prepare(
-    `UPDATE candidates SET resume_key = ?, resume_name = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?`
+    `UPDATE candidates SET resume_key = ?, resume_name = ?, ats_status = 'pending', updated_at = CURRENT_TIMESTAMP WHERE id = ?`
   )
     .bind(key, file.name, id)
     .run();
 
-  return c.json({ resume_key: key, resume_name: file.name });
+  const ats = await analyzeCandidateResume(c.env, id, {
+    rawBuffer: data,
+    filename: file.name,
+    contentType: file.type || 'application/octet-stream',
+  });
+
+  return c.json({
+    resume_key: key,
+    resume_name: file.name,
+    ats_score: ats?.score ?? null,
+    ats_status: ats?.status ?? 'failed',
+    ats_breakdown: ats?.breakdown ?? null,
+    cv_parsed: ats?.parsed ?? null,
+  });
+});
+
+// Get full ATS CV analysis + extracted text for a candidate
+recruitmentRoutes.get('/candidates/:id/ats', async (c) => {
+  const id = c.req.param('id');
+  const cand = await c.env.DB.prepare(
+    `SELECT c.id, c.full_name, c.email, c.phone, c.stage, c.resume_key, c.resume_name,
+            c.cv_text, c.cv_parsed_json, c.ats_score, c.ats_breakdown_json, c.ats_status, c.ats_parsed_at,
+            j.id AS job_id, j.title AS job_title, j.required_skills_json, j.preferred_skills_json, j.min_experience_years
+     FROM candidates c
+     JOIN job_openings j ON j.id = c.job_id
+     WHERE c.id = ?`
+  )
+    .bind(id)
+    .first<any>();
+
+  if (!cand) return c.json({ error: 'Kandidat tidak ditemukan.' }, 404);
+
+  const safeJson = (raw: string | null) => {
+    if (!raw) return null;
+    try {
+      return JSON.parse(raw);
+    } catch {
+      return null;
+    }
+  };
+
+  return c.json({
+    candidate_id: cand.id,
+    full_name: cand.full_name,
+    email: cand.email,
+    phone: cand.phone,
+    stage: cand.stage,
+    job_id: cand.job_id,
+    job_title: cand.job_title,
+    has_resume: Boolean(cand.resume_key),
+    resume_name: cand.resume_name,
+    ats_score: cand.ats_score,
+    ats_status: cand.ats_status || (cand.resume_key ? 'pending' : 'none'),
+    ats_parsed_at: cand.ats_parsed_at,
+    cv_text: cand.cv_text || '',
+    cv_parsed: safeJson(cand.cv_parsed_json),
+    ats_breakdown: safeJson(cand.ats_breakdown_json),
+  });
+});
+
+// Trigger or re-run ATS CV parsing & scoring for one candidate
+recruitmentRoutes.post('/candidates/:id/parse-cv', async (c) => {
+  const id = c.req.param('id');
+  const cand = await c.env.DB.prepare(`SELECT id, resume_key FROM candidates WHERE id = ?`).bind(id).first<any>();
+  if (!cand) return c.json({ error: 'Kandidat tidak ditemukan.' }, 404);
+  if (!cand.resume_key) return c.json({ error: 'Kandidat belum memiliki file CV.' }, 400);
+
+  const ats = await analyzeCandidateResume(c.env, id, { reuseText: false });
+  if (!ats) return c.json({ error: 'Gagal menganalisis CV kandidat.' }, 500);
+
+  return c.json({
+    candidate_id: id,
+    ats_score: ats.score,
+    ats_status: ats.status,
+    cv_text: ats.cv_text,
+    cv_parsed: ats.parsed,
+    ats_breakdown: ats.breakdown,
+  });
 });
 
 // Download candidate CV / Resume

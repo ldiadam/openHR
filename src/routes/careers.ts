@@ -4,6 +4,7 @@ import { getFile, putFile } from '../services/storage';
 import { requireModule } from '../middleware/modules';
 import { hashPassword, signJwt, verifyJwt } from '../middleware/auth';
 import { sendEmailInBackground } from '../services/smtp';
+import { analyzeCandidateResume, extractCvText, parseCvText } from '../services/ats-cv';
 
 export const careersRoutes = new Hono<{ Bindings: Bindings }>();
 
@@ -342,6 +343,7 @@ careersRoutes.post('/apply', async (c) => {
   const trackingCode = generateTrackingCode();
   let resumeKey: string | null = null;
   let resumeName: string | null = null;
+  let resumeData: ArrayBuffer | null = null;
 
   if (file) {
     if (file.size > MAX_CV_BYTES) {
@@ -356,10 +358,10 @@ careersRoutes.post('/apply', async (c) => {
     }
 
     resumeKey = `recruitment/resumes/${id}/${Date.now()}-${safeName}`;
-    const data = await file.arrayBuffer();
+    resumeData = await file.arrayBuffer();
     await putFile(c.env, {
       key: resumeKey,
-      data,
+      data: resumeData,
       contentType: file.type || 'application/pdf',
     });
     resumeName = safeName;
@@ -368,11 +370,35 @@ careersRoutes.post('/apply', async (c) => {
   const notes = coverNote ? `[Public Application] ${coverNote}` : '[Public Application]';
 
   await c.env.DB.prepare(
-    `INSERT INTO candidates (id, job_id, full_name, email, phone, stage, interview_notes, resume_key, resume_name, tracking_code)
-     VALUES (?, ?, ?, ?, ?, 'applied', ?, ?, ?, ?)`
+    `INSERT INTO candidates (id, job_id, full_name, email, phone, stage, interview_notes, resume_key, resume_name, tracking_code, ats_status)
+     VALUES (?, ?, ?, ?, ?, 'applied', ?, ?, ?, ?, ?)`
   )
-    .bind(id, jobId, fullName, email, phone || null, notes, resumeKey, resumeName, trackingCode)
+    .bind(
+      id,
+      jobId,
+      fullName,
+      email,
+      phone || null,
+      notes,
+      resumeKey,
+      resumeName,
+      trackingCode,
+      resumeKey ? 'pending' : 'none'
+    )
     .run();
+
+  if (resumeKey && resumeData) {
+    const parseTask = analyzeCandidateResume(c.env, id, {
+      rawBuffer: resumeData,
+      filename: resumeName || 'resume.pdf',
+      contentType: file?.type || 'application/pdf',
+    }).catch((err) => console.error('[Careers ATS] background parse failed:', err));
+    try {
+      c.executionCtx.waitUntil(parseTask);
+    } catch {
+      await parseTask;
+    }
+  }
 
   const compRow = await c.env.DB.prepare(`SELECT name FROM companies LIMIT 1`).first<any>();
   const companyName = String(compRow?.name || 'Recruitment Team').trim();
@@ -411,6 +437,43 @@ careersRoutes.post('/apply', async (c) => {
     },
     201
   );
+});
+
+// Public lightweight CV parse preview for form auto-fill on /careers
+careersRoutes.post('/parse-cv-preview', async (c) => {
+  const body = await c.req.parseBody();
+  const file = body.file;
+  if (!(file instanceof File) || file.size === 0) {
+    return c.json({ error: 'File CV wajib diunggah.' }, 400);
+  }
+  if (file.size > MAX_CV_BYTES) {
+    return c.json({ error: 'Ukuran file CV maksimal 5 MB.' }, 400);
+  }
+  const safeName = sanitizeFilename(file.name);
+  if (!ALLOWED_CV_EXT.test(safeName)) {
+    return c.json({ error: 'Format CV harus PDF, DOC, atau DOCX.' }, 400);
+  }
+
+  try {
+    const data = await file.arrayBuffer();
+    const { text } = await extractCvText(data, safeName, file.type);
+    const parsed = parseCvText(text);
+    return c.json({
+      readable: parsed.word_count >= 25,
+      word_count: parsed.word_count,
+      full_name: parsed.full_name,
+      email: parsed.email,
+      phone: parsed.phone,
+    });
+  } catch {
+    return c.json({
+      readable: false,
+      word_count: 0,
+      full_name: null,
+      email: null,
+      phone: null,
+    });
+  }
 });
 
 // Track application status using Email + Tracking Code

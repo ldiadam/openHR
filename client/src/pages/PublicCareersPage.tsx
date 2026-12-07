@@ -77,6 +77,8 @@ export const PublicCareersPage: React.FC = () => {
   const [phone, setPhone] = useState('');
   const [coverNote, setCoverNote] = useState('');
   const [resumeFile, setResumeFile] = useState<File | null>(null);
+  const [parsingCv, setParsingCv] = useState(false);
+  const [cvParseHint, setCvParseHint] = useState('');
   const [captchaQuestion, setCaptchaQuestion] = useState('');
   const [captchaToken, setCaptchaToken] = useState('');
   const [captchaAnswer, setCaptchaAnswer] = useState('');
@@ -259,6 +261,8 @@ export const PublicCareersPage: React.FC = () => {
     setPhone('');
     setCoverNote('');
     setResumeFile(null);
+    setParsingCv(false);
+    setCvParseHint('');
     setHoneypot('');
     setSubmitErr('');
     loadCaptcha();
@@ -292,6 +296,55 @@ export const PublicCareersPage: React.FC = () => {
       setTimeout(() => setCopiedRoleId(null), 2000);
     } catch {
       // ignore clipboard errors
+    }
+  };
+
+  const handleSelectResume = async (file: File | null) => {
+    setResumeFile(file);
+    setCvParseHint('');
+    if (!file) return;
+    setParsingCv(true);
+    try {
+      const fd = new FormData();
+      fd.append('file', file);
+      const res = await fetch(`${API_BASE}/public/careers/parse-cv-preview`, {
+        method: 'POST',
+        body: fd,
+      });
+      if (!res.ok) return;
+      const data = (await res.json()) as any;
+      let filled = 0;
+      if (data.full_name && !fullName.trim()) {
+        setFullName(data.full_name);
+        filled++;
+      }
+      if (data.email && !email.trim()) {
+        setEmail(data.email);
+        filled++;
+      }
+      if (data.phone && !phone.trim()) {
+        setPhone(data.phone);
+        filled++;
+      }
+      if (filled > 0) {
+        setCvParseHint(
+          tr(
+            'Data kontak berhasil diisi otomatis dari CV Anda.',
+            'Contact fields were auto-filled from your CV.'
+          )
+        );
+      } else if (data.readable === false) {
+        setCvParseHint(
+          tr(
+            'CV terdeteksi sebagai gambar/scan; pastikan data kontak di atas terisi lengkap.',
+            'CV appears to be a scanned image; please verify your contact details above.'
+          )
+        );
+      }
+    } catch {
+      // Non-blocking helper; ignore errors
+    } finally {
+      setParsingCv(false);
     }
   };
 
@@ -1508,9 +1561,17 @@ export const PublicCareersPage: React.FC = () => {
                           type="file"
                           accept=".pdf,.doc,.docx"
                           className="sr-only"
-                          onChange={(e) => setResumeFile(e.target.files?.[0] || null)}
+                          onChange={(e) => handleSelectResume(e.target.files?.[0] || null)}
                         />
                       </label>
+                      {parsingCv && (
+                        <p className="text-[11px] text-muted-foreground">
+                          {tr('Membaca CV untuk mengisi data otomatis...', 'Reading CV to auto-fill contact info...')}
+                        </p>
+                      )}
+                      {!parsingCv && cvParseHint && (
+                        <p className="text-[11px] text-emerald-700 dark:text-emerald-400">{cvParseHint}</p>
+                      )}
                     </div>
 
                     {/* Honeypot anti-bot trap */}
