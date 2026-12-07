@@ -477,23 +477,11 @@ export const PublicCareersPage: React.FC = () => {
             </div>
           ) : (
             <div className="flex min-w-0 items-center gap-3">
-              {company?.logo_url ? (
-                <img
-                  src={company.logo_url}
-                  alt={companyName || 'Company'}
-                  className="h-8 w-auto max-w-[160px] object-contain"
-                />
-              ) : (
-                <div
-                  className="careers-display flex h-8 w-8 shrink-0 items-center justify-center rounded-md text-xs font-bold tracking-tight"
-                  style={{
-                    backgroundColor: 'var(--careers-ink)',
-                    color: 'var(--careers-bg)',
-                  }}
-                >
-                  {getInitials(companyName || 'HR')}
-                </div>
-              )}
+              <img
+                src={company?.logo_url || '/openhr-icon.png'}
+                alt={companyName || 'openHR'}
+                className="h-8 w-auto max-w-[160px] object-contain"
+              />
               <div className="min-w-0">
                 <div className="careers-display text-sm font-bold leading-tight tracking-tight">
                   {companyName || tr('Karir', 'Careers')}

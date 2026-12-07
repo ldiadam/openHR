@@ -4,10 +4,10 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
     <title>openHR - Sistem HR & Penggajian UKM Indonesia</title>
-    <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='%232563eb'><path d='M12 2L2 7l10 5 10-5-10-5zM2 17l10 5 10-5M2 12l10 5 10-5'/></svg>" />
+    <link rel="icon" type="image/png" href="/openhr-icon.png" />
     <link rel="manifest" href="/api/manifest.webmanifest" />
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
-    <meta name="theme-color" content="#2563eb" />
+    <meta name="theme-color" content="#10293D" />
     <meta name="mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-status-bar-style" content="default" />
@@ -45,17 +45,9 @@
       #boot-badge {
         min-width: 56px;
         height: 56px;
-        padding: 0 14px;
-        border-radius: 14px;
-        background: #18181b;
-        color: #ffffff;
         display: flex;
         align-items: center;
         justify-content: center;
-        font-weight: 700;
-        font-size: 14px;
-        letter-spacing: 0.04em;
-        box-shadow: 0 10px 25px -10px rgba(9, 9, 11, 0.45);
       }
       #boot-track {
         width: 150px;
@@ -78,11 +70,6 @@
       html.admin-dark #boot-splash {
         background: #09090b;
       }
-      html.admin-dark #boot-badge {
-        background: #18181b;
-        color: #fafafa;
-        border: 1px solid #27272a;
-      }
       html.admin-dark #boot-track {
         background: #27272a;
       }
@@ -98,7 +85,9 @@
   <body class="bg-slate-50 text-slate-900 font-sans antialiased min-h-screen">
     <div id="root">
       <div id="boot-splash">
-        <div id="boot-badge">HR</div>
+        <div id="boot-badge">
+          <img src="/openhr-icon.png" alt="openHR" style="width:56px;height:56px;object-fit:contain;" />
+        </div>
         <div id="boot-track">
           <div id="boot-bar"></div>
         </div>
@@ -114,27 +103,15 @@
             if (c && c.name && c.name.trim()) {
               document.title = c.name.trim();
             }
-            if (badge && c) {
-              if (c.logo_url && c.logo_url.trim()) {
-                badge.style.background = 'transparent';
-                badge.style.border = 'none';
-                badge.style.boxShadow = 'none';
-                badge.style.padding = '0';
-                badge.innerHTML = '';
-                var img = document.createElement('img');
-                img.src = c.logo_url.trim();
-                img.alt = c.name || '';
-                img.style.maxHeight = '44px';
-                img.style.maxWidth = '180px';
-                img.style.objectFit = 'contain';
-                badge.appendChild(img);
-              } else if (c.name && c.name.trim()) {
-                var words = c.name.replace(/^(PT|CV|UD|TBK|NV|FIRMA)\.?\s+/i, '').trim().split(/\s+/);
-                var initials = words.length >= 2
-                  ? (words[0][0] + words[1][0]).toUpperCase()
-                  : c.name.trim().substring(0, 2).toUpperCase();
-                badge.textContent = initials;
-              }
+            if (badge && c && c.logo_url && c.logo_url.trim()) {
+              badge.innerHTML = '';
+              var img = document.createElement('img');
+              img.src = c.logo_url.trim();
+              img.alt = c.name || '';
+              img.style.maxHeight = '44px';
+              img.style.maxWidth = '180px';
+              img.style.objectFit = 'contain';
+              badge.appendChild(img);
             }
           }
         } catch (e) {}

@@ -158,13 +158,11 @@ export const PublicIdVerify: React.FC = () => {
         {/* Branded Hero */}
         <div style={{ background: palette.gradient }} className="relative z-0 px-6 pt-7 pb-16 text-white text-center">
           <div className="inline-flex items-center gap-2 rounded-full bg-white/15 px-3.5 py-1.5 backdrop-blur-xs">
-            {comp?.logo_url && (
-              <img
-                src={comp.logo_url}
-                alt={comp.name || 'Company'}
-                className="h-4 w-4 rounded object-contain bg-white p-0.5"
-              />
-            )}
+            <img
+              src={comp?.logo_url || '/openhr-icon.png'}
+              alt={comp?.name || 'openHR'}
+              className="h-4 w-4 rounded object-contain"
+            />
             <span className="text-[11px] font-bold tracking-wide uppercase">{comp?.name || 'openHR'}</span>
           </div>
         </div>

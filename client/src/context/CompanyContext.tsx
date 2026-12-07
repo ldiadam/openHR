@@ -15,6 +15,8 @@ import {
   ThemePalette,
 } from '../utils/themePalette';
 
+export const DEFAULT_APP_ICON = '/openhr-icon.png';
+
 export interface CompanyInfo {
   id?: string;
   name?: string;
@@ -95,7 +97,7 @@ export const CompanyProvider: React.FC<{ children: React.ReactNode }> = ({ child
   const hasName = Boolean(company?.name && company.name.trim() !== '');
   const companyName = hasName ? company!.name!.trim() : 'HR & Payroll';
   const legalName = company?.legal_name || companyName;
-  const logoUrl = company?.logo_url?.trim() || null;
+  const logoUrl = company?.logo_url?.trim() || DEFAULT_APP_ICON;
   const isCustomCompany = hasName && companyName !== 'HR & Payroll';
 
   // Compute 2-letter initials for company avatar
@@ -133,19 +135,15 @@ export const CompanyProvider: React.FC<{ children: React.ReactNode }> = ({ child
       ?.setAttribute('content', shortName || appName);
   }, [companyName, isCustomCompany]);
 
-  // Sync favicon with uploaded company logo (if configured)
+  // Sync favicon with uploaded company logo (or default openHR icon)
   useEffect(() => {
     const iconEl = document.querySelector('link[rel="icon"]');
     if (!iconEl) return;
-    if (logoUrl) {
-      iconEl.setAttribute('href', logoUrl);
-      iconEl.removeAttribute('type');
+    iconEl.setAttribute('href', logoUrl);
+    if (logoUrl === DEFAULT_APP_ICON) {
+      iconEl.setAttribute('type', 'image/png');
     } else {
-      iconEl.setAttribute('type', 'image/svg+xml');
-      iconEl.setAttribute(
-        'href',
-        "data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='%232563eb'><path d='M12 2L2 7l10 5 10-5-10-5zM2 17l10 5 10-5M2 12l10 5 10-5'/></svg>"
-      );
+      iconEl.removeAttribute('type');
     }
   }, [logoUrl]);
 

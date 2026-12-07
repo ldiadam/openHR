@@ -1819,9 +1819,9 @@ export const HRSettings: React.FC = () => {
                     {company.logo_url ? (
                       <img src={company.logo_url} alt={company.name || 'Company Logo'} className="max-h-10 w-auto object-contain" />
                     ) : (
-                      <div className="flex items-center gap-1.5 text-muted-foreground text-[11px]">
-                        <ImageIcon size={16} />
-                        <span>{tr('Belum ada logo', 'No logo')}</span>
+                      <div className="flex items-center gap-2 text-muted-foreground text-[11px]">
+                        <img src="/openhr-icon.png" alt="openHR" className="h-9 w-9 object-contain" />
+                        <span>{tr('Default', 'Default')}</span>
                       </div>
                     )}
                   </div>

@@ -660,7 +660,7 @@ app.get('/api/manifest.webmanifest', async (c) => {
       display: 'standalone',
       orientation: 'portrait-primary',
       background_color: '#f8fafc',
-      theme_color: '#2563eb',
+      theme_color: '#10293D',
       icons: [
         { src: `${origin}/icon-192.png`, sizes: '192x192', type: 'image/png', purpose: 'any' },
         { src: `${origin}/icon-512.png`, sizes: '512x512', type: 'image/png', purpose: 'any' },
