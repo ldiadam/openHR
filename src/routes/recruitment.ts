@@ -4,7 +4,7 @@ import { AuthContext, authMiddleware, requireRole, signJwt } from '../middleware
 import { makeId } from '../utils/id';
 import { putFile, getFile } from '../services/storage';
 import { sendEmailInBackground } from '../services/smtp';
-import { analyzeCandidateResume, extractSkillsFromText, parseSkillArray } from '../services/ats-cv';
+import { analyzeCandidateResume, estimateExperienceYears, extractSkillsFromText, parseSkillArray } from '../services/ats-cv';
 
 export const recruitmentRoutes = new Hono<{ Bindings: Bindings; Variables: AuthContext }>();
 
@@ -96,11 +96,14 @@ recruitmentRoutes.post('/jobs', async (c) => {
   return c.json({ id, status: 'open' }, 201);
 });
 
-// Suggest skills from job description / requirements text
+// Suggest skills & minimum experience years from job description / requirements text
 recruitmentRoutes.post('/jobs/suggest-skills', async (c) => {
   const body = await c.req.json().catch(() => ({}));
   const text = String(body.text || '');
-  return c.json({ skills: extractSkillsFromText(text) });
+  return c.json({
+    skills: extractSkillsFromText(text),
+    min_experience_years: estimateExperienceYears(text),
+  });
 });
 
 // Update job opening

@@ -6,6 +6,7 @@ import {
   parseCvText,
   scoreCandidateCv,
   extractSkillsFromText,
+  estimateExperienceYears,
 } from '../src/services/ats-cv';
 
 test('extractCvText extracts clean text from a DOCX zip archive', async () => {
@@ -112,4 +113,41 @@ test('extractSkillsFromText detects HR and Finance Indonesia skills', () => {
   assert.ok(skills.includes('BPJS'));
   assert.ok(skills.includes('Microsoft Excel'));
   assert.ok(skills.includes('Accurate'));
+});
+
+test('extractSkillsFromText and estimateExperienceYears handle Finance/Accounting JD accurately', () => {
+  const jd = `
+    Record daily financial transactions, invoices, and receipts.
+    Handle Accounts Payable (AP), Accounts Receivable (AR), and bank reconciliations.
+    Prepare monthly financial reports and manage petty cash.
+    Assist with tax compliance, billing audits, and expense claims.
+    D3/S1 in Accounting, Finance, or related field.
+    1+ year of experience in accounting or bookkeeping.
+    Proficient in Microsoft Excel and accounting software. High accuracy, integrity, and knowledge of basic tax regulations.
+  `;
+  const skills = extractSkillsFromText(jd);
+  for (const expected of [
+    'Microsoft Excel',
+    'Accounting',
+    'Bookkeeping',
+    'Accounts Payable (AP)',
+    'Accounts Receivable (AR)',
+    'Bank Reconciliation',
+    'Financial Reporting',
+    'Petty Cash',
+    'Invoicing & Billing',
+    'Tax / Brevet',
+    'Audit',
+    'Finance',
+    'Expense Claims',
+  ]) {
+    assert.ok(skills.includes(expected), `Expected skill "${expected}" to be detected; got: ${skills.join(', ')}`);
+  }
+  assert.equal(estimateExperienceYears(jd), 1);
+});
+
+test('estimateExperienceYears detects Indonesian month-year and MM/YYYY ranges', () => {
+  assert.ok((estimateExperienceYears('Staff Finance — Januari 2022 - Desember 2024') || 0) >= 2);
+  assert.ok((estimateExperienceYears('Admin Accounting (01/2021 - 06/2024)') || 0) >= 3);
+  assert.ok((estimateExperienceYears('Accounting Officer, Agt 2023 - Hingga saat ini') || 0) >= 1);
 });

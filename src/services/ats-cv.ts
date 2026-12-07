@@ -132,8 +132,36 @@ const SKILL_CATALOG: Record<string, string[]> = {
   Accurate: ['accurate', 'accurate online'],
   Jurnal: ['jurnal.id', 'mekari jurnal'],
   Odoo: ['odoo'],
-  Accounting: ['accounting', 'akuntansi', 'general ledger', 'jurnal umum', 'laporan keuangan'],
-  'Tax / Brevet': ['brevet', 'brevet a', 'brevet b', 'pajak', 'perpajakan', 'pph', 'pph 21', 'ppn', 'efaktur', 'e-faktur', 'spt'],
+  Accounting: ['accounting', 'akuntansi', 'general ledger', 'jurnal umum', 'accounting software'],
+  Bookkeeping: ['bookkeeping', 'pembukuan', 'financial transactions', 'pencatatan keuangan'],
+  'Accounts Payable (AP)': ['accounts payable', 'account payable', 'hutang usaha', 'utang usaha'],
+  'Accounts Receivable (AR)': ['accounts receivable', 'account receivable', 'piutang usaha'],
+  'Bank Reconciliation': ['bank reconciliation', 'bank reconciliations', 'rekonsiliasi bank'],
+  'Financial Reporting': ['financial reporting', 'financial reports', 'financial statements', 'laporan keuangan'],
+  'Petty Cash': ['petty cash', 'kas kecil'],
+  'Invoicing & Billing': ['invoicing', 'invoices', 'billing', 'faktur', 'penagihan'],
+  'Tax / Brevet': [
+    'tax',
+    'taxation',
+    'tax compliance',
+    'tax regulations',
+    'brevet',
+    'brevet a',
+    'brevet b',
+    'pajak',
+    'perpajakan',
+    'pph',
+    'pph 21',
+    'ppn',
+    'efaktur',
+    'e-faktur',
+    'e-bupot',
+    'coretax',
+    'spt',
+  ],
+  Audit: ['audit', 'auditing', 'internal audit', 'billing audit', 'billing audits'],
+  Finance: ['finance', 'keuangan', 'budgeting', 'cash flow', 'arus kas', 'treasury'],
+  'Expense Claims': ['expense claims', 'expense claim', 'reimbursement', 'klaim biaya'],
   Payroll: ['payroll', 'penggajian'],
   BPJS: ['bpjs', 'bpjs ketenagakerjaan', 'bpjs kesehatan'],
   HRIS: ['hris', 'talenta', 'mekari', 'workday', 'bamboohr'],
@@ -299,10 +327,10 @@ export function extractSkillsFromText(text: string): string[] {
   return found;
 }
 
-function estimateExperienceYears(text: string): number | null {
+export function estimateExperienceYears(text: string): number | null {
   const currentYear = new Date().getFullYear();
 
-  // 1. Explicit years mention (English & Indonesian)
+  // 1. Explicit years mention (English & Indonesian, singular & plural)
   const explicitMatches: number[] = [];
   const explicitPatterns = [
     /(\d{1,2})\s*\+?\s*(?:years?|yrs?)\s+(?:of\s+)?(?:work\s+|professional\s+|relevant\s+)?experience/gi,
@@ -318,23 +346,34 @@ function estimateExperienceYears(text: string): number | null {
     }
   }
 
-  // 2. Date ranges (e.g., 2020 - 2024, Jan 2021 - Present, 2019 – Sekarang)
-  // Avoid counting education years by looking primarily at work-like ranges or merging intervals
+  // 2. Date ranges:
+  //    - 2020 - 2024 / 2021 - Present / 2019 – Sekarang
+  //    - Jan 2021 - Des 2023 / Agustus 2020 - Hingga saat ini
+  //    - 01/2021 - 06/2024 / 2021/01 - 2024/06
+  const months =
+    '(?:jan(?:uari|uary)?|feb(?:ruari|ruary)?|mar(?:et|ch)?|apr(?:il)?|mei|may|jun(?:i|e)?|jul(?:i|y)?|agu(?:stus)?|agt|aug(?:ust)?|sep(?:tember|t)?|okt(?:ober)?|oct(?:ober)?|nov(?:ember)?|des(?:ember)?|dec(?:ember)?)';
+  const dateToken = `(?:(?:${months}\\.?\\s+|\\d{1,2}[/-])?((?:19|20)\\d{2})(?:[/-]\\d{1,2})?)`;
+  const endToken = `(?:(?:${months}\\.?\\s+|\\d{1,2}[/-])?((?:19|20)\\d{2})(?:[/-]\\d{1,2})?|(present|current|now|sekarang|saat ini|hingga saat ini|kini))`;
+  const rangePattern = new RegExp(
+    `\\b${dateToken}\\s*(?:[-–—~]|\\bto\\b|s\\.?d\\.?|sampai(?:\\s+dengan)?)\\s*${endToken}\\b`,
+    'gi'
+  );
+
   const intervals: Array<[number, number]> = [];
-  const rangePattern =
-    /\b((?:19|20)\d{2})\s*(?:[-–—to]|s\.?d\.?|sampai)\s*((?:19|20)\d{2}|present|current|now|sekarang|saat ini)\b/gi;
   let rm: RegExpExecArray | null;
   while ((rm = rangePattern.exec(text)) !== null) {
     const start = Number(rm[1]);
-    const rawEnd = rm[2].toLowerCase();
-    const end = /^(present|current|now|sekarang|saat ini)$/.test(rawEnd) ? currentYear : Number(rawEnd);
+    const endYearRaw = rm[2];
+    const endKeyword = rm[3];
+    const end = endKeyword ? currentYear : Number(endYearRaw);
     if (start >= 1985 && start <= currentYear && end >= start && end <= currentYear + 1) {
-      // Check surrounding 80 chars before the match to skip obvious university/school graduation ranges
-      const ctxStart = Math.max(0, rm.index - 80);
-      const ctx = text.slice(ctxStart, rm.index).toLowerCase();
+      // Check only the current line (not across previous sections) for education keywords
+      const lineStart = text.lastIndexOf('\n', rm.index) + 1;
+      const lineEndIdx = text.indexOf('\n', rm.index);
+      const line = text.slice(lineStart, lineEndIdx === -1 ? text.length : lineEndIdx).toLowerCase();
       const looksLikeEducation =
-        /\b(universit|institut|politeknik|sekolah|sma|smk|bachelor|sarjana|diploma|s1|s2|high school|college|academy)\b/.test(
-          ctx
+        /\b(universit|institut|politeknik|sekolah|sma|smk|bachelor|sarjana|diploma|s1|s2|high school|college|academy|fakultas|jurusan|gpa|ipk)\b/.test(
+          line
         );
       if (!looksLikeEducation && end - start <= 25) {
         intervals.push([start, Math.min(end, currentYear)]);
@@ -562,8 +601,16 @@ export function scoreCandidateCv(
   let requiredSkills = parseSkillArray(job.required_skills);
   if (requiredSkills.length === 0) {
     const inferredFromReq = extractSkillsFromText(job.requirements || '');
-    const inferredFromAll = inferredFromReq.length > 0 ? inferredFromReq : extractSkillsFromText(jobCombinedText);
-    requiredSkills = inferredFromAll.length > 0 ? inferredFromAll : extractFallbackKeywords(job.requirements || jobCombinedText, 8);
+    const inferredFromAll = extractSkillsFromText(jobCombinedText);
+    const mergedInferred = Array.from(new Set([...inferredFromReq, ...inferredFromAll]));
+    if (mergedInferred.length >= 3) {
+      requiredSkills = mergedInferred;
+    } else {
+      // Supplement with top JD keywords so 1 generic skill (e.g. Excel) cannot inflate to 50/50
+      const fallback = extractFallbackKeywords(job.requirements || jobCombinedText, 6);
+      const lowerSet = new Set(mergedInferred.map((s) => s.toLowerCase()));
+      requiredSkills = [...mergedInferred, ...fallback.filter((k) => !lowerSet.has(k))].slice(0, 8);
+    }
   }
 
   let preferredSkills = parseSkillArray(job.preferred_skills);
@@ -600,10 +647,16 @@ export function scoreCandidateCv(
     }
     preferred_skills_score = Math.round((matched_preferred.length / preferredSkills.length) * 20);
   } else {
-    const jdKeywords = extractFallbackKeywords(jobCombinedText, 12).filter((k) => !requiredLower.has(k));
+    const jdKeywords = extractFallbackKeywords(jobCombinedText, 10).filter((k) => !requiredLower.has(k));
     if (jdKeywords.length > 0) {
-      const hits = jdKeywords.filter((k) => matchesTerm(normalizedCv, k));
-      preferred_skills_score = Math.round((hits.length / jdKeywords.length) * 20);
+      for (const k of jdKeywords) {
+        if (matchesTerm(normalizedCv, k)) {
+          matched_preferred.push(k);
+        } else {
+          missing_preferred.push(k);
+        }
+      }
+      preferred_skills_score = Math.round((matched_preferred.length / jdKeywords.length) * 20);
     } else {
       preferred_skills_score = 12;
     }
@@ -613,7 +666,7 @@ export function scoreCandidateCv(
   const minYears = inferMinYears(job);
   let experience_score = 10; // neutral if CV doesn't specify years clearly
   if (minYears === 0) {
-    experience_score = 20;
+    experience_score = parsed.estimated_years !== null ? 20 : 14;
   } else if (parsed.estimated_years !== null) {
     if (parsed.estimated_years >= minYears) {
       experience_score = 20;

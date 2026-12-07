@@ -312,6 +312,13 @@ export const RecruitmentPage: React.FC = () => {
         body: JSON.stringify({ text: combined }),
       });
       const detected: string[] = res.skills || [];
+      const detectedYears: number | null =
+        typeof res.min_experience_years === 'number' && res.min_experience_years > 0
+          ? res.min_experience_years
+          : null;
+      if (detectedYears && (!jobMinExpYears || jobMinExpYears === '0')) {
+        setJobMinExpYears(String(detectedYears));
+      }
       if (detected.length === 0) {
         flash('err', tr('Tidak ada skill standar yang terdeteksi otomatis. Ketik manual dipisahkan koma.', 'No standard skills auto-detected. Type them manually separated by commas.'));
       } else {
