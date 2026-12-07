@@ -1,6 +1,29 @@
 import React, { useEffect, useMemo, useState } from 'react';
+import { Paperclip } from 'lucide-react';
 import { apiFetch, getToken } from '../../api';
 import { downloadTaskReportPdf } from '../../utils/taskReportPdf';
+import { Button } from '@/components/ui/button';
+import { Badge } from '@/components/ui/badge';
+import { Card } from '@/components/ui/card';
+import { Input } from '@/components/ui/input';
+import { DatePicker } from '@/components/ui/date-picker';
+import { Label } from '@/components/ui/label';
+import { Textarea } from '@/components/ui/textarea';
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select';
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from '@/components/ui/table';
 
 interface ClassicTmsViewProps {
   tasks: any[];
@@ -43,45 +66,49 @@ const fromDhm = (d: number, h: number, m: number) => Math.max(0, d * 1440 + h * 
 const DhmRow: React.FC<{
   label: string;
   minutes: number;
+  disabled?: boolean;
   onChange: (minutes: number) => void;
-}> = ({ label, minutes, onChange }) => {
+}> = ({ label, minutes, disabled, onChange }) => {
   const { days, hours, mins } = toDhm(minutes);
   return (
-    <div className="grid grid-cols-12 items-center gap-2 border-b border-slate-200 py-1.5 text-[11px]">
-      <div className="col-span-4 font-semibold text-slate-700">
-        {label} <span className="text-rose-600">***</span>
+    <div className="grid grid-cols-12 items-center gap-2 border-b border-border py-1.5 text-[11px] last:border-b-0">
+      <div className="col-span-4 font-semibold text-foreground">
+        {label} <span className="text-destructive">***</span>
       </div>
       <div className="col-span-2 flex items-center gap-1">
-        <input
+        <Input
           type="number"
           min={0}
+          disabled={disabled}
           value={days}
           onChange={(e) => onChange(fromDhm(Number(e.target.value) || 0, hours, mins))}
-          className="w-full rounded border border-slate-300 px-1.5 py-1 text-xs"
+          className="h-7 px-1.5 text-xs"
         />
-        <span className="text-[10px] text-slate-500">Days</span>
+        <span className="text-[10px] text-muted-foreground">Days</span>
       </div>
       <div className="col-span-3 flex items-center gap-1">
-        <input
+        <Input
           type="number"
           min={0}
           max={23}
+          disabled={disabled}
           value={hours}
           onChange={(e) => onChange(fromDhm(days, Number(e.target.value) || 0, mins))}
-          className="w-full rounded border border-slate-300 px-1.5 py-1 text-xs"
+          className="h-7 px-1.5 text-xs"
         />
-        <span className="text-[10px] text-slate-500">Hours</span>
+        <span className="text-[10px] text-muted-foreground">Hours</span>
       </div>
       <div className="col-span-3 flex items-center gap-1">
-        <input
+        <Input
           type="number"
           min={0}
           max={59}
+          disabled={disabled}
           value={mins}
           onChange={(e) => onChange(fromDhm(days, hours, Number(e.target.value) || 0))}
-          className="w-full rounded border border-slate-300 px-1.5 py-1 text-xs"
+          className="h-7 px-1.5 text-xs"
         />
-        <span className="text-[10px] text-slate-500">Min</span>
+        <span className="text-[10px] text-muted-foreground">Min</span>
       </div>
     </div>
   );
@@ -315,82 +342,78 @@ export const ClassicTmsView: React.FC<ClassicTmsViewProps> = ({
     <div className="space-y-3 font-sans text-xs">
       {/* Classic Legacy Navigation Bar (hidden when inspecting a single task URL) */}
       {classicMode !== 'detail' ? (
-      <div className="flex flex-wrap items-center gap-1 rounded border border-slate-300 bg-slate-100 p-1.5">
-        <button
-          type="button"
-          onClick={() => {
-            resetNewForm();
-            setClassicMode('new');
-            if (selectedTaskId) onNavigateTask(null);
-          }}
-          className={`rounded px-3 py-1.5 text-[11px] font-bold ${
-            classicMode === 'new' ? 'bg-slate-800 text-white' : 'bg-white text-slate-700 border border-slate-300'
-          }`}
-        >
-          Task New Assignment
-        </button>
-        <button
-          type="button"
-          onClick={() => {
-            setTab('inbox');
-            setClassicMode('list');
-            if (selectedTaskId) onNavigateTask(null);
-          }}
-          className={`rounded px-3 py-1.5 text-[11px] font-bold ${
-            classicMode === 'list' && tab === 'inbox'
-              ? 'bg-slate-800 text-white'
-              : 'bg-white text-slate-700 border border-slate-300'
-          }`}
-        >
-          Task Outstanding ({counts.inbox})
-        </button>
-        <button
-          type="button"
-          onClick={() => {
-            setTab('assigned');
-            setClassicMode('list');
-            if (selectedTaskId) onNavigateTask(null);
-          }}
-          className={`rounded px-3 py-1.5 text-[11px] font-bold ${
-            classicMode === 'list' && tab === 'assigned'
-              ? 'bg-slate-800 text-white'
-              : 'bg-white text-slate-700 border border-slate-300'
-          }`}
-        >
-          Task Outstanding Assignor ({counts.assigned})
-        </button>
-        <button
-          type="button"
-          onClick={() => {
-            setTab('results');
-            setClassicMode('list');
-            if (selectedTaskId) onNavigateTask(null);
-          }}
-          className={`rounded px-3 py-1.5 text-[11px] font-bold ${
-            classicMode === 'list' && tab === 'results'
-              ? 'bg-slate-800 text-white'
-              : 'bg-white text-slate-700 border border-slate-300'
-          }`}
-        >
-          Inbox ({counts.results})
-        </button>
-      </div>
-      ) : (
-        <div className="flex items-center justify-between rounded border border-slate-300 bg-slate-100 px-3 py-2">
-          <button
+        <div className="flex flex-wrap items-center gap-1.5 rounded-xl border border-border bg-muted/40 p-1.5">
+          <Button
             type="button"
+            size="sm"
+            variant={classicMode === 'new' ? 'default' : 'outline'}
+            onClick={() => {
+              resetNewForm();
+              setClassicMode('new');
+              if (selectedTaskId) onNavigateTask(null);
+            }}
+            className="h-8 text-[11px]"
+          >
+            Task New Assignment
+          </Button>
+          <Button
+            type="button"
+            size="sm"
+            variant={classicMode === 'list' && tab === 'inbox' ? 'default' : 'outline'}
+            onClick={() => {
+              setTab('inbox');
+              setClassicMode('list');
+              if (selectedTaskId) onNavigateTask(null);
+            }}
+            className="h-8 text-[11px]"
+          >
+            Task Outstanding ({counts.inbox})
+          </Button>
+          <Button
+            type="button"
+            size="sm"
+            variant={classicMode === 'list' && tab === 'assigned' ? 'default' : 'outline'}
+            onClick={() => {
+              setTab('assigned');
+              setClassicMode('list');
+              if (selectedTaskId) onNavigateTask(null);
+            }}
+            className="h-8 text-[11px]"
+          >
+            Task Outstanding Assignor ({counts.assigned})
+          </Button>
+          <Button
+            type="button"
+            size="sm"
+            variant={classicMode === 'list' && tab === 'results' ? 'default' : 'outline'}
+            onClick={() => {
+              setTab('results');
+              setClassicMode('list');
+              if (selectedTaskId) onNavigateTask(null);
+            }}
+            className="h-8 text-[11px]"
+          >
+            Inbox ({counts.results})
+          </Button>
+        </div>
+      ) : (
+        <div className="flex items-center justify-between rounded-xl border border-border bg-muted/40 px-3 py-2">
+          <Button
+            type="button"
+            size="sm"
+            variant="outline"
             onClick={() => {
               setSelected(null);
               setClassicMode('list');
               onNavigateTask(null);
             }}
-            className="inline-flex items-center gap-1.5 rounded border border-slate-300 bg-white px-3 py-1.5 text-[11px] font-bold text-slate-800 hover:bg-slate-50"
+            className="h-8 text-[11px]"
           >
             ← Back to List
-          </button>
+          </Button>
           {selected && (
-            <div className="font-mono text-[11px] font-bold text-slate-600">
-              {selected.task.reference_no} · <span className="uppercase">{selected.task.status}</span>
+            <div className="font-mono text-[11px] font-bold text-muted-foreground">
+              {selected.task.reference_no} · <span className="uppercase text-foreground">{selected.task.status}</span>
             </div>
           )}
         </div>
@@ -399,23 +422,23 @@ export const ClassicTmsView: React.FC<ClassicTmsViewProps> = ({
       {/* Detail skeleton while opening a task */}
       {classicMode === 'detail' && detailLoading && (
         <div className="space-y-4">
-          <div className="animate-pulse space-y-3 rounded border border-slate-300 bg-white p-4">
-            <div className="h-5 w-64 rounded bg-slate-200" />
+          <Card className="animate-pulse space-y-3 p-4">
+            <div className="h-5 w-64 rounded bg-muted" />
             <div className="grid grid-cols-1 gap-2 sm:grid-cols-4">
-              <div className="h-9 rounded bg-slate-100" />
-              <div className="h-9 rounded bg-slate-100" />
-              <div className="h-9 rounded bg-slate-100" />
-              <div className="h-9 rounded bg-slate-100" />
+              <div className="h-9 rounded bg-muted/60" />
+              <div className="h-9 rounded bg-muted/60" />
+              <div className="h-9 rounded bg-muted/60" />
+              <div className="h-9 rounded bg-muted/60" />
             </div>
-            <div className="h-24 rounded bg-slate-100" />
-          </div>
-          <div className="animate-pulse space-y-3 rounded border border-slate-300 bg-white p-4">
-            <div className="h-5 w-56 rounded bg-slate-200" />
+            <div className="h-24 rounded bg-muted/60" />
+          </Card>
+          <Card className="animate-pulse space-y-3 p-4">
+            <div className="h-5 w-56 rounded bg-muted" />
             <div className="grid grid-cols-1 gap-3 lg:grid-cols-2">
-              <div className="h-36 rounded bg-slate-100" />
-              <div className="h-36 rounded bg-slate-100" />
+              <div className="h-36 rounded bg-muted/60" />
+              <div className="h-36 rounded bg-muted/60" />
             </div>
-          </div>
+          </Card>
         </div>
       )}
 
@@ -425,581 +448,718 @@ export const ClassicTmsView: React.FC<ClassicTmsViewProps> = ({
         const activeTask = selected?.task;
         const bDisabled = !isDetail || activeTask?.status === 'approved' || submitting;
         return (
-        <div className="space-y-4">
-        <form onSubmit={handleSectionASubmit} className="space-y-3 rounded border border-slate-300 bg-white p-4">
-          <div className="flex items-center justify-between border-b border-slate-300 pb-2">
-            <div className="text-sm font-black uppercase text-slate-800">
-              Section : A Task Details {isDetail ? `| ${activeTask.reference_no}` : ''}
-            </div>
-            {isDetail && (
-              <div className="flex gap-2">
-                {activeTask?.status === 'approved' && (
-                  <button
-                    type="button"
-                    onClick={() =>
-                      downloadTaskReportPdf({
-                        companyName,
-                        task: activeTask,
-                        activities: selected?.activities || [],
-                        attachments: selected?.attachments || [],
-                      })
-                    }
-                    className="rounded bg-slate-800 px-3 py-1 text-[11px] font-bold text-white hover:bg-slate-900 cursor-pointer"
-                  >
-                    Download PDF Report
-                  </button>
-                )}
-                <button
-                  type="button"
-                  onClick={() => setShowHistory((v) => !v)}
-                  className="rounded border border-slate-300 px-3 py-1 text-[11px] font-bold text-slate-700"
-                >
-                  History ({selected!.activities.length})
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setSelected(null);
-                    setClassicMode('list');
-                    onNavigateTask(null);
-                  }}
-                  className="rounded border border-slate-300 px-3 py-1 text-[11px] font-bold text-slate-700"
-                >
-                  Back to List
-                </button>
-              </div>
-            )}
-          </div>
-
-          <fieldset disabled={isDetail} className="space-y-3 disabled:opacity-90">
-          {/* A1 */}
-          <fieldset className="rounded border border-slate-300 p-3">
-            <legend className="px-1.5 text-xs font-bold text-slate-800">A1 TMS Reference</legend>
-            <div className="grid grid-cols-1 gap-2 sm:grid-cols-4">
-              <div>
-                <div className="text-[10px] font-semibold text-slate-500">Reference Number ***</div>
-                <input readOnly value={isDetail ? activeTask.reference_no : nextReferenceNo} className="w-full rounded border border-slate-200 bg-slate-100 p-1.5 font-mono text-[11px] font-bold text-slate-700" />
-              </div>
-              <div>
-                <div className="text-[10px] font-semibold text-slate-500">Date ***</div>
-                <input readOnly value={isDetail ? String(activeTask.created_at || todayISO()).slice(0, 10) : todayISO()} className="w-full rounded border border-slate-200 bg-slate-100 p-1.5 text-[11px] text-slate-700" />
-              </div>
-              <div>
-                <div className="text-[10px] font-semibold text-slate-500">Time ***</div>
-                <input readOnly value={isDetail ? String(activeTask.created_at || nowTime()).slice(11, 16) || nowTime() : nowTime()} className="w-full rounded border border-slate-200 bg-slate-100 p-1.5 text-[11px] text-slate-700" />
-              </div>
-              <div>
-                <div className="text-[10px] font-semibold text-slate-500">Remarks</div>
-                <input value={aRemarks} onChange={(e) => setARemarks(e.target.value)} className="w-full rounded border border-slate-300 p-1.5 text-[11px]" />
-              </div>
-            </div>
-          </fieldset>
-
-          {/* A2 */}
-          <fieldset className="rounded border border-slate-300 p-3 space-y-2">
-            <legend className="px-1.5 text-xs font-bold text-slate-800">A2 TMS Assignor / Assignee Details</legend>
-            <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
-              <div>
-                <div className="text-[10px] font-semibold text-slate-500">*** Assignor Code / Name</div>
-                <input
-                  readOnly
-                  disabled
-                  value={`${currentEmp?.nik ? `${currentEmp.nik} - ` : ''}${currentEmp?.full_name || user?.name || ''}`}
-                  className="w-full cursor-not-allowed rounded border border-slate-200 bg-slate-100 p-1.5 text-[11px] text-slate-600"
-                />
-              </div>
-              <div>
-                <div className="text-[10px] font-semibold text-slate-500">Company</div>
-                <input
-                  readOnly
-                  disabled
-                  value={companyName}
-                  className="w-full cursor-not-allowed rounded border border-slate-200 bg-slate-100 p-1.5 text-[11px] text-slate-600"
-                />
-              </div>
-              <div>
-                <div className="text-[10px] font-semibold text-slate-500">Department</div>
-                <input
-                  readOnly
-                  disabled
-                  value={currentEmp?.department_name || '-'}
-                  className="w-full cursor-not-allowed rounded border border-slate-200 bg-slate-100 p-1.5 text-[11px] text-slate-600"
-                />
-              </div>
-            </div>
-
-            <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
-              <div>
-                <div className="text-[10px] font-semibold text-slate-500">*** Assignee Code / Name</div>
-                <select
-                  value={assigneeId}
-                  onChange={(e) => setAssigneeId(e.target.value)}
-                  className="w-full rounded border border-slate-300 bg-white p-1.5 text-[11px]"
-                >
-                  <option value="">select</option>
-                  {empOptions.map((o) => (
-                    <option key={o.value} value={o.value}>
-                      {o.label}
-                    </option>
-                  ))}
-                </select>
-              </div>
-              <div>
-                <div className="text-[10px] font-semibold text-slate-500">Company</div>
-                <input
-                  readOnly
-                  disabled
-                  value={companyName}
-                  className="w-full cursor-not-allowed rounded border border-slate-200 bg-slate-100 p-1.5 text-[11px] text-slate-600"
-                />
-              </div>
-              <div>
-                <div className="text-[10px] font-semibold text-slate-500">Department</div>
-                <input
-                  readOnly
-                  disabled
-                  value={selectedAssignee?.department_name || '-'}
-                  className="w-full cursor-not-allowed rounded border border-slate-200 bg-slate-100 p-1.5 text-[11px] text-slate-600"
-                />
-              </div>
-            </div>
-
-            <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
-              <div>
-                <div className="text-[10px] font-semibold text-slate-500">CC to</div>
-                <select
-                  value={ccId}
-                  onChange={(e) => setCcId(e.target.value)}
-                  className="w-full rounded border border-slate-300 bg-white p-1.5 text-[11px]"
-                >
-                  <option value="">Select...</option>
-                  {empOptions.map((o) => (
-                    <option key={o.value} value={o.value}>
-                      {o.label}
-                    </option>
-                  ))}
-                </select>
-              </div>
-              <div>
-                <div className="text-[10px] font-semibold text-slate-500">BCC To</div>
-                <select
-                  value={bccId}
-                  onChange={(e) => setBccId(e.target.value)}
-                  className="w-full rounded border border-slate-300 bg-white p-1.5 text-[11px]"
-                >
-                  <option value="">Select...</option>
-                  {empOptions.map((o) => (
-                    <option key={o.value} value={o.value}>
-                      {o.label}
-                    </option>
-                  ))}
-                </select>
-              </div>
-              <div>
-                <div className="text-[10px] font-semibold text-slate-500">Remarks</div>
-                <input value={a2Remarks} onChange={(e) => setA2Remarks(e.target.value)} className="w-full rounded border border-slate-300 p-1.5 text-[11px]" />
-              </div>
-            </div>
-          </fieldset>
-
-          {/* A3 */}
-          <fieldset className="rounded border border-slate-300 p-3 space-y-2">
-            <legend className="px-1.5 text-xs font-bold text-slate-800">A3 TMS Details</legend>
-            <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
-              <div>
-                <div className="text-[10px] font-semibold text-slate-500">Subject ***</div>
-                <input value={subject} onChange={(e) => setSubject(e.target.value)} className="w-full rounded border border-slate-300 p-1.5 text-[11px]" />
-              </div>
-              <div>
-                <div className="text-[10px] font-semibold text-slate-500">Category</div>
-                <select value={category} onChange={(e) => setCategory(e.target.value)} className="w-full rounded border border-slate-300 bg-white p-1.5 text-[11px]">
-                  <option value="general">General</option>
-                  <option value="technical">Technical / IT</option>
-                  <option value="operations">Operations</option>
-                  <option value="finance">Finance</option>
-                  <option value="hr">HR</option>
-                  <option value="safety">Safety / Compliance</option>
-                </select>
-              </div>
-              <div>
-                <div className="text-[10px] font-semibold text-slate-500">Routine</div>
-                <select value={routerType} onChange={(e) => setRouterType(e.target.value)} className="w-full rounded border border-slate-300 bg-white p-1.5 text-[11px]">
-                  <option value="adhoc">Adhoc</option>
-                  <option value="daily">Daily</option>
-                  <option value="weekly">Weekly</option>
-                  <option value="monthly">Monthly</option>
-                </select>
-              </div>
-            </div>
-            {referenceFields.length > 0 && (
-              <div className="grid grid-cols-1 gap-2 sm:grid-cols-4">
-                {referenceFields.map((field) => (
-                  <div key={field}>
-                    <div className="text-[10px] font-semibold text-slate-500">{field}</div>
-                    <input
-                      value={refMeta[field] || ''}
-                      onChange={(e) => setRefMeta((p) => ({ ...p, [field]: e.target.value }))}
-                      placeholder="NA"
-                      className="w-full rounded border border-slate-300 p-1.5 text-[11px]"
-                    />
+          <div className="space-y-4">
+            <Card className="p-4">
+              <form onSubmit={handleSectionASubmit} className="space-y-3">
+                <div className="flex items-center justify-between border-b border-border pb-2">
+                  <div className="text-sm font-black uppercase text-foreground">
+                    Section : A Task Details {isDetail ? `| ${activeTask.reference_no}` : ''}
                   </div>
-                ))}
-              </div>
-            )}
-            <div>
-              <div className="text-[10px] font-semibold text-slate-500">Detail ***</div>
-              <textarea rows={2} value={detailText} onChange={(e) => setDetailText(e.target.value)} className="w-full rounded border border-slate-300 p-1.5 text-[11px]" />
-            </div>
-            <div>
-              <div className="text-[10px] font-semibold text-slate-500">Remarks</div>
-              <input value={a3Remarks} onChange={(e) => setA3Remarks(e.target.value)} className="w-full rounded border border-slate-300 p-1.5 text-[11px]" />
-            </div>
-          </fieldset>
-
-          {/* A4 */}
-          <fieldset className="rounded border border-slate-300 p-3 space-y-2">
-            <legend className="px-1.5 text-xs font-bold text-slate-800">A4 TMS Schedule</legend>
-            <div className="grid grid-cols-1 gap-2 sm:grid-cols-4">
-              <div>
-                <div className="text-[10px] font-semibold text-slate-500">Priority ***</div>
-                <select value={priority} onChange={(e) => setPriority(e.target.value as any)} className="w-full rounded border border-slate-300 bg-white p-1.5 text-[11px]">
-                  <option value="low">Low</option>
-                  <option value="medium">Medium</option>
-                  <option value="high">High</option>
-                  <option value="urgent">Urgent</option>
-                </select>
-              </div>
-              <div>
-                <div className="text-[10px] font-semibold text-slate-500">To be completed on date ***</div>
-                <input type="date" value={dueDate} onChange={(e) => setDueDate(e.target.value)} className="w-full rounded border border-slate-300 p-1.5 text-[11px]" />
-              </div>
-              <div>
-                <div className="text-[10px] font-semibold text-slate-500">To be completed on time ***</div>
-                <input type="time" value={dueTime} onChange={(e) => setDueTime(e.target.value)} className="w-full rounded border border-slate-300 p-1.5 text-[11px]" />
-              </div>
-              <div>
-                <div className="text-[10px] font-semibold text-slate-500">Attachment</div>
-                <input type="file" multiple onChange={(e) => setAFiles(Array.from(e.target.files || []))} className="w-full text-[10px]" />
-              </div>
-            </div>
-            <div>
-              <div className="text-[10px] font-semibold text-slate-500">Remarks</div>
-              <input value={a4Remarks} onChange={(e) => setA4Remarks(e.target.value)} className="w-full rounded border border-slate-300 p-1.5 text-[11px]" />
-            </div>
-          </fieldset>
-
-          {/* A5 */}
-          <fieldset className="rounded border border-slate-300 p-3">
-            <legend className="px-1.5 text-xs font-bold text-slate-800">A5 Reminder & Alert</legend>
-            <DhmRow label="Reminder" minutes={remMin} onChange={setRemMin} />
-            <DhmRow label="Alert 1" minutes={alert1Min} onChange={setAlert1Min} />
-            <DhmRow label="Alert 2" minutes={alert2Min} onChange={setAlert2Min} />
-            <DhmRow label="Warning" minutes={warnMin} onChange={setWarnMin} />
-          </fieldset>
-          </fieldset>
-
-          {!isDetail && (
-            <div className="flex gap-2">
-              <button type="submit" disabled={submitting} className="rounded bg-slate-800 px-4 py-1.5 font-bold text-white hover:bg-slate-700">
-                Submit
-              </button>
-              <button type="button" onClick={() => setClassicMode('list')} className="rounded border border-slate-300 px-4 py-1.5 font-bold text-slate-700">
-                Cancel
-              </button>
-            </div>
-          )}
-        </form>
-
-        {/* SECTION B & C: Always visible below Section A */}
-        <div className="space-y-3 rounded border border-slate-300 bg-white p-4">
-          <div className="flex items-center justify-between border-b border-slate-300 pb-2">
-            <div className="text-sm font-black uppercase text-slate-800">
-              Section : B Action Details {isDetail ? `| ${activeTask.reference_no}` : ''}
-            </div>
-            {isDetail && (
-              <button
-                type="button"
-                onClick={() => setShowHistory((v) => !v)}
-                className="rounded border border-slate-300 px-3 py-1 text-[11px] font-bold text-slate-700"
-              >
-                History ({selected!.activities.length})
-              </button>
-            )}
-          </div>
-
-          {isDetail && showHistory && (
-            <div className="rounded border border-slate-200 bg-slate-50 p-3 space-y-1.5">
-              <div className="font-bold text-slate-800">History</div>
-              {selected!.activities.map((a) => (
-                <div key={a.id} className="text-[11px] text-slate-700">
-                  [{String(a.created_at).slice(0, 16)}] <strong>{a.actor_name}</strong> ({a.action_type}): {a.note}
+                  {isDetail && (
+                    <div className="flex gap-2">
+                      {activeTask?.status === 'approved' && (
+                        <Button
+                          type="button"
+                          size="sm"
+                          onClick={() =>
+                            downloadTaskReportPdf({
+                              companyName,
+                              task: activeTask,
+                              activities: selected?.activities || [],
+                              attachments: selected?.attachments || [],
+                            })
+                          }
+                          className="h-7 text-[11px]"
+                        >
+                          Download PDF Report
+                        </Button>
+                      )}
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="outline"
+                        onClick={() => setShowHistory((v) => !v)}
+                        className="h-7 text-[11px]"
+                      >
+                        History ({selected!.activities.length})
+                      </Button>
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="outline"
+                        onClick={() => {
+                          setSelected(null);
+                          setClassicMode('list');
+                          onNavigateTask(null);
+                        }}
+                        className="h-7 text-[11px]"
+                      >
+                        Back to List
+                      </Button>
+                    </div>
+                  )}
                 </div>
-              ))}
-            </div>
-          )}
 
-          {isDetail && selected!.attachments.length > 0 && (
-            <div className="flex flex-wrap gap-2 text-[11px]">
-              <span className="font-bold">Attachments:</span>
-              {selected!.attachments.map((att) => (
-                <a
-                  key={att.id}
-                  href={`${att.url}?token=${encodeURIComponent(getToken() || '')}`}
-                  target="_blank"
-                  rel="noreferrer"
-                  className="text-blue-700 underline"
-                >
-                  {att.file_name}
-                </a>
-              ))}
-            </div>
-          )}
+                <fieldset disabled={isDetail} className="space-y-3 disabled:opacity-90">
+                  {/* A1 */}
+                  <fieldset className="rounded-xl border border-border p-3">
+                    <legend className="px-1.5 text-xs font-bold text-foreground">A1 TMS Reference</legend>
+                    <div className="grid grid-cols-1 gap-2 sm:grid-cols-4">
+                      <div className="space-y-1">
+                        <Label className="text-[10px] text-muted-foreground">Reference Number ***</Label>
+                        <Input
+                          readOnly
+                          value={isDetail ? activeTask.reference_no : nextReferenceNo}
+                          className="h-8 bg-muted/50 font-mono text-[11px] font-bold"
+                        />
+                      </div>
+                      <div className="space-y-1">
+                        <Label className="text-[10px] text-muted-foreground">Date ***</Label>
+                        <Input
+                          readOnly
+                          value={isDetail ? String(activeTask.created_at || todayISO()).slice(0, 10) : todayISO()}
+                          className="h-8 bg-muted/50 text-[11px]"
+                        />
+                      </div>
+                      <div className="space-y-1">
+                        <Label className="text-[10px] text-muted-foreground">Time ***</Label>
+                        <Input
+                          readOnly
+                          value={isDetail ? String(activeTask.created_at || nowTime()).slice(11, 16) || nowTime() : nowTime()}
+                          className="h-8 bg-muted/50 text-[11px]"
+                        />
+                      </div>
+                      <div className="space-y-1">
+                        <Label className="text-[10px] text-muted-foreground">Remarks</Label>
+                        <Input value={aRemarks} onChange={(e) => setARemarks(e.target.value)} className="h-8 text-[11px]" />
+                      </div>
+                    </div>
+                  </fieldset>
 
-          <div className={`grid grid-cols-1 gap-3 lg:grid-cols-2 ${!isDetail ? 'opacity-60' : ''}`}>
-            {/* B1 Take Action */}
-            <fieldset disabled={bDisabled} className="rounded border border-slate-300 p-3 space-y-2">
-              <legend className="px-1.5 text-xs font-bold">B1 Take Action</legend>
-              <select value={b1Status} onChange={(e) => setB1Status(e.target.value as any)} className="w-full rounded border border-slate-300 bg-white p-1.5">
-                <option value="in_progress">In Progress</option>
-                <option value="open">Open</option>
-              </select>
-              <textarea rows={2} value={b1Note} onChange={(e) => setB1Note(e.target.value)} placeholder="Action remarks..." className="w-full rounded border border-slate-300 p-1.5" />
-              <input type="file" onChange={(e) => setB1File(e.target.files?.[0] || null)} className="w-full text-[10px]" />
-              <button
-                type="button"
-                disabled={bDisabled}
-                onClick={() => activeTask && runTaskPost(`/tasks/${activeTask.id}/action`, { status: b1Status, note: b1Note }, b1File, 'B1 Action submitted')}
-                className="rounded bg-slate-800 px-3 py-1.5 font-bold text-white disabled:opacity-50"
-              >
-                Submit
-              </button>
-            </fieldset>
+                  {/* A2 */}
+                  <fieldset className="space-y-2 rounded-xl border border-border p-3">
+                    <legend className="px-1.5 text-xs font-bold text-foreground">A2 TMS Assignor / Assignee Details</legend>
+                    <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
+                      <div className="space-y-1">
+                        <Label className="text-[10px] text-muted-foreground">*** Assignor Code / Name</Label>
+                        <Input
+                          readOnly
+                          disabled
+                          value={`${currentEmp?.nik ? `${currentEmp.nik} - ` : ''}${currentEmp?.full_name || user?.name || ''}`}
+                          className="h-8 bg-muted/50 text-[11px]"
+                        />
+                      </div>
+                      <div className="space-y-1">
+                        <Label className="text-[10px] text-muted-foreground">Company</Label>
+                        <Input readOnly disabled value={companyName} className="h-8 bg-muted/50 text-[11px]" />
+                      </div>
+                      <div className="space-y-1">
+                        <Label className="text-[10px] text-muted-foreground">Department</Label>
+                        <Input readOnly disabled value={currentEmp?.department_name || '-'} className="h-8 bg-muted/50 text-[11px]" />
+                      </div>
+                    </div>
 
-            {/* B2 Next Action */}
-            <fieldset disabled={bDisabled} className="rounded border border-slate-300 p-3 space-y-2">
-              <legend className="px-1.5 text-xs font-bold">B2 Next Action to be Taken</legend>
-              <div className="text-[11px] text-slate-600">
-                Reference No: <strong>{isDetail ? activeTask.reference_no : nextReferenceNo}</strong> | Task Detail: <strong>{isDetail ? activeTask.title : subject || '-'}</strong>
+                    <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
+                      <div className="space-y-1">
+                        <Label className="text-[10px] text-muted-foreground">*** Assignee Code / Name</Label>
+                        <Select
+                          disabled={isDetail}
+                          value={assigneeId || '__none__'}
+                          onValueChange={(v) => setAssigneeId(v === '__none__' ? '' : v)}
+                        >
+                          <SelectTrigger className="h-8 text-[11px]">
+                            <SelectValue placeholder="select" />
+                          </SelectTrigger>
+                          <SelectContent>
+                            <SelectItem value="__none__">select</SelectItem>
+                            {empOptions.map((o) => (
+                              <SelectItem key={o.value} value={o.value}>
+                                {o.label}
+                              </SelectItem>
+                            ))}
+                          </SelectContent>
+                        </Select>
+                      </div>
+                      <div className="space-y-1">
+                        <Label className="text-[10px] text-muted-foreground">Company</Label>
+                        <Input readOnly disabled value={companyName} className="h-8 bg-muted/50 text-[11px]" />
+                      </div>
+                      <div className="space-y-1">
+                        <Label className="text-[10px] text-muted-foreground">Department</Label>
+                        <Input readOnly disabled value={selectedAssignee?.department_name || '-'} className="h-8 bg-muted/50 text-[11px]" />
+                      </div>
+                    </div>
+
+                    <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
+                      <div className="space-y-1">
+                        <Label className="text-[10px] text-muted-foreground">CC to</Label>
+                        <Select
+                          disabled={isDetail}
+                          value={ccId || '__none__'}
+                          onValueChange={(v) => setCcId(v === '__none__' ? '' : v)}
+                        >
+                          <SelectTrigger className="h-8 text-[11px]">
+                            <SelectValue placeholder="Select..." />
+                          </SelectTrigger>
+                          <SelectContent>
+                            <SelectItem value="__none__">Select...</SelectItem>
+                            {empOptions.map((o) => (
+                              <SelectItem key={o.value} value={o.value}>
+                                {o.label}
+                              </SelectItem>
+                            ))}
+                          </SelectContent>
+                        </Select>
+                      </div>
+                      <div className="space-y-1">
+                        <Label className="text-[10px] text-muted-foreground">BCC To</Label>
+                        <Select
+                          disabled={isDetail}
+                          value={bccId || '__none__'}
+                          onValueChange={(v) => setBccId(v === '__none__' ? '' : v)}
+                        >
+                          <SelectTrigger className="h-8 text-[11px]">
+                            <SelectValue placeholder="Select..." />
+                          </SelectTrigger>
+                          <SelectContent>
+                            <SelectItem value="__none__">Select...</SelectItem>
+                            {empOptions.map((o) => (
+                              <SelectItem key={o.value} value={o.value}>
+                                {o.label}
+                              </SelectItem>
+                            ))}
+                          </SelectContent>
+                        </Select>
+                      </div>
+                      <div className="space-y-1">
+                        <Label className="text-[10px] text-muted-foreground">Remarks</Label>
+                        <Input value={a2Remarks} onChange={(e) => setA2Remarks(e.target.value)} className="h-8 text-[11px]" />
+                      </div>
+                    </div>
+                  </fieldset>
+
+                  {/* A3 */}
+                  <fieldset className="space-y-2 rounded-xl border border-border p-3">
+                    <legend className="px-1.5 text-xs font-bold text-foreground">A3 TMS Details</legend>
+                    <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
+                      <div className="space-y-1">
+                        <Label className="text-[10px] text-muted-foreground">Subject ***</Label>
+                        <Input value={subject} onChange={(e) => setSubject(e.target.value)} className="h-8 text-[11px]" />
+                      </div>
+                      <div className="space-y-1">
+                        <Label className="text-[10px] text-muted-foreground">Category</Label>
+                        <Select disabled={isDetail} value={category} onValueChange={setCategory}>
+                          <SelectTrigger className="h-8 text-[11px]">
+                            <SelectValue />
+                          </SelectTrigger>
+                          <SelectContent>
+                            <SelectItem value="general">General</SelectItem>
+                            <SelectItem value="technical">Technical / IT</SelectItem>
+                            <SelectItem value="operations">Operations</SelectItem>
+                            <SelectItem value="finance">Finance</SelectItem>
+                            <SelectItem value="hr">HR</SelectItem>
+                            <SelectItem value="safety">Safety / Compliance</SelectItem>
+                          </SelectContent>
+                        </Select>
+                      </div>
+                      <div className="space-y-1">
+                        <Label className="text-[10px] text-muted-foreground">Routine</Label>
+                        <Select disabled={isDetail} value={routerType} onValueChange={setRouterType}>
+                          <SelectTrigger className="h-8 text-[11px]">
+                            <SelectValue />
+                          </SelectTrigger>
+                          <SelectContent>
+                            <SelectItem value="adhoc">Adhoc</SelectItem>
+                            <SelectItem value="daily">Daily</SelectItem>
+                            <SelectItem value="weekly">Weekly</SelectItem>
+                            <SelectItem value="monthly">Monthly</SelectItem>
+                          </SelectContent>
+                        </Select>
+                      </div>
+                    </div>
+                    {referenceFields.length > 0 && (
+                      <div className="grid grid-cols-1 gap-2 sm:grid-cols-4">
+                        {referenceFields.map((field) => (
+                          <div key={field} className="space-y-1">
+                            <Label className="text-[10px] text-muted-foreground">{field}</Label>
+                            <Input
+                              value={refMeta[field] || ''}
+                              onChange={(e) => setRefMeta((p) => ({ ...p, [field]: e.target.value }))}
+                              placeholder="NA"
+                              className="h-8 text-[11px]"
+                            />
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                    <div className="space-y-1">
+                      <Label className="text-[10px] text-muted-foreground">Detail ***</Label>
+                      <Textarea rows={2} value={detailText} onChange={(e) => setDetailText(e.target.value)} className="text-[11px]" />
+                    </div>
+                    <div className="space-y-1">
+                      <Label className="text-[10px] text-muted-foreground">Remarks</Label>
+                      <Input value={a3Remarks} onChange={(e) => setA3Remarks(e.target.value)} className="h-8 text-[11px]" />
+                    </div>
+                  </fieldset>
+
+                  {/* A4 */}
+                  <fieldset className="space-y-2 rounded-xl border border-border p-3">
+                    <legend className="px-1.5 text-xs font-bold text-foreground">A4 TMS Schedule</legend>
+                    <div className="grid grid-cols-1 gap-2 sm:grid-cols-4">
+                      <div className="space-y-1">
+                        <Label className="text-[10px] text-muted-foreground">Priority ***</Label>
+                        <Select disabled={isDetail} value={priority} onValueChange={(v) => setPriority(v as any)}>
+                          <SelectTrigger className="h-8 text-[11px]">
+                            <SelectValue />
+                          </SelectTrigger>
+                          <SelectContent>
+                            <SelectItem value="low">Low</SelectItem>
+                            <SelectItem value="medium">Medium</SelectItem>
+                            <SelectItem value="high">High</SelectItem>
+                            <SelectItem value="urgent">Urgent</SelectItem>
+                          </SelectContent>
+                        </Select>
+                      </div>
+                      <div className="space-y-1">
+                        <Label className="text-[10px] text-muted-foreground">To be completed on date ***</Label>
+                        <DatePicker disabled={isDetail} value={dueDate} onChange={setDueDate} />
+                      </div>
+                      <div className="space-y-1">
+                        <Label className="text-[10px] text-muted-foreground">To be completed on time ***</Label>
+                        <Input type="time" value={dueTime} onChange={(e) => setDueTime(e.target.value)} className="h-9 text-[11px]" />
+                      </div>
+                      <div className="space-y-1">
+                        <Label className="text-[10px] text-muted-foreground">Attachment</Label>
+                        <div className="flex items-center gap-2">
+                          <Button type="button" variant="outline" size="sm" disabled={isDetail} asChild>
+                            <label className={isDetail ? 'pointer-events-none opacity-50' : 'cursor-pointer'}>
+                              <Paperclip size={12} />
+                              <span>{aFiles.length > 0 ? `${aFiles.length} file(s)` : 'Choose Files'}</span>
+                              <input
+                                type="file"
+                                multiple
+                                disabled={isDetail}
+                                className="hidden"
+                                onChange={(e) => setAFiles(Array.from(e.target.files || []))}
+                              />
+                            </label>
+                          </Button>
+                        </div>
+                      </div>
+                    </div>
+                    <div className="space-y-1">
+                      <Label className="text-[10px] text-muted-foreground">Remarks</Label>
+                      <Input value={a4Remarks} onChange={(e) => setA4Remarks(e.target.value)} className="h-8 text-[11px]" />
+                    </div>
+                  </fieldset>
+
+                  {/* A5 */}
+                  <fieldset className="rounded-xl border border-border p-3">
+                    <legend className="px-1.5 text-xs font-bold text-foreground">A5 Reminder & Alert</legend>
+                    <DhmRow label="Reminder" minutes={remMin} disabled={isDetail} onChange={setRemMin} />
+                    <DhmRow label="Alert 1" minutes={alert1Min} disabled={isDetail} onChange={setAlert1Min} />
+                    <DhmRow label="Alert 2" minutes={alert2Min} disabled={isDetail} onChange={setAlert2Min} />
+                    <DhmRow label="Warning" minutes={warnMin} disabled={isDetail} onChange={setWarnMin} />
+                  </fieldset>
+                </fieldset>
+
+                {!isDetail && (
+                  <div className="flex gap-2">
+                    <Button type="submit" size="sm" disabled={submitting}>
+                      Submit
+                    </Button>
+                    <Button type="button" size="sm" variant="outline" onClick={() => setClassicMode('list')}>
+                      Cancel
+                    </Button>
+                  </div>
+                )}
+              </form>
+            </Card>
+
+            {/* SECTION B & C: Always visible below Section A */}
+            <Card className="space-y-3 p-4">
+              <div className="flex items-center justify-between border-b border-border pb-2">
+                <div className="text-sm font-black uppercase text-foreground">
+                  Section : B Action Details {isDetail ? `| ${activeTask.reference_no}` : ''}
+                </div>
+                {isDetail && (
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    onClick={() => setShowHistory((v) => !v)}
+                    className="h-7 text-[11px]"
+                  >
+                    History ({selected!.activities.length})
+                  </Button>
+                )}
               </div>
-              <select value={b2NextBy} onChange={(e) => setB2NextBy(e.target.value)} className="w-full rounded border border-slate-300 bg-white p-1.5">
-                <option value="">Select...</option>
-                {empOptions.map((o) => (
-                  <option key={o.value} value={o.value}>
-                    {o.label}
-                  </option>
-                ))}
-              </select>
-              <textarea rows={2} value={b2Reason} onChange={(e) => setB2Reason(e.target.value)} placeholder="Next Action Details to be taken / Reason***" className="w-full rounded border border-slate-300 p-1.5" />
-              <select value={b2Status} onChange={(e) => setB2Status(e.target.value as any)} className="w-full rounded border border-slate-300 bg-white p-1.5">
-                <option value="in_progress">In Progress</option>
-                <option value="open">Open</option>
-              </select>
-              <input type="file" onChange={(e) => setB2File(e.target.files?.[0] || null)} className="w-full text-[10px]" />
-              <button
-                type="button"
-                disabled={bDisabled}
-                onClick={() => activeTask && runTaskPost(`/tasks/${activeTask.id}/handover`, { next_assignee_id: b2NextBy, reason: b2Reason, status: b2Status }, b2File, 'B2 Next Action submitted')}
-                className="rounded bg-slate-800 px-3 py-1.5 font-bold text-white disabled:opacity-50"
-              >
-                Submit
-              </button>
-            </fieldset>
 
-            {/* B3 + B4 Reschedule & Reminder */}
-            <fieldset disabled={bDisabled} className="rounded border border-slate-300 p-3 space-y-2">
-              <legend className="px-1.5 text-xs font-bold">B3 Reschedule & B4 Reminder & Alert</legend>
-              <div className="grid grid-cols-2 gap-2">
-                <input type="date" value={b3Date} onChange={(e) => setB3Date(e.target.value)} className="rounded border border-slate-300 p-1.5" />
-                <input type="time" value={b3Time} onChange={(e) => setB3Time(e.target.value)} className="rounded border border-slate-300 p-1.5" />
-              </div>
-              <DhmRow label="Reminder" minutes={b4Rem} onChange={setB4Rem} />
-              <DhmRow label="Alert 1" minutes={b4Alert1} onChange={setB4Alert1} />
-              <DhmRow label="Alert 2" minutes={b4Alert2} onChange={setB4Alert2} />
-              <DhmRow label="Warning" minutes={b4Warn} onChange={setB4Warn} />
-              <button
-                type="button"
-                disabled={bDisabled}
-                onClick={() =>
-                  activeTask &&
-                  runTaskPost(
-                    `/tasks/${activeTask.id}/reschedule`,
-                    {
-                      due_at: `${b3Date} ${b3Time || '18:00'}`,
-                      reminder_minutes: b4Rem,
-                      alert1_minutes: b4Alert1,
-                      alert2_minutes: b4Alert2,
-                      warning_minutes: b4Warn,
-                    },
-                    null,
-                    'B3/B4 Rescheduled'
-                  )
-                }
-                className="rounded bg-slate-800 px-3 py-1.5 font-bold text-white disabled:opacity-50"
-              >
-                Submit
-              </button>
-            </fieldset>
-
-            {/* B5 Close */}
-            <fieldset disabled={bDisabled} className="rounded border border-slate-300 p-3 space-y-2">
-              <legend className="px-1.5 text-xs font-bold">B5 TMS Close</legend>
-              <div className="text-[11px] text-slate-600">
-                Completed By ***: <strong>{currentEmp?.full_name || user?.name}</strong> | Date: {todayISO()} {nowTime()}
-              </div>
-              <textarea rows={2} value={b5Remarks} onChange={(e) => setB5Remarks(e.target.value)} placeholder="Remarks ***" className="w-full rounded border border-slate-300 p-1.5" />
-              <input value={b5GmailTo} onChange={(e) => setB5GmailTo(e.target.value)} placeholder="Mail / Gmail to (comma-separated)..." className="w-full rounded border border-slate-300 p-1.5" />
-              <textarea rows={2} value={b5MailBody} onChange={(e) => setB5MailBody(e.target.value)} placeholder="Mail Body: Enter your queries" className="w-full rounded border border-slate-300 p-1.5" />
-              <input type="file" onChange={(e) => setB5File(e.target.files?.[0] || null)} className="w-full text-[10px]" />
-              <button
-                type="button"
-                disabled={bDisabled}
-                onClick={() =>
-                  activeTask &&
-                  runTaskPost(
-                    `/tasks/${activeTask.id}/close`,
-                    {
-                      remarks: b5Remarks,
-                      notify_emails: b5GmailTo.split(',').map((s) => s.trim()).filter(Boolean),
-                      mail_body: b5MailBody,
-                    },
-                    b5File,
-                    'B5 Closed / Sent for Approval'
-                  )
-                }
-                className="rounded bg-emerald-700 px-3 py-1.5 font-bold text-white disabled:opacity-50"
-              >
-                Close
-              </button>
-            </fieldset>
-          </div>
-        </div>
-
-        {/* SECTION C: Standalone Approval Details */}
-        <div className={`space-y-3 rounded border border-slate-300 bg-white p-4 ${!isDetail ? 'opacity-60' : ''}`}>
-          <div className="border-b border-slate-300 pb-2 text-sm font-black uppercase text-slate-800">
-            Section : C Approval Details {isDetail ? `| ${activeTask.reference_no}` : ''}
-          </div>
-          <fieldset className="rounded border border-slate-300 p-3 space-y-2">
-            <legend className="px-1.5 text-xs font-bold">C Approval</legend>
-            <div className="grid grid-cols-1 gap-2 sm:grid-cols-4 text-[11px]">
-              <div>Reference No: <strong>{isDetail ? activeTask.reference_no : nextReferenceNo}</strong></div>
-              <div>Task Detail: <strong>{isDetail ? activeTask.title : subject || '-'}</strong></div>
-              <div>Date / Time: <strong>{todayISO()} {nowTime()}</strong></div>
-              <div>Status: <strong className="uppercase">{isDetail ? activeTask.status : 'NEW'}</strong></div>
-            </div>
-            <div className="flex flex-wrap items-center gap-2 pt-1">
-              <input
-                disabled={!isDetail || activeTask?.status !== 'pending_approval'}
-                value={cRemarks}
-                onChange={(e) => setCRemarks(e.target.value)}
-                placeholder="Approval remarks..."
-                className="flex-1 rounded border border-slate-300 p-1.5 disabled:bg-slate-100"
-              />
-              <button
-                type="button"
-                disabled={!isDetail || activeTask?.status !== 'pending_approval' || submitting}
-                onClick={() => activeTask && runTaskPost(`/tasks/${activeTask.id}/approve`, { decision: 'approve', remarks: cRemarks }, null, 'Section C Approved')}
-                className="rounded bg-emerald-700 px-4 py-1.5 font-bold text-white disabled:opacity-50"
-              >
-                Approve
-              </button>
-              <button
-                type="button"
-                disabled={!isDetail || activeTask?.status !== 'pending_approval' || submitting}
-                onClick={() => activeTask && runTaskPost(`/tasks/${activeTask.id}/approve`, { decision: 'return', remarks: cRemarks }, null, 'Returned to Assignee')}
-                className="rounded bg-rose-700 px-4 py-1.5 font-bold text-white disabled:opacity-50"
-              >
-                Return
-              </button>
-              {isDetail && activeTask?.status === 'approved' && (
-                <button
-                  type="button"
-                  onClick={() =>
-                    downloadTaskReportPdf({
-                      companyName,
-                      task: activeTask,
-                      activities: selected?.activities || [],
-                      attachments: selected?.attachments || [],
-                    })
-                  }
-                  className="rounded bg-slate-800 px-4 py-1.5 font-bold text-white hover:bg-slate-900 cursor-pointer"
-                >
-                  Download PDF Report
-                </button>
+              {isDetail && showHistory && (
+                <div className="space-y-1.5 rounded-xl border border-border bg-muted/30 p-3">
+                  <div className="font-bold text-foreground">History</div>
+                  {selected!.activities.map((a) => (
+                    <div key={a.id} className="text-[11px] text-muted-foreground">
+                      [{String(a.created_at).slice(0, 16)}] <strong className="text-foreground">{a.actor_name}</strong> ({a.action_type}): {a.note}
+                    </div>
+                  ))}
+                </div>
               )}
-            </div>
-          </fieldset>
-        </div>
-        </div>
+
+              {isDetail && selected!.attachments.length > 0 && (
+                <div className="flex flex-wrap items-center gap-2 text-[11px]">
+                  <span className="font-bold text-foreground">Attachments:</span>
+                  {selected!.attachments.map((att) => (
+                    <Button key={att.id} type="button" variant="link" size="sm" className="h-auto p-0 text-[11px]" asChild>
+                      <a
+                        href={`${att.url}?token=${encodeURIComponent(getToken() || '')}`}
+                        target="_blank"
+                        rel="noreferrer"
+                      >
+                        {att.file_name}
+                      </a>
+                    </Button>
+                  ))}
+                </div>
+              )}
+
+              <div className={`grid grid-cols-1 gap-3 lg:grid-cols-2 ${!isDetail ? 'opacity-60' : ''}`}>
+                {/* B1 Take Action */}
+                <fieldset disabled={bDisabled} className="space-y-2 rounded-xl border border-border p-3">
+                  <legend className="px-1.5 text-xs font-bold text-foreground">B1 Take Action</legend>
+                  <Select disabled={bDisabled} value={b1Status} onValueChange={(v) => setB1Status(v as any)}>
+                    <SelectTrigger className="h-8 text-xs">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="in_progress">In Progress</SelectItem>
+                      <SelectItem value="open">Open</SelectItem>
+                    </SelectContent>
+                  </Select>
+                  <Textarea rows={2} value={b1Note} onChange={(e) => setB1Note(e.target.value)} placeholder="Action remarks..." className="text-xs" />
+                  <div className="flex flex-wrap items-center gap-2">
+                    <Button type="button" variant="outline" size="sm" disabled={bDisabled} asChild>
+                      <label className={bDisabled ? 'pointer-events-none opacity-50' : 'cursor-pointer'}>
+                        <Paperclip size={12} />
+                        <span>{b1File ? b1File.name : 'Attach File'}</span>
+                        <input
+                          type="file"
+                          disabled={bDisabled}
+                          className="hidden"
+                          onChange={(e) => setB1File(e.target.files?.[0] || null)}
+                        />
+                      </label>
+                    </Button>
+                    <Button
+                      type="button"
+                      size="sm"
+                      disabled={bDisabled}
+                      onClick={() => activeTask && runTaskPost(`/tasks/${activeTask.id}/action`, { status: b1Status, note: b1Note }, b1File, 'B1 Action submitted')}
+                    >
+                      Submit
+                    </Button>
+                  </div>
+                </fieldset>
+
+                {/* B2 Next Action */}
+                <fieldset disabled={bDisabled} className="space-y-2 rounded-xl border border-border p-3">
+                  <legend className="px-1.5 text-xs font-bold text-foreground">B2 Next Action to be Taken</legend>
+                  <div className="text-[11px] text-muted-foreground">
+                    Reference No: <strong className="text-foreground">{isDetail ? activeTask.reference_no : nextReferenceNo}</strong> | Task Detail:{' '}
+                    <strong className="text-foreground">{isDetail ? activeTask.title : subject || '-'}</strong>
+                  </div>
+                  <Select
+                    disabled={bDisabled}
+                    value={b2NextBy || '__none__'}
+                    onValueChange={(v) => setB2NextBy(v === '__none__' ? '' : v)}
+                  >
+                    <SelectTrigger className="h-8 text-xs">
+                      <SelectValue placeholder="Select..." />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="__none__">Select...</SelectItem>
+                      {empOptions.map((o) => (
+                        <SelectItem key={o.value} value={o.value}>
+                          {o.label}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                  <Textarea rows={2} value={b2Reason} onChange={(e) => setB2Reason(e.target.value)} placeholder="Next Action Details to be taken / Reason***" className="text-xs" />
+                  <Select disabled={bDisabled} value={b2Status} onValueChange={(v) => setB2Status(v as any)}>
+                    <SelectTrigger className="h-8 text-xs">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="in_progress">In Progress</SelectItem>
+                      <SelectItem value="open">Open</SelectItem>
+                    </SelectContent>
+                  </Select>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <Button type="button" variant="outline" size="sm" disabled={bDisabled} asChild>
+                      <label className={bDisabled ? 'pointer-events-none opacity-50' : 'cursor-pointer'}>
+                        <Paperclip size={12} />
+                        <span>{b2File ? b2File.name : 'Attach File'}</span>
+                        <input
+                          type="file"
+                          disabled={bDisabled}
+                          className="hidden"
+                          onChange={(e) => setB2File(e.target.files?.[0] || null)}
+                        />
+                      </label>
+                    </Button>
+                    <Button
+                      type="button"
+                      size="sm"
+                      disabled={bDisabled}
+                      onClick={() => activeTask && runTaskPost(`/tasks/${activeTask.id}/handover`, { next_assignee_id: b2NextBy, reason: b2Reason, status: b2Status }, b2File, 'B2 Next Action submitted')}
+                    >
+                      Submit
+                    </Button>
+                  </div>
+                </fieldset>
+
+                {/* B3 + B4 Reschedule & Reminder */}
+                <fieldset disabled={bDisabled} className="space-y-2 rounded-xl border border-border p-3">
+                  <legend className="px-1.5 text-xs font-bold text-foreground">B3 Reschedule & B4 Reminder & Alert</legend>
+                  <div className="grid grid-cols-2 gap-2">
+                    <DatePicker disabled={bDisabled} value={b3Date} onChange={setB3Date} />
+                    <Input type="time" value={b3Time} onChange={(e) => setB3Time(e.target.value)} />
+                  </div>
+                  <DhmRow label="Reminder" minutes={b4Rem} disabled={bDisabled} onChange={setB4Rem} />
+                  <DhmRow label="Alert 1" minutes={b4Alert1} disabled={bDisabled} onChange={setB4Alert1} />
+                  <DhmRow label="Alert 2" minutes={b4Alert2} disabled={bDisabled} onChange={setB4Alert2} />
+                  <DhmRow label="Warning" minutes={b4Warn} disabled={bDisabled} onChange={setB4Warn} />
+                  <Button
+                    type="button"
+                    size="sm"
+                    disabled={bDisabled}
+                    onClick={() =>
+                      activeTask &&
+                      runTaskPost(
+                        `/tasks/${activeTask.id}/reschedule`,
+                        {
+                          due_at: `${b3Date} ${b3Time || '18:00'}`,
+                          reminder_minutes: b4Rem,
+                          alert1_minutes: b4Alert1,
+                          alert2_minutes: b4Alert2,
+                          warning_minutes: b4Warn,
+                        },
+                        null,
+                        'B3/B4 Rescheduled'
+                      )
+                    }
+                  >
+                    Submit
+                  </Button>
+                </fieldset>
+
+                {/* B5 Close */}
+                <fieldset disabled={bDisabled} className="space-y-2 rounded-xl border border-border p-3">
+                  <legend className="px-1.5 text-xs font-bold text-foreground">B5 TMS Close</legend>
+                  <div className="text-[11px] text-muted-foreground">
+                    Completed By ***: <strong className="text-foreground">{currentEmp?.full_name || user?.name}</strong> | Date: {todayISO()} {nowTime()}
+                  </div>
+                  <Textarea rows={2} value={b5Remarks} onChange={(e) => setB5Remarks(e.target.value)} placeholder="Remarks ***" className="text-xs" />
+                  <Input value={b5GmailTo} onChange={(e) => setB5GmailTo(e.target.value)} placeholder="Mail / Gmail to (comma-separated)..." className="h-8 text-xs" />
+                  <Textarea rows={2} value={b5MailBody} onChange={(e) => setB5MailBody(e.target.value)} placeholder="Mail Body: Enter your queries" className="text-xs" />
+                  <div className="flex flex-wrap items-center gap-2">
+                    <Button type="button" variant="outline" size="sm" disabled={bDisabled} asChild>
+                      <label className={bDisabled ? 'pointer-events-none opacity-50' : 'cursor-pointer'}>
+                        <Paperclip size={12} />
+                        <span>{b5File ? b5File.name : 'Attach File'}</span>
+                        <input
+                          type="file"
+                          disabled={bDisabled}
+                          className="hidden"
+                          onChange={(e) => setB5File(e.target.files?.[0] || null)}
+                        />
+                      </label>
+                    </Button>
+                    <Button
+                      type="button"
+                      size="sm"
+                      disabled={bDisabled}
+                      className="bg-emerald-600 text-white hover:bg-emerald-700"
+                      onClick={() =>
+                        activeTask &&
+                        runTaskPost(
+                          `/tasks/${activeTask.id}/close`,
+                          {
+                            remarks: b5Remarks,
+                            notify_emails: b5GmailTo.split(',').map((s) => s.trim()).filter(Boolean),
+                            mail_body: b5MailBody,
+                          },
+                          b5File,
+                          'B5 Closed / Sent for Approval'
+                        )
+                      }
+                    >
+                      Close
+                    </Button>
+                  </div>
+                </fieldset>
+              </div>
+            </Card>
+
+            {/* SECTION C: Standalone Approval Details */}
+            <Card className={`space-y-3 p-4 ${!isDetail ? 'opacity-60' : ''}`}>
+              <div className="border-b border-border pb-2 text-sm font-black uppercase text-foreground">
+                Section : C Approval Details {isDetail ? `| ${activeTask.reference_no}` : ''}
+              </div>
+              <fieldset className="space-y-2 rounded-xl border border-border p-3">
+                <legend className="px-1.5 text-xs font-bold text-foreground">C Approval</legend>
+                <div className="grid grid-cols-1 gap-2 text-[11px] text-muted-foreground sm:grid-cols-4">
+                  <div>Reference No: <strong className="text-foreground">{isDetail ? activeTask.reference_no : nextReferenceNo}</strong></div>
+                  <div>Task Detail: <strong className="text-foreground">{isDetail ? activeTask.title : subject || '-'}</strong></div>
+                  <div>Date / Time: <strong className="text-foreground">{todayISO()} {nowTime()}</strong></div>
+                  <div>Status: <strong className="uppercase text-foreground">{isDetail ? activeTask.status : 'NEW'}</strong></div>
+                </div>
+                <div className="flex flex-wrap items-center gap-2 pt-1">
+                  <Input
+                    disabled={!isDetail || activeTask?.status !== 'pending_approval'}
+                    value={cRemarks}
+                    onChange={(e) => setCRemarks(e.target.value)}
+                    placeholder="Approval remarks..."
+                    className="h-8 flex-1 text-xs"
+                  />
+                  <Button
+                    type="button"
+                    size="sm"
+                    disabled={!isDetail || activeTask?.status !== 'pending_approval' || submitting}
+                    className="bg-emerald-600 text-white hover:bg-emerald-700"
+                    onClick={() => activeTask && runTaskPost(`/tasks/${activeTask.id}/approve`, { decision: 'approve', remarks: cRemarks }, null, 'Section C Approved')}
+                  >
+                    Approve
+                  </Button>
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="destructive"
+                    disabled={!isDetail || activeTask?.status !== 'pending_approval' || submitting}
+                    onClick={() => activeTask && runTaskPost(`/tasks/${activeTask.id}/approve`, { decision: 'return', remarks: cRemarks }, null, 'Returned to Assignee')}
+                  >
+                    Return
+                  </Button>
+                  {isDetail && activeTask?.status === 'approved' && (
+                    <Button
+                      type="button"
+                      size="sm"
+                      onClick={() =>
+                        downloadTaskReportPdf({
+                          companyName,
+                          task: activeTask,
+                          activities: selected?.activities || [],
+                          attachments: selected?.attachments || [],
+                        })
+                      }
+                    >
+                      Download PDF Report
+                    </Button>
+                  )}
+                </div>
+              </fieldset>
+            </Card>
+          </div>
         );
       })()}
 
       {/* CLASSIC TABLE LIST */}
       {classicMode === 'list' && (
-        <div className="overflow-x-auto rounded border border-slate-300 bg-white">
-          <table className="w-full text-left text-[11px]">
-            <thead className="bg-slate-800 text-white">
-              <tr>
-                <th className="px-3 py-2">Reference No</th>
-                <th className="px-3 py-2">Subject / Task Detail</th>
-                <th className="px-3 py-2">Category</th>
-                <th className="px-3 py-2">Priority</th>
-                <th className="px-3 py-2">Assignor</th>
-                <th className="px-3 py-2">Assignee</th>
-                <th className="px-3 py-2">Due Date/Time</th>
-                <th className="px-3 py-2">Status</th>
-                <th className="px-3 py-2">Action</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-slate-200">
+        <Card className="overflow-hidden">
+          <Table>
+            <TableHeader>
+              <TableRow>
+                <TableHead>Reference No</TableHead>
+                <TableHead>Subject / Task Detail</TableHead>
+                <TableHead>Category</TableHead>
+                <TableHead>Priority</TableHead>
+                <TableHead>Assignor</TableHead>
+                <TableHead>Assignee</TableHead>
+                <TableHead>Due Date/Time</TableHead>
+                <TableHead>Status</TableHead>
+                <TableHead>Action</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
               {loading ? (
                 Array.from({ length: 5 }).map((_, idx) => (
-                  <tr key={`skel-${idx}`} className="animate-pulse">
-                    <td className="px-3 py-2.5"><div className="h-3.5 w-28 rounded bg-slate-200" /></td>
-                    <td className="px-3 py-2.5"><div className="h-3.5 w-48 rounded bg-slate-200" /></td>
-                    <td className="px-3 py-2.5"><div className="h-3.5 w-16 rounded bg-slate-200" /></td>
-                    <td className="px-3 py-2.5"><div className="h-3.5 w-14 rounded bg-slate-200" /></td>
-                    <td className="px-3 py-2.5"><div className="h-3.5 w-24 rounded bg-slate-200" /></td>
-                    <td className="px-3 py-2.5"><div className="h-3.5 w-24 rounded bg-slate-200" /></td>
-                    <td className="px-3 py-2.5"><div className="h-3.5 w-24 rounded bg-slate-200" /></td>
-                    <td className="px-3 py-2.5"><div className="h-3.5 w-20 rounded bg-slate-200" /></td>
-                    <td className="px-3 py-2.5"><div className="h-6 w-12 rounded bg-slate-200" /></td>
-                  </tr>
+                  <TableRow key={`skel-${idx}`} className="animate-pulse">
+                    <TableCell><div className="h-3.5 w-28 rounded bg-muted" /></TableCell>
+                    <TableCell><div className="h-3.5 w-48 rounded bg-muted" /></TableCell>
+                    <TableCell><div className="h-3.5 w-16 rounded bg-muted" /></TableCell>
+                    <TableCell><div className="h-3.5 w-14 rounded bg-muted" /></TableCell>
+                    <TableCell><div className="h-3.5 w-24 rounded bg-muted" /></TableCell>
+                    <TableCell><div className="h-3.5 w-24 rounded bg-muted" /></TableCell>
+                    <TableCell><div className="h-3.5 w-24 rounded bg-muted" /></TableCell>
+                    <TableCell><div className="h-3.5 w-20 rounded bg-muted" /></TableCell>
+                    <TableCell><div className="h-6 w-12 rounded bg-muted" /></TableCell>
+                  </TableRow>
                 ))
               ) : tasks.length === 0 ? (
-                <tr>
-                  <td colSpan={9} className="p-6 text-center text-slate-400">
+                <TableRow>
+                  <TableCell colSpan={9} className="p-6 text-center text-muted-foreground">
                     No records found.
-                  </td>
-                </tr>
+                  </TableCell>
+                </TableRow>
               ) : (
                 tasks.map((t) => (
-                  <tr key={t.id} className="hover:bg-slate-50">
-                    <td className="px-3 py-2 font-mono font-bold">{t.reference_no}</td>
-                    <td className="px-3 py-2 font-semibold">{t.title}</td>
-                    <td className="px-3 py-2 uppercase">{t.category}</td>
-                    <td className="px-3 py-2 uppercase">{t.priority}</td>
-                    <td className="px-3 py-2">{t.assignor_name}</td>
-                    <td className="px-3 py-2">{t.assignee_name}</td>
-                    <td className="px-3 py-2">{t.due_at}</td>
-                    <td className="px-3 py-2 uppercase font-bold">{t.status}</td>
-                    <td className="px-3 py-2">
-                      <button
+                  <TableRow key={t.id}>
+                    <TableCell className="font-mono font-bold">{t.reference_no}</TableCell>
+                    <TableCell className="font-semibold">{t.title}</TableCell>
+                    <TableCell className="uppercase">{t.category}</TableCell>
+                    <TableCell>
+                      <Badge
+                        variant={
+                          t.priority === 'urgent'
+                            ? 'destructive'
+                            : t.priority === 'high'
+                            ? 'warning'
+                            : t.priority === 'medium'
+                            ? 'info'
+                            : 'secondary'
+                        }
+                        className="text-[10px] uppercase"
+                      >
+                        {t.priority}
+                      </Badge>
+                    </TableCell>
+                    <TableCell>{t.assignor_name}</TableCell>
+                    <TableCell>{t.assignee_name}</TableCell>
+                    <TableCell>{t.due_at}</TableCell>
+                    <TableCell>
+                      <Badge
+                        variant={
+                          t.status === 'approved'
+                            ? 'success'
+                            : t.status === 'rejected'
+                            ? 'destructive'
+                            : t.status === 'pending_approval'
+                            ? 'warning'
+                            : 'secondary'
+                        }
+                        className="text-[10px] uppercase"
+                      >
+                        {t.status}
+                      </Badge>
+                    </TableCell>
+                    <TableCell>
+                      <Button
                         type="button"
+                        size="sm"
                         onClick={() => onNavigateTask(t.id)}
-                        className="rounded bg-blue-600 px-2.5 py-1 text-[10px] font-bold text-white hover:bg-blue-700"
+                        className="h-7 px-2.5 text-[10px]"
                       >
                         Open
-                      </button>
-                    </td>
-                  </tr>
+                      </Button>
+                    </TableCell>
+                  </TableRow>
                 ))
               )}
-            </tbody>
-          </table>
-        </div>
+            </TableBody>
+          </Table>
+        </Card>
       )}
-
     </div>
   );
 };

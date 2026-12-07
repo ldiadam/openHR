@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { toast } from 'sonner';
 import { ChevronRight, FileText } from 'lucide-react';
 import { apiFetch } from '../api';
 import { apiFetchCached } from '../utils/offlineCache';
@@ -35,7 +36,7 @@ export const EmployeePayslips: React.FC = () => {
       const res = await apiFetchCached(`/payroll/items/${id}/payslip`);
       setSelectedPayslip(res.payslip);
     } catch (err: any) {
-      alert(err.message || tr('Gagal membuka slip gaji', 'Failed to open payslip'));
+      toast.error(err.message || tr('Gagal membuka slip gaji', 'Failed to open payslip'));
     }
   };
 
@@ -44,12 +45,12 @@ export const EmployeePayslips: React.FC = () => {
       const res = await apiFetch(`/payroll/tax-slips?year=${selectedYear}`);
       const slip = res?.slips?.[0];
       if (!slip) {
-        alert(tr('Belum ada data penggajian terkunci untuk tahun pajak ini.', 'No locked payroll data for this tax year yet.'));
+        toast.error(tr('Belum ada data penggajian terkunci untuk tahun pajak ini.', 'No locked payroll data for this tax year yet.'));
         return;
       }
       downloadTaxSlip1721Pdf(slip);
     } catch (err: any) {
-      alert(err.message || tr('Gagal mengunduh Bukti Potong 1721-A1', 'Failed to download 1721-A1 tax slip'));
+      toast.error(err.message || tr('Gagal mengunduh Bukti Potong 1721-A1', 'Failed to download 1721-A1 tax slip'));
     }
   };
 

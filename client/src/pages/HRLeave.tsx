@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
-import { Calendar, Plus, CheckCircle2, XCircle, AlertCircle, Edit, Trash2, X, Download, Upload } from 'lucide-react';
+import { toast } from 'sonner';
+import { Plus, Edit, Trash2, Download, Upload } from 'lucide-react';
 import { apiFetch } from '../api';
 import { TableSkeleton } from '../components/Skeleton';
 import { useLanguage } from '../context/LanguageContext';
@@ -9,8 +10,37 @@ import { getLeaveTypeLabel } from '../utils/leaveTypeLabel';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Card, CardContent } from '@/components/ui/card';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import { Textarea } from '@/components/ui/textarea';
+import { Switch } from '@/components/ui/switch';
+import { DatePicker } from '@/components/ui/date-picker';
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { DataTable } from '@/components/ui/data-table';
+import { confirmAction } from '@/components/ui/confirm-dialog';
+import {
+  Select,
+  SelectTrigger,
+  SelectValue,
+  SelectContent,
+  SelectItem,
+} from '@/components/ui/select';
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogDescription,
+  DialogFooter,
+} from '@/components/ui/dialog';
+import {
+  Table,
+  TableHeader,
+  TableBody,
+  TableRow,
+  TableHead,
+  TableCell,
+} from '@/components/ui/table';
 
 export const HRLeave: React.FC = () => {
   const { t, tr, lang, formatDate } = useLanguage();
@@ -60,7 +90,12 @@ export const HRLeave: React.FC = () => {
   const [ltIsActive, setLtIsActive] = useState(true);
   const [savingType, setSavingType] = useState(false);
 
-  const [msg, setMsg] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
+  const setMsg = (next: { type: 'success' | 'error' | 'info' | 'warning'; text: string } | null) => {
+    if (!next) return;
+    if (next.type === 'success') toast.success(next.text);
+    else if (next.type === 'error') toast.error(next.text);
+    else toast(next.text);
+  };
 
   const refreshRequestsAndBalances = async () => {
     const [reqRes, balRes] = await Promise.all([
@@ -130,9 +165,17 @@ export const HRLeave: React.FC = () => {
   };
 
   const handleDeleteRequest = async (id: string) => {
-    if (!window.confirm(tr('Hapus pengajuan cuti ini? Saldo cuti akan dipulihkan jika sebelumnya disetujui.', 'Delete this leave request? Leave balance will be restored if it was approved.'))) {
-      return;
-    }
+    const confirmed = await confirmAction({
+      title: tr('Hapus Pengajuan Cuti', 'Delete Leave Request'),
+      description: tr(
+        'Hapus pengajuan cuti ini? Saldo cuti akan dipulihkan jika sebelumnya disetujui.',
+        'Delete this leave request? Leave balance will be restored if it was approved.'
+      ),
+      confirmLabel: tr('Hapus', 'Delete'),
+      cancelLabel: tr('Batal', 'Cancel'),
+      destructive: true,
+    });
+    if (!confirmed) return;
     try {
       const res = await apiFetch(`/leave/requests/${id}`, { method: 'DELETE' });
       setMsg({ type: 'success', text: res.message });
@@ -141,6 +184,8 @@ export const HRLeave: React.FC = () => {
       setMsg({ type: 'error', text: err.message });
     }
   };
+  void handleReview;
+  void handleDeleteRequest;
 
   const handleAdjustBalance = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -208,7 +253,14 @@ export const HRLeave: React.FC = () => {
   };
 
   const handleDeleteHoliday = async (id: string, name: string) => {
-    if (!window.confirm(tr(`Hapus hari libur "${name}"?`, `Delete holiday "${name}"?`))) return;
+    const confirmed = await confirmAction({
+      title: tr('Hapus Hari Libur', 'Delete Holiday'),
+      description: tr(`Hapus hari libur "${name}"?`, `Delete holiday "${name}"?`),
+      confirmLabel: tr('Hapus', 'Delete'),
+      cancelLabel: tr('Batal', 'Cancel'),
+      destructive: true,
+    });
+    if (!confirmed) return;
     try {
       const res = await apiFetch(`/leave/holidays/${id}`, { method: 'DELETE' });
       setMsg({ type: 'success', text: res.message });
@@ -348,9 +400,17 @@ export const HRLeave: React.FC = () => {
   };
 
   const handleDeleteLeaveType = async (lt: any) => {
-    if (!window.confirm(tr(`Hapus jenis cuti "${getLeaveTypeLabel(lt, lang)}"?`, `Delete leave type "${getLeaveTypeLabel(lt, lang)}"?`))) {
-      return;
-    }
+    const confirmed = await confirmAction({
+      title: tr('Hapus Jenis Cuti', 'Delete Leave Type'),
+      description: tr(
+        `Hapus jenis cuti "${getLeaveTypeLabel(lt, lang)}"?`,
+        `Delete leave type "${getLeaveTypeLabel(lt, lang)}"?`
+      ),
+      confirmLabel: tr('Hapus', 'Delete'),
+      cancelLabel: tr('Batal', 'Cancel'),
+      destructive: true,
+    });
+    if (!confirmed) return;
     try {
       const res = await apiFetch(`/leave/types/${lt.id}`, { method: 'DELETE' });
       setMsg({ type: 'success', text: res.message });
@@ -364,75 +424,62 @@ export const HRLeave: React.FC = () => {
     <div className="space-y-6">
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-black text-slate-900 tracking-tight">{t.leave.title}</h1>
-          <p className="text-xs text-slate-500">
+          <h1 className="text-2xl font-black text-foreground tracking-tight">{t.leave.title}</h1>
+          <p className="text-xs text-muted-foreground">
             {t.leave.subtitle}
           </p>
         </div>
 
         {activeTab === 'holidays' && (
           <div className="flex flex-wrap items-center gap-2">
-            <select
+            <Select
               value={holidayYear}
-              onChange={(e) => {
-                setHolidayYear(e.target.value);
-                setIcsYear(e.target.value);
-                refreshHolidays(e.target.value);
+              onValueChange={(val) => {
+                setHolidayYear(val);
+                setIcsYear(val);
+                refreshHolidays(val);
               }}
-              className="px-3 py-2 bg-white border border-slate-200 rounded-xl text-xs font-bold text-slate-700"
             >
-              {[2025, 2026, 2027, 2028].map((yr) => (
-                <option key={yr} value={String(yr)}>
-                  {yr}
-                </option>
-              ))}
-            </select>
+              <SelectTrigger className="w-24 h-9 text-xs font-bold">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                {[2025, 2026, 2027, 2028].map((yr) => (
+                  <SelectItem key={yr} value={String(yr)}>
+                    {yr}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
             {isOwnerAdmin && (
-              <button
+              <Button
                 type="button"
+                size="sm"
+                className="bg-emerald-600 hover:bg-emerald-700 text-white"
                 onClick={() => {
                   setIcsYear(holidayYear);
                   setIcsPreview([]);
                   setShowIcsModal(true);
                 }}
-                className="flex items-center gap-1.5 px-3.5 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-bold shadow-sm transition cursor-pointer"
               >
                 <Download size={15} />
                 <span>{tr('Impor ICS', 'Import ICS')}</span>
-              </button>
+              </Button>
             )}
-            <button
-              onClick={openCreateHolidayModal}
-              className="flex items-center gap-1.5 px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-xs font-bold shadow-md transition cursor-pointer"
-            >
+            <Button size="sm" onClick={openCreateHolidayModal}>
               <Plus size={16} />
               <span>{tr('Tambah Hari Libur', 'Add Holiday')}</span>
-            </button>
+            </Button>
           </div>
         )}
 
         {activeTab === 'types' && isOwnerAdmin && (
-          <button
-            onClick={openCreateTypeModal}
-            className="flex items-center gap-1.5 px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-xs font-bold shadow-md transition cursor-pointer"
-          >
+          <Button size="sm" onClick={openCreateTypeModal}>
             <Plus size={16} />
             <span>{tr('Tambah Jenis Cuti', 'Add Leave Type')}</span>
-          </button>
+          </Button>
         )}
       </div>
-
-      {msg && (
-        <div
-          className={`p-4 rounded-2xl text-xs flex items-center gap-2 shadow-2xs ${
-            msg.type === 'success' ? 'bg-emerald-50 text-emerald-800 border border-emerald-200' : 'bg-rose-50 text-rose-800 border border-rose-200'
-          }`}
-        >
-          {msg.type === 'success' ? <CheckCircle2 size={16} /> : <AlertCircle size={16} />}
-          <span className="flex-1 font-medium">{msg.text}</span>
-          <button onClick={() => setMsg(null)}>✕</button>
-        </div>
-      )}
 
       {/* Tabs */}
       <Tabs value={activeTab} onValueChange={(v) => setActiveTab(v as any)}>
@@ -480,8 +527,8 @@ export const HRLeave: React.FC = () => {
                     header: tr('Karyawan', 'Employee'),
                     sortValue: (b) => b.full_name || '',
                     cell: (b) => (
-                      <span className="font-semibold text-slate-900">
-                        {b.full_name} <span className="text-slate-400 font-mono text-[11px]">({b.nik})</span>
+                      <span className="font-semibold text-foreground">
+                        {b.full_name} <span className="text-muted-foreground font-mono text-[11px]">({b.nik})</span>
                       </span>
                     ),
                   },
@@ -507,7 +554,7 @@ export const HRLeave: React.FC = () => {
                     id: 'used',
                     header: tr('Terpakai', 'Used'),
                     sortValue: (b) => Number(b.used_days || 0),
-                    cell: (b) => <span className="font-medium text-rose-600">{b.used_days} {tr('Hari', 'Days')}</span>,
+                    cell: (b) => <span className="font-medium text-rose-600 dark:text-rose-400">{b.used_days} {tr('Hari', 'Days')}</span>,
                   },
                   {
                     id: 'remaining',
@@ -528,7 +575,7 @@ export const HRLeave: React.FC = () => {
                       <Button
                         variant="ghost"
                         size="sm"
-                        className="h-7 px-2 text-blue-600 hover:text-blue-700"
+                        className="h-7 px-2 text-blue-600 hover:text-blue-700 dark:text-blue-400"
                         onClick={() => {
                           setSelectedBalance(b);
                           setShowAdjustModal(true);
@@ -566,13 +613,13 @@ export const HRLeave: React.FC = () => {
                     id: 'date',
                     header: tr('Tanggal', 'Date'),
                     sortValue: (h) => h.date || '',
-                    cell: (h) => <span className="font-semibold text-zinc-900">{formatDate(h.date)}</span>,
+                    cell: (h) => <span className="font-semibold text-foreground">{formatDate(h.date)}</span>,
                   },
                   {
                     id: 'name',
                     header: tr('Nama Hari Libur', 'Holiday Name'),
                     sortValue: (h) => h.name || '',
-                    cell: (h) => <span className="font-medium">{h.name}</span>,
+                    cell: (h) => <span className="font-medium text-foreground">{h.name}</span>,
                   },
                   {
                     id: 'category',
@@ -588,9 +635,9 @@ export const HRLeave: React.FC = () => {
                     header: tr('Potong Cuti Tahunan?', 'Deduct Annual Leave?'),
                     cell: (h) =>
                       h.is_cuti_bersama_deducts_leave === 1 ? (
-                        <span className="text-rose-600 font-semibold">{tr('Ya (Memotong Saldo Cuti)', 'Yes (Deducts Leave Balance)')}</span>
+                        <span className="text-rose-600 dark:text-rose-400 font-semibold">{tr('Ya (Memotong Saldo Cuti)', 'Yes (Deducts Leave Balance)')}</span>
                       ) : (
-                        <span className="text-zinc-400">{tr('Tidak', 'No')}</span>
+                        <span className="text-muted-foreground">{tr('Tidak', 'No')}</span>
                       ),
                   },
                   ...(isOwnerAdmin
@@ -606,7 +653,7 @@ export const HRLeave: React.FC = () => {
                                 type="button"
                                 variant="ghost"
                                 size="sm"
-                                className="h-7 w-7 p-0 text-zinc-500"
+                                className="h-7 w-7 p-0 text-muted-foreground hover:text-foreground"
                                 onClick={() => openEditHolidayModal(h)}
                                 title={tr('Edit', 'Edit')}
                               >
@@ -616,7 +663,7 @@ export const HRLeave: React.FC = () => {
                                 type="button"
                                 variant="ghost"
                                 size="sm"
-                                className="h-7 w-7 p-0 text-rose-500 hover:bg-rose-50"
+                                className="h-7 w-7 p-0 text-rose-500 hover:bg-rose-50 dark:hover:bg-rose-950/50"
                                 onClick={() => handleDeleteHoliday(h.id, h.name)}
                                 title={tr('Hapus', 'Delete')}
                               >
@@ -636,319 +683,285 @@ export const HRLeave: React.FC = () => {
 
       {/* TAB 4: LEAVE TYPES CRUD */}
       {activeTab === 'types' && (
-        <div className="bg-white rounded-3xl border border-slate-200/80 shadow-2xs overflow-hidden">
-          <div className="overflow-x-auto">
-            <table className="w-full text-left text-xs text-slate-600">
-              <thead className="bg-slate-50 text-[11px] uppercase tracking-wider text-slate-500 border-b border-slate-200">
-                <tr>
-                  <th className="py-3 px-4 font-bold">{tr('Kode', 'Code')}</th>
-                  <th className="py-3 px-4 font-bold">{tr('Nama (ID / EN)', 'Name (ID / EN)')}</th>
-                  <th className="py-3 px-4 font-bold">{tr('Jatah Default', 'Default Days')}</th>
-                  <th className="py-3 px-4 font-bold">{tr('Gaji', 'Pay')}</th>
-                  <th className="py-3 px-4 font-bold">{tr('Lampiran', 'Attachment')}</th>
-                  <th className="py-3 px-4 font-bold">{tr('Status', 'Status')}</th>
-                  {isOwnerAdmin && <th className="py-3 px-4 font-bold text-right">{tr('Aksi', 'Actions')}</th>}
-                </tr>
-              </thead>
-              {loading ? (
-                <TableSkeleton rows={8} columns={isOwnerAdmin ? 7 : 6} />
-              ) : (
-                <tbody className="divide-y divide-slate-100">
-                  {leaveTypes.map((lt) => {
-                    const active = lt.is_active === undefined || lt.is_active === null ? true : Boolean(lt.is_active);
-                    return (
-                      <tr key={lt.id} className={!active ? 'opacity-55 bg-slate-50/50' : ''}>
-                        <td className="py-3 px-4 font-mono text-[11px] font-bold text-slate-700">{lt.code}</td>
-                        <td className="py-3 px-4">
-                          <div className="font-bold text-slate-900">{getLeaveTypeLabel(lt, lang)}</div>
-                          <div className="text-[11px] text-slate-400">
-                            ID: {lt.name_id || lt.name} · EN: {lt.name_en || lt.name}
-                          </div>
-                          {lt.description && (
-                            <div className="mt-0.5 text-[10px] text-slate-500">{lt.description}</div>
-                          )}
-                        </td>
-                        <td className="py-3 px-4 font-semibold text-slate-800">
-                          {lt.default_days} {tr('Hari', 'Days')}
-                        </td>
-                        <td className="py-3 px-4">
-                          <span className={`inline-flex rounded-full px-2 py-0.5 text-[10px] font-bold ${
-                            lt.is_paid ? 'bg-emerald-50 text-emerald-700' : 'bg-slate-100 text-slate-600'
-                          }`}>
-                            {lt.is_paid ? tr('Dibayar', 'Paid') : tr('Tanpa Gaji', 'Unpaid')}
-                          </span>
-                        </td>
-                        <td className="py-3 px-4">
-                          <span className={`inline-flex rounded-full px-2 py-0.5 text-[10px] font-bold ${
-                            lt.requires_attachment ? 'bg-amber-50 text-amber-700' : 'bg-slate-100 text-slate-500'
-                          }`}>
-                            {lt.requires_attachment ? tr('Wajib', 'Required') : tr('Opsional', 'Optional')}
-                          </span>
-                        </td>
-                        <td className="py-3 px-4">
-                          {isOwnerAdmin ? (
-                            <button
-                              type="button"
-                              onClick={() => handleToggleTypeActive(lt)}
-                              className={`rounded-full px-2.5 py-0.5 text-[10px] font-bold transition ${
-                                active ? 'bg-blue-50 text-blue-700 hover:bg-blue-100' : 'bg-slate-200 text-slate-600 hover:bg-slate-300'
-                              }`}
-                            >
-                              {active ? tr('Aktif', 'Active') : tr('Nonaktif', 'Inactive')}
-                            </button>
-                          ) : (
-                            <span className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${
-                              active ? 'bg-blue-50 text-blue-700' : 'bg-slate-200 text-slate-600'
-                            }`}>
-                              {active ? tr('Aktif', 'Active') : tr('Nonaktif', 'Inactive')}
-                            </span>
-                          )}
-                        </td>
-                        {isOwnerAdmin && (
-                          <td className="py-3 px-4 text-right">
-                            <div className="inline-flex items-center gap-2">
-                              <button
-                                type="button"
-                                onClick={() => openEditTypeModal(lt)}
-                                className="inline-flex items-center gap-1 text-blue-600 hover:text-blue-800 text-xs font-bold"
-                              >
-                                <Edit size={13} />
-                                <span>{tr('Ubah', 'Edit')}</span>
-                              </button>
-                              <button
-                                type="button"
-                                onClick={() => handleDeleteLeaveType(lt)}
-                                className="inline-flex items-center gap-1 text-rose-600 hover:text-rose-800 text-xs font-bold"
-                              >
-                                <Trash2 size={13} />
-                                <span>{tr('Hapus', 'Delete')}</span>
-                              </button>
-                            </div>
-                          </td>
+        <Card className="overflow-hidden">
+          <Table>
+            <TableHeader>
+              <TableRow>
+                <TableHead>{tr('Kode', 'Code')}</TableHead>
+                <TableHead>{tr('Nama (ID / EN)', 'Name (ID / EN)')}</TableHead>
+                <TableHead>{tr('Jatah Default', 'Default Days')}</TableHead>
+                <TableHead>{tr('Gaji', 'Pay')}</TableHead>
+                <TableHead>{tr('Lampiran', 'Attachment')}</TableHead>
+                <TableHead>{tr('Status', 'Status')}</TableHead>
+                {isOwnerAdmin && <TableHead className="text-right">{tr('Aksi', 'Actions')}</TableHead>}
+              </TableRow>
+            </TableHeader>
+            {loading ? (
+              <TableSkeleton rows={8} columns={isOwnerAdmin ? 7 : 6} />
+            ) : (
+              <TableBody>
+                {leaveTypes.map((lt) => {
+                  const active = lt.is_active === undefined || lt.is_active === null ? true : Boolean(lt.is_active);
+                  return (
+                    <TableRow key={lt.id} className={!active ? 'opacity-55 bg-muted/30' : ''}>
+                      <TableCell className="font-mono text-[11px] font-bold text-foreground">{lt.code}</TableCell>
+                      <TableCell>
+                        <div className="font-bold text-foreground">{getLeaveTypeLabel(lt, lang)}</div>
+                        <div className="text-[11px] text-muted-foreground">
+                          ID: {lt.name_id || lt.name} · EN: {lt.name_en || lt.name}
+                        </div>
+                        {lt.description && (
+                          <div className="mt-0.5 text-[10px] text-muted-foreground">{lt.description}</div>
                         )}
-                      </tr>
-                    );
-                  })}
-                  {!leaveTypes.length && (
-                    <tr>
-                      <td colSpan={isOwnerAdmin ? 7 : 6} className="py-10 text-center text-xs text-slate-400">
-                        {tr('Belum ada data jenis cuti.', 'No leave types configured yet.')}
-                      </td>
-                    </tr>
-                  )}
-                </tbody>
-              )}
-            </table>
-          </div>
-        </div>
+                      </TableCell>
+                      <TableCell className="font-semibold text-foreground">
+                        {lt.default_days} {tr('Hari', 'Days')}
+                      </TableCell>
+                      <TableCell>
+                        <Badge variant={lt.is_paid ? 'success' : 'secondary'} className="text-[10px]">
+                          {lt.is_paid ? tr('Dibayar', 'Paid') : tr('Tanpa Gaji', 'Unpaid')}
+                        </Badge>
+                      </TableCell>
+                      <TableCell>
+                        <Badge variant={lt.requires_attachment ? 'warning' : 'secondary'} className="text-[10px]">
+                          {lt.requires_attachment ? tr('Wajib', 'Required') : tr('Opsional', 'Optional')}
+                        </Badge>
+                      </TableCell>
+                      <TableCell>
+                        {isOwnerAdmin ? (
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            size="sm"
+                            onClick={() => handleToggleTypeActive(lt)}
+                            className="h-auto p-0 hover:bg-transparent"
+                          >
+                            <Badge variant={active ? 'info' : 'secondary'} className="text-[10px] cursor-pointer">
+                              {active ? tr('Aktif', 'Active') : tr('Nonaktif', 'Inactive')}
+                            </Badge>
+                          </Button>
+                        ) : (
+                          <Badge variant={active ? 'info' : 'secondary'} className="text-[10px]">
+                            {active ? tr('Aktif', 'Active') : tr('Nonaktif', 'Inactive')}
+                          </Badge>
+                        )}
+                      </TableCell>
+                      {isOwnerAdmin && (
+                        <TableCell className="text-right">
+                          <div className="inline-flex items-center gap-1">
+                            <Button
+                              type="button"
+                              variant="ghost"
+                              size="sm"
+                              onClick={() => openEditTypeModal(lt)}
+                              className="h-7 px-2 text-blue-600 hover:text-blue-700 dark:text-blue-400 text-xs"
+                            >
+                              <Edit size={13} />
+                              <span>{tr('Ubah', 'Edit')}</span>
+                            </Button>
+                            <Button
+                              type="button"
+                              variant="ghost"
+                              size="sm"
+                              onClick={() => handleDeleteLeaveType(lt)}
+                              className="h-7 px-2 text-rose-600 hover:text-rose-700 dark:text-rose-400 text-xs"
+                            >
+                              <Trash2 size={13} />
+                              <span>{tr('Hapus', 'Delete')}</span>
+                            </Button>
+                          </div>
+                        </TableCell>
+                      )}
+                    </TableRow>
+                  );
+                })}
+                {!leaveTypes.length && (
+                  <TableRow>
+                    <TableCell colSpan={isOwnerAdmin ? 7 : 6} className="py-10 text-center text-xs text-muted-foreground">
+                      {tr('Belum ada data jenis cuti.', 'No leave types configured yet.')}
+                    </TableCell>
+                  </TableRow>
+                )}
+              </TableBody>
+            )}
+          </Table>
+        </Card>
       )}
 
       {/* ADD / EDIT LEAVE TYPE MODAL */}
-      {showTypeModal && (
-        <div
-          className="fixed inset-0 z-50 bg-black/60 flex items-center justify-center p-4"
-          onClick={(event) => {
-            if (event.target === event.currentTarget) setShowTypeModal(false);
-          }}
-        >
-          <div className="flex max-h-[90vh] w-full max-w-md flex-col overflow-hidden rounded-3xl bg-white shadow-2xl">
-            <div className="flex shrink-0 items-center justify-between border-b border-slate-100 px-6 py-4">
-              <h3 className="font-bold text-base text-slate-900">
-                {editingTypeId ? tr('Ubah Jenis Cuti', 'Edit Leave Type') : tr('Tambah Jenis Cuti', 'Add Leave Type')}
-              </h3>
-              <button
-                type="button"
-                onClick={() => setShowTypeModal(false)}
-                className="rounded-lg p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-700"
-              >
-                <X size={18} />
-              </button>
-            </div>
-            <form onSubmit={handleSaveLeaveType} className="min-h-0 flex-1 space-y-3 overflow-y-auto overscroll-contain px-6 py-4 text-xs">
+      <Dialog open={showTypeModal} onOpenChange={setShowTypeModal}>
+        <DialogContent className="max-w-md p-0">
+          <DialogHeader>
+            <DialogTitle>
+              {editingTypeId ? tr('Ubah Jenis Cuti', 'Edit Leave Type') : tr('Tambah Jenis Cuti', 'Add Leave Type')}
+            </DialogTitle>
+          </DialogHeader>
+          <form onSubmit={handleSaveLeaveType} className="flex min-h-0 flex-1 flex-col">
+            <div className="min-h-0 flex-1 space-y-3 overflow-y-auto overscroll-contain px-6 py-4 text-xs">
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="block text-slate-700 font-semibold mb-1">{tr('Kode Unik *', 'Unique Code *')}</label>
-                  <input
+                  <Label className="block mb-1">{tr('Kode Unik *', 'Unique Code *')}</Label>
+                  <Input
                     type="text"
                     required
                     value={ltCode}
                     onChange={(e) => setLtCode(e.target.value)}
                     placeholder="e.g. paternity"
-                    className="w-full p-2.5 border border-slate-300 rounded-xl font-mono"
+                    className="font-mono"
                   />
                 </div>
                 <div>
-                  <label className="block text-slate-700 font-semibold mb-1">{tr('Urutan Tampil', 'Sort Order')}</label>
-                  <input
+                  <Label className="block mb-1">{tr('Urutan Tampil', 'Sort Order')}</Label>
+                  <Input
                     type="number"
                     value={ltSortOrder}
                     onChange={(e) => setLtSortOrder(e.target.value)}
-                    className="w-full p-2.5 border border-slate-300 rounded-xl"
                   />
                 </div>
               </div>
 
               <div>
-                <label className="block text-slate-700 font-semibold mb-1">{tr('Nama (Bahasa Indonesia) *', 'Name (Indonesian) *')}</label>
-                <input
+                <Label className="block mb-1">{tr('Nama (Bahasa Indonesia) *', 'Name (Indonesian) *')}</Label>
+                <Input
                   type="text"
                   required
                   value={ltNameId}
                   onChange={(e) => setLtNameId(e.target.value)}
                   placeholder="Cuti Istri Melahirkan"
-                  className="w-full p-2.5 border border-slate-300 rounded-xl"
                 />
               </div>
 
               <div>
-                <label className="block text-slate-700 font-semibold mb-1">{tr('Nama (Bahasa Inggris) *', 'Name (English) *')}</label>
-                <input
+                <Label className="block mb-1">{tr('Nama (Bahasa Inggris) *', 'Name (English) *')}</Label>
+                <Input
                   type="text"
                   required
                   value={ltNameEn}
                   onChange={(e) => setLtNameEn(e.target.value)}
                   placeholder="Paternity Leave"
-                  className="w-full p-2.5 border border-slate-300 rounded-xl"
                 />
               </div>
 
               <div>
-                <label className="block text-slate-700 font-semibold mb-1">{tr('Jatah Default (Hari/Tahun)', 'Default Days / Year')}</label>
-                <input
+                <Label className="block mb-1">{tr('Jatah Default (Hari/Tahun)', 'Default Days / Year')}</Label>
+                <Input
                   type="number"
                   min="0"
                   required
                   value={ltDefaultDays}
                   onChange={(e) => setLtDefaultDays(e.target.value)}
-                  className="w-full p-2.5 border border-slate-300 rounded-xl font-bold"
+                  className="font-bold"
                 />
               </div>
 
               <div>
-                <label className="block text-slate-700 font-semibold mb-1">{tr('Keterangan / Kebijakan', 'Description / Policy')}</label>
-                <textarea
+                <Label className="block mb-1">{tr('Keterangan / Kebijakan', 'Description / Policy')}</Label>
+                <Textarea
                   rows={2}
                   value={ltDesc}
                   onChange={(e) => setLtDesc(e.target.value)}
                   placeholder={tr('Catatan syarat atau durasi...', 'Eligibility or duration notes...')}
-                  className="w-full p-2.5 border border-slate-300 rounded-xl"
                 />
               </div>
 
-              <div className="space-y-2 pt-1">
-                <label className="flex items-center gap-2 text-slate-700 font-medium">
-                  <input type="checkbox" checked={ltIsPaid} onChange={(e) => setLtIsPaid(e.target.checked)} className="rounded text-blue-600" />
-                  <span>{tr('Cuti dibayar (Paid leave)', 'Paid leave')}</span>
-                </label>
-                <label className="flex items-center gap-2 text-slate-700 font-medium">
-                  <input type="checkbox" checked={ltReqAttachment} onChange={(e) => setLtReqAttachment(e.target.checked)} className="rounded text-blue-600" />
-                  <span>{tr('Wajib lampiran dokumen pendukung', 'Requires supporting attachment')}</span>
-                </label>
-                <label className="flex items-center gap-2 text-slate-700 font-medium">
-                  <input type="checkbox" checked={ltIsActive} onChange={(e) => setLtIsActive(e.target.checked)} className="rounded text-blue-600" />
-                  <span>{tr('Aktif (tampil di formulir pengajuan)', 'Active (visible in request forms)')}</span>
-                </label>
+              <div className="space-y-2.5 pt-1">
+                <div className="flex items-center justify-between gap-2">
+                  <Label htmlFor="lt-is-paid" className="font-medium text-foreground cursor-pointer">
+                    {tr('Cuti dibayar (Paid leave)', 'Paid leave')}
+                  </Label>
+                  <Switch id="lt-is-paid" checked={ltIsPaid} onCheckedChange={setLtIsPaid} />
+                </div>
+                <div className="flex items-center justify-between gap-2">
+                  <Label htmlFor="lt-req-attachment" className="font-medium text-foreground cursor-pointer">
+                    {tr('Wajib lampiran dokumen pendukung', 'Requires supporting attachment')}
+                  </Label>
+                  <Switch id="lt-req-attachment" checked={ltReqAttachment} onCheckedChange={setLtReqAttachment} />
+                </div>
+                <div className="flex items-center justify-between gap-2">
+                  <Label htmlFor="lt-is-active" className="font-medium text-foreground cursor-pointer">
+                    {tr('Aktif (tampil di formulir pengajuan)', 'Active (visible in request forms)')}
+                  </Label>
+                  <Switch id="lt-is-active" checked={ltIsActive} onCheckedChange={setLtIsActive} />
+                </div>
               </div>
+            </div>
 
-              <div className="flex justify-end gap-2 pt-3 border-t border-slate-100">
-                <button
-                  type="button"
-                  onClick={() => setShowTypeModal(false)}
-                  className="px-4 py-2 text-slate-600 font-semibold rounded-xl hover:bg-slate-100 text-xs"
-                >
-                  {tr('Batal', 'Cancel')}
-                </button>
-                <button
-                  type="submit"
-                  disabled={savingType}
-                  className="px-5 py-2 bg-blue-600 text-white font-bold rounded-xl shadow-md text-xs hover:bg-blue-700 disabled:opacity-60"
-                >
-                  {savingType ? tr('Menyimpan...', 'Saving...') : tr('Simpan', 'Save')}
-                </button>
-              </div>
-            </form>
-          </div>
-        </div>
-      )}
+            <DialogFooter className="bg-muted/30">
+              <Button type="button" variant="outline" onClick={() => setShowTypeModal(false)}>
+                {tr('Batal', 'Cancel')}
+              </Button>
+              <Button type="submit" disabled={savingType}>
+                {savingType ? tr('Menyimpan...', 'Saving...') : tr('Simpan', 'Save')}
+              </Button>
+            </DialogFooter>
+          </form>
+        </DialogContent>
+      </Dialog>
 
       {/* ADJUST BALANCE MODAL */}
-      {showAdjustModal && (
-        <div
-          className="fixed inset-0 z-50 bg-black/60 flex items-center justify-center p-4"
-          onClick={(event) => {
-            if (event.target === event.currentTarget) setShowAdjustModal(false);
-          }}
-        >
-          <div className="bg-white rounded-3xl max-w-sm w-full p-6 shadow-2xl space-y-4">
-            <h3 className="font-bold text-base text-slate-900">{tr('Penyesuaian Saldo Cuti (HR Adjustment)', 'Leave Balance Adjustment (HR Adjustment)')}</h3>
-            <p className="text-xs text-slate-500">
-              {tr('Karyawan', 'Employee')}: <strong>{selectedBalance?.full_name}</strong>
-            </p>
-            <form onSubmit={handleAdjustBalance} className="space-y-3 text-xs">
+      <Dialog open={showAdjustModal} onOpenChange={setShowAdjustModal}>
+        <DialogContent className="max-w-sm p-0">
+          <DialogHeader>
+            <DialogTitle>{tr('Penyesuaian Saldo Cuti (HR Adjustment)', 'Leave Balance Adjustment (HR Adjustment)')}</DialogTitle>
+            <DialogDescription>
+              {tr('Karyawan', 'Employee')}: <strong className="text-foreground">{selectedBalance?.full_name}</strong>
+            </DialogDescription>
+          </DialogHeader>
+          <form onSubmit={handleAdjustBalance}>
+            <div className="px-6 py-4 space-y-3 text-xs">
               <div>
-                <label className="block text-slate-700 font-medium mb-1">
+                <Label className="block mb-1">
                   {tr('Jumlah Hari Penyesuaian (+ untuk tambah, - untuk kurangi)', 'Adjustment Days (+ to add, - to subtract)')}
-                </label>
-                <input
+                </Label>
+                <Input
                   type="number"
                   step="0.5"
                   required
                   value={adjustDays}
                   onChange={(e) => setAdjustDays(e.target.value)}
-                  className="w-full p-2.5 border border-slate-300 rounded-xl font-bold"
+                  className="font-bold"
                 />
               </div>
 
               <div>
-                <label className="block text-slate-700 font-medium mb-1">{tr('Alasan Penyesuaian *', 'Adjustment Reason *')}</label>
-                <textarea
+                <Label className="block mb-1">{tr('Alasan Penyesuaian *', 'Adjustment Reason *')}</Label>
+                <Textarea
                   required
                   rows={3}
                   value={adjustReason}
                   onChange={(e) => setAdjustReason(e.target.value)}
                   placeholder={tr('Kompensasi lembur akhir pekan / penyesuaian carry-over...', 'Weekend overtime compensation / carry-over adjustment...')}
-                  className="w-full p-2.5 border border-slate-300 rounded-xl"
                 />
               </div>
+            </div>
 
-              <div className="flex justify-end gap-2 pt-2">
-                <button
-                  type="button"
-                  onClick={() => setShowAdjustModal(false)}
-                  className="px-4 py-2 text-slate-600 font-semibold rounded-xl hover:bg-slate-100 text-xs"
-                >
-                  {tr('Batal', 'Cancel')}
-                </button>
-                <button
-                  type="submit"
-                  className="px-5 py-2 bg-blue-600 text-white font-bold rounded-xl shadow-md text-xs hover:bg-blue-700"
-                >
-                  {tr('Simpan Penyesuaian', 'Save Adjustment')}
-                </button>
-              </div>
-            </form>
-          </div>
-        </div>
-      )}
+            <DialogFooter className="bg-muted/30">
+              <Button type="button" variant="outline" onClick={() => setShowAdjustModal(false)}>
+                {tr('Batal', 'Cancel')}
+              </Button>
+              <Button type="submit">
+                {tr('Simpan Penyesuaian', 'Save Adjustment')}
+              </Button>
+            </DialogFooter>
+          </form>
+        </DialogContent>
+      </Dialog>
 
       {/* ADD HOLIDAY MODAL */}
-      {showHolidayModal && (
-        <div
-          className="fixed inset-0 z-50 bg-black/60 flex items-center justify-center p-4"
-          onClick={(event) => {
-            if (event.target === event.currentTarget) setShowHolidayModal(false);
-          }}
-        >
-          <div className="bg-white rounded-3xl max-w-sm w-full p-6 shadow-2xl space-y-4">
-            <h3 className="font-bold text-base text-slate-900">
+      <Dialog open={showHolidayModal} onOpenChange={setShowHolidayModal}>
+        <DialogContent className="max-w-sm p-0">
+          <DialogHeader>
+            <DialogTitle>
               {editingHolidayId
                 ? tr('Edit Hari Libur', 'Edit Holiday')
                 : tr('Tambah Hari Libur Perusahaan / Nasional', 'Add Company / National Holiday')}
-            </h3>
-            <form onSubmit={handleAddHoliday} className="space-y-3 text-xs">
+            </DialogTitle>
+          </DialogHeader>
+          <form onSubmit={handleAddHoliday}>
+            <div className="px-6 py-4 space-y-3 text-xs">
               <div>
-                <label className="block text-slate-700 font-medium mb-1">{tr('Nama Hari Libur *', 'Holiday Name *')}</label>
-                <input
+                <Label className="block mb-1">{tr('Nama Hari Libur *', 'Holiday Name *')}</Label>
+                <Input
                   type="text"
                   required
                   value={holidayName}
@@ -961,229 +974,208 @@ export const HRLeave: React.FC = () => {
                     }
                   }}
                   placeholder={tr('HUT Perusahaan...', 'Company anniversary...')}
-                  className="w-full p-2.5 border border-slate-300 rounded-xl"
                 />
               </div>
 
               <div>
-                <label className="block text-slate-700 font-medium mb-1">{tr('Tanggal *', 'Date *')}</label>
-                <input
-                  type="date"
+                <Label className="block mb-1">{tr('Tanggal *', 'Date *')}</Label>
+                <DatePicker
                   required
                   value={holidayDate}
-                  onChange={(e) => setHolidayDate(e.target.value)}
-                  className="w-full p-2.5 border border-slate-300 rounded-xl"
+                  onChange={setHolidayDate}
                 />
               </div>
 
               <div>
-                <label className="block text-slate-700 font-medium mb-1">{tr('Jenis Hari Libur', 'Holiday Type')}</label>
-                <select
-                  value={holidayType}
-                  onChange={(e) => setHolidayType(e.target.value)}
-                  className="w-full p-2.5 border border-slate-300 rounded-xl"
-                >
-                  <option value="national">{tr('Libur Nasional Resmi', 'Official National Holiday')}</option>
-                  <option value="cuti_bersama">{tr('Cuti Bersama Pemerintah', 'Government Collective Leave')}</option>
-                  <option value="company">{tr('Libur Khusus Perusahaan', 'Company-Specific Holiday')}</option>
-                </select>
+                <Label className="block mb-1">{tr('Jenis Hari Libur', 'Holiday Type')}</Label>
+                <Select value={holidayType} onValueChange={setHolidayType}>
+                  <SelectTrigger>
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="national">{tr('Libur Nasional Resmi', 'Official National Holiday')}</SelectItem>
+                    <SelectItem value="cuti_bersama">{tr('Cuti Bersama Pemerintah', 'Government Collective Leave')}</SelectItem>
+                    <SelectItem value="company">{tr('Libur Khusus Perusahaan', 'Company-Specific Holiday')}</SelectItem>
+                  </SelectContent>
+                </Select>
               </div>
 
-              <div className="flex items-center gap-2 pt-1">
-                <input
-                  type="checkbox"
+              <div className="flex items-center justify-between gap-2 pt-1">
+                <Label htmlFor="hDeduct" className="text-foreground font-medium cursor-pointer">
+                  {tr('Memotong saldo cuti tahunan karyawan', "Deducts from the employee's annual leave balance")}
+                </Label>
+                <Switch
                   id="hDeduct"
                   checked={holidayDeduct}
-                  onChange={(e) => setHolidayDeduct(e.target.checked)}
-                  className="rounded text-blue-600"
+                  onCheckedChange={setHolidayDeduct}
                 />
-                <label htmlFor="hDeduct" className="text-slate-700 font-medium">
-                  {tr('Memotong saldo cuti tahunan karyawan', "Deducts from the employee's annual leave balance")}
-                </label>
               </div>
+            </div>
 
-              <div className="flex justify-end gap-2 pt-2">
-                <button
-                  type="button"
-                  onClick={() => setShowHolidayModal(false)}
-                  className="px-4 py-2 text-slate-600 font-semibold rounded-xl hover:bg-slate-100 text-xs"
-                >
-                  {tr('Batal', 'Cancel')}
-                </button>
-                <button
-                  type="submit"
-                  className="px-5 py-2 bg-blue-600 text-white font-bold rounded-xl shadow-md text-xs hover:bg-blue-700"
-                >
-                  {editingHolidayId ? tr('Simpan Perubahan', 'Save Changes') : tr('Tambah Libur', 'Add Holiday')}
-                </button>
-              </div>
-            </form>
-          </div>
-        </div>
-      )}
+            <DialogFooter className="bg-muted/30">
+              <Button type="button" variant="outline" onClick={() => setShowHolidayModal(false)}>
+                {tr('Batal', 'Cancel')}
+              </Button>
+              <Button type="submit">
+                {editingHolidayId ? tr('Simpan Perubahan', 'Save Changes') : tr('Tambah Libur', 'Add Holiday')}
+              </Button>
+            </DialogFooter>
+          </form>
+        </DialogContent>
+      </Dialog>
 
       {/* ICS IMPORT MODAL */}
-      {showIcsModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 backdrop-blur-xs p-4">
-          <div className="bg-white rounded-3xl w-full max-w-lg max-h-[88vh] flex flex-col p-6 shadow-2xl border border-slate-100">
-            <div className="flex items-center justify-between border-b border-slate-100 pb-3 mb-4">
-              <h3 className="text-base font-bold text-slate-900">
-                {tr('Impor Hari Libur dari ICS', 'Import Holidays from ICS')}
-              </h3>
-              <button
-                type="button"
-                onClick={() => setShowIcsModal(false)}
-                className="text-slate-400 hover:text-slate-600"
-              >
-                <X size={18} />
-              </button>
-            </div>
+      <Dialog open={showIcsModal} onOpenChange={setShowIcsModal}>
+        <DialogContent className="max-w-lg p-0">
+          <DialogHeader>
+            <DialogTitle>
+              {tr('Impor Hari Libur dari ICS', 'Import Holidays from ICS')}
+            </DialogTitle>
+          </DialogHeader>
 
-            <div className="space-y-3 overflow-y-auto pr-1 text-xs">
-              <form onSubmit={handlePreviewIcs} className="space-y-3">
-                <div>
-                  <label className="block font-semibold text-slate-700 mb-1">
-                    {tr('URL Kalender ICS (Google Calendar / iCal)', 'ICS Calendar URL (Google Calendar / iCal)')}
-                  </label>
-                  <input
-                    type="text"
-                    value={icsUrl}
-                    onChange={(e) => {
-                      setIcsUrl(e.target.value);
+          <div className="min-h-0 flex-1 space-y-3 overflow-y-auto px-6 py-4 text-xs">
+            <form onSubmit={handlePreviewIcs} className="space-y-3">
+              <div>
+                <Label className="block mb-1">
+                  {tr('URL Kalender ICS (Google Calendar / iCal)', 'ICS Calendar URL (Google Calendar / iCal)')}
+                </Label>
+                <Input
+                  type="text"
+                  value={icsUrl}
+                  onChange={(e) => {
+                    setIcsUrl(e.target.value);
+                    setIcsContent('');
+                  }}
+                  placeholder="https://calendar.google.com/calendar/ical/.../basic.ics"
+                  className="font-mono text-[11px]"
+                />
+                <div className="mt-1.5 flex flex-wrap items-center gap-2">
+                  <Button
+                    type="button"
+                    variant="link"
+                    size="sm"
+                    onClick={() => {
+                      setIcsUrl('https://calendar.google.com/calendar/ical/en.indonesian%23holiday%40group.v.calendar.google.com/public/basic.ics');
                       setIcsContent('');
                     }}
-                    placeholder="https://calendar.google.com/calendar/ical/.../basic.ics"
-                    className="w-full p-2.5 border border-slate-300 rounded-xl font-mono text-[11px]"
-                  />
-                  <div className="mt-1.5 flex flex-wrap items-center gap-2">
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setIcsUrl('https://calendar.google.com/calendar/ical/en.indonesian%23holiday%40group.v.calendar.google.com/public/basic.ics');
-                        setIcsContent('');
-                      }}
-                      className="text-[11px] font-semibold text-blue-600 hover:underline cursor-pointer"
-                    >
-                      {tr('Indonesian Public Holidays & Joint Leave', 'Indonesian Public Holidays & Joint Leave')}
-                    </button>
-                    <label className="inline-flex items-center gap-1 text-[11px] font-semibold text-emerald-700 hover:underline cursor-pointer">
-                      <Upload size={12} />
-                      <span>{tr('Atau unggah file .ics', 'Or upload .ics file')}</span>
-                      <input type="file" accept=".ics,text/calendar" onChange={handleIcsFile} className="hidden" />
-                    </label>
-                    {icsContent && (
-                      <span className="text-[10px] font-semibold text-emerald-600">
-                        {tr('File .ics dimuat', '.ics file loaded')}
-                      </span>
-                    )}
-                  </div>
-                </div>
-
-                <div className="flex items-end gap-2">
-                  <div className="w-32">
-                    <label className="block font-semibold text-slate-700 mb-1">
-                      {tr('Filter Tahun', 'Filter Year')}
-                    </label>
-                    <select
-                      value={icsYear}
-                      onChange={(e) => setIcsYear(e.target.value)}
-                      className="w-full p-2.5 border border-slate-300 rounded-xl bg-white"
-                    >
-                      <option value="2025">2025</option>
-                      <option value="2026">2026</option>
-                      <option value="2027">2027</option>
-                      <option value="2028">2028</option>
-                      <option value="all">{tr('Semua Tahun', 'All Years')}</option>
-                    </select>
-                  </div>
-                  <button
-                    type="submit"
-                    disabled={icsLoading || (!icsUrl.trim() && !icsContent)}
-                    className="flex-1 py-2.5 px-4 bg-slate-900 hover:bg-slate-800 text-white font-bold rounded-xl disabled:opacity-50 cursor-pointer"
+                    className="h-auto p-0 text-[11px] font-semibold"
                   >
-                    {icsLoading ? tr('Mengambil...', 'Fetching...') : tr('Ambil & Pratinjau', 'Fetch & Preview')}
-                  </button>
-                </div>
-              </form>
-
-              {icsPreview.length > 0 && (
-                <div className="space-y-2 border-t border-slate-100 pt-3">
-                  <div className="flex items-center justify-between">
-                    <span className="font-bold text-slate-700">
-                      {tr(`Ditemukan ${icsPreview.length} hari libur`, `Found ${icsPreview.length} holidays`)}
+                    {tr('Indonesian Public Holidays & Joint Leave', 'Indonesian Public Holidays & Joint Leave')}
+                  </Button>
+                  <label className="inline-flex items-center gap-1 text-[11px] font-semibold text-emerald-700 dark:text-emerald-400 hover:underline cursor-pointer">
+                    <Upload size={12} />
+                    <span>{tr('Atau unggah file .ics', 'Or upload .ics file')}</span>
+                    <input type="file" accept=".ics,text/calendar" onChange={handleIcsFile} className="hidden" />
+                  </label>
+                  {icsContent && (
+                    <span className="text-[10px] font-semibold text-emerald-600 dark:text-emerald-400">
+                      {tr('File .ics dimuat', '.ics file loaded')}
                     </span>
-                    <button
-                      type="button"
-                      onClick={() =>
-                        setIcsPreview((prev) =>
-                          prev.map((ev) => ({ ...ev, selected: !ev.exists && !prev.every((p) => p.exists || p.selected) }))
-                        )
-                      }
-                      className="text-[11px] font-semibold text-blue-600 hover:underline cursor-pointer"
-                    >
-                      {tr('Pilih semua baru', 'Toggle all new')}
-                    </button>
-                  </div>
-                  <div className="max-h-56 overflow-y-auto divide-y divide-slate-100 rounded-xl border border-slate-200">
-                    {icsPreview.map((ev, idx) => (
-                      <label
-                        key={`${ev.date}-${idx}`}
-                        className={`flex items-center gap-2.5 px-3 py-2 cursor-pointer ${
-                          ev.exists ? 'bg-slate-50 opacity-60' : 'hover:bg-slate-50'
-                        }`}
-                      >
-                        <input
-                          type="checkbox"
-                          checked={ev.selected}
-                          disabled={ev.exists}
-                          onChange={(e) =>
-                            setIcsPreview((prev) =>
-                              prev.map((item, i) => (i === idx ? { ...item, selected: e.target.checked } : item))
-                            )
-                          }
-                          className="rounded text-blue-600"
-                        />
-                        <span className="font-mono text-[11px] font-bold text-slate-700 w-24 shrink-0">
-                          {ev.date}
-                        </span>
-                        <span className="flex-1 font-medium text-slate-900 truncate">{ev.name}</span>
-                        {ev.exists && (
-                          <span className="text-[10px] font-semibold text-slate-400">
-                            {tr('Sudah ada', 'Exists')}
-                          </span>
-                        )}
-                      </label>
-                    ))}
-                  </div>
-                </div>
-              )}
-            </div>
-
-            <div className="flex justify-end gap-2 border-t border-slate-100 pt-4 mt-4">
-              <button
-                type="button"
-                onClick={() => setShowIcsModal(false)}
-                className="px-4 py-2 text-slate-600 font-semibold rounded-xl hover:bg-slate-100 text-xs"
-              >
-                {tr('Tutup', 'Close')}
-              </button>
-              {icsPreview.some((ev) => ev.selected) && (
-                <button
-                  type="button"
-                  disabled={icsLoading}
-                  onClick={handleImportIcs}
-                  className="px-5 py-2 bg-emerald-600 hover:bg-emerald-700 text-white font-bold rounded-xl shadow-md text-xs disabled:opacity-50 cursor-pointer"
-                >
-                  {tr(
-                    `Impor ${icsPreview.filter((ev) => ev.selected).length} Hari Libur`,
-                    `Import ${icsPreview.filter((ev) => ev.selected).length} Holidays`
                   )}
-                </button>
-              )}
-            </div>
+                </div>
+              </div>
+
+              <div className="flex items-end gap-2">
+                <div className="w-36">
+                  <Label className="block mb-1">
+                    {tr('Filter Tahun', 'Filter Year')}
+                  </Label>
+                  <Select value={icsYear} onValueChange={setIcsYear}>
+                    <SelectTrigger>
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="2025">2025</SelectItem>
+                      <SelectItem value="2026">2026</SelectItem>
+                      <SelectItem value="2027">2027</SelectItem>
+                      <SelectItem value="2028">2028</SelectItem>
+                      <SelectItem value="all">{tr('Semua Tahun', 'All Years')}</SelectItem>
+                    </SelectContent>
+                  </Select>
+                </div>
+                <Button
+                  type="submit"
+                  disabled={icsLoading || (!icsUrl.trim() && !icsContent)}
+                  className="flex-1"
+                >
+                  {icsLoading ? tr('Mengambil...', 'Fetching...') : tr('Ambil & Pratinjau', 'Fetch & Preview')}
+                </Button>
+              </div>
+            </form>
+
+            {icsPreview.length > 0 && (
+              <div className="space-y-2 border-t border-border pt-3">
+                <div className="flex items-center justify-between">
+                  <span className="font-bold text-foreground">
+                    {tr(`Ditemukan ${icsPreview.length} hari libur`, `Found ${icsPreview.length} holidays`)}
+                  </span>
+                  <Button
+                    type="button"
+                    variant="link"
+                    size="sm"
+                    onClick={() =>
+                      setIcsPreview((prev) =>
+                        prev.map((ev) => ({ ...ev, selected: !ev.exists && !prev.every((p) => p.exists || p.selected) }))
+                      )
+                    }
+                    className="h-auto p-0 text-[11px] font-semibold"
+                  >
+                    {tr('Pilih semua baru', 'Toggle all new')}
+                  </Button>
+                </div>
+                <div className="max-h-56 overflow-y-auto divide-y divide-border rounded-xl border border-border">
+                  {icsPreview.map((ev, idx) => (
+                    <div
+                      key={`${ev.date}-${idx}`}
+                      className={`flex items-center gap-2.5 px-3 py-2 ${
+                        ev.exists ? 'bg-muted/40 opacity-60' : 'hover:bg-muted/30'
+                      }`}
+                    >
+                      <Switch
+                        checked={ev.selected}
+                        disabled={ev.exists}
+                        onCheckedChange={(checked) =>
+                          setIcsPreview((prev) =>
+                            prev.map((item, i) => (i === idx ? { ...item, selected: checked } : item))
+                          )
+                        }
+                      />
+                      <span className="font-mono text-[11px] font-bold text-muted-foreground w-24 shrink-0">
+                        {ev.date}
+                      </span>
+                      <span className="flex-1 font-medium text-foreground truncate">{ev.name}</span>
+                      {ev.exists && (
+                        <Badge variant="secondary" className="text-[10px]">
+                          {tr('Sudah ada', 'Exists')}
+                        </Badge>
+                      )}
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
           </div>
-        </div>
-      )}
+
+          <DialogFooter className="bg-muted/30">
+            <Button type="button" variant="outline" onClick={() => setShowIcsModal(false)}>
+              {tr('Tutup', 'Close')}
+            </Button>
+            {icsPreview.some((ev) => ev.selected) && (
+              <Button
+                type="button"
+                disabled={icsLoading}
+                onClick={handleImportIcs}
+                className="bg-emerald-600 hover:bg-emerald-700 text-white"
+              >
+                {tr(
+                  `Impor ${icsPreview.filter((ev) => ev.selected).length} Hari Libur`,
+                  `Import ${icsPreview.filter((ev) => ev.selected).length} Holidays`
+                )}
+              </Button>
+            )}
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 };

@@ -1,6 +1,7 @@
 import React, { useMemo, useState } from 'react';
 import { ChevronDown, ChevronRight } from 'lucide-react';
 import { useLanguage } from '../context/LanguageContext';
+import { Button } from '@/components/ui/button';
 
 interface PettyCashHistoryProps {
   history: any[];
@@ -45,7 +46,7 @@ export const PettyCashHistory: React.FC<PettyCashHistoryProps> = ({ history }) =
         return {
           label: tr('Pengajuan dibuat', 'Request submitted'),
           detail: meta.requested_amount ? formatCurrency(Number(meta.requested_amount)) : null,
-          dot: 'bg-slate-400',
+          dot: 'bg-muted-foreground',
         };
       case 'PETTY_CASH_APPROVED':
         return {
@@ -63,7 +64,7 @@ export const PettyCashHistory: React.FC<PettyCashHistoryProps> = ({ history }) =
         return {
           label: tr('Dibatalkan', 'Cancelled'),
           detail: null,
-          dot: 'bg-slate-400',
+          dot: 'bg-muted-foreground',
         };
       case 'PETTY_CASH_REPORT_SUBMITTED':
         return {
@@ -101,7 +102,7 @@ export const PettyCashHistory: React.FC<PettyCashHistoryProps> = ({ history }) =
             [meta.description, meta.amount ? formatCurrency(Number(meta.amount)) : null]
               .filter(Boolean)
               .join(' · ') || null,
-          dot: 'bg-slate-300',
+          dot: 'bg-muted-foreground/60',
         };
       case 'PETTY_CASH_EXPENSE_UPDATED':
         return {
@@ -110,13 +111,13 @@ export const PettyCashHistory: React.FC<PettyCashHistoryProps> = ({ history }) =
             [meta.description, meta.amount ? formatCurrency(Number(meta.amount)) : null]
               .filter(Boolean)
               .join(' · ') || null,
-          dot: 'bg-slate-300',
+          dot: 'bg-muted-foreground/60',
         };
       case 'PETTY_CASH_EXPENSE_DELETED':
         return {
           label: tr('Pengeluaran dihapus', 'Expense deleted'),
           detail: meta.description || null,
-          dot: 'bg-rose-300',
+          dot: 'bg-rose-400',
         };
       default:
         return {
@@ -125,7 +126,7 @@ export const PettyCashHistory: React.FC<PettyCashHistoryProps> = ({ history }) =
             .replace(/_/g, ' ')
             .toLowerCase(),
           detail: null,
-          dot: 'bg-slate-300',
+          dot: 'bg-muted-foreground/60',
         };
     }
   };
@@ -133,16 +134,18 @@ export const PettyCashHistory: React.FC<PettyCashHistoryProps> = ({ history }) =
   if (!history || history.length === 0) return null;
 
   return (
-    <section className="space-y-2 border-t border-slate-100 pt-3">
+    <section className="space-y-2 border-t border-border pt-3">
       <div className="flex items-center justify-between">
-        <h4 className="text-[10px] font-bold uppercase tracking-wide text-slate-500">
+        <h4 className="text-[10px] font-bold uppercase tracking-wide text-muted-foreground">
           {tr('Riwayat Status', 'Status Timeline')}
         </h4>
         {expenseLogs.length > 0 && (
-          <button
+          <Button
             type="button"
+            variant="ghost"
+            size="sm"
             onClick={() => setShowExpenseLogs((v) => !v)}
-            className="inline-flex items-center gap-1 text-[10px] font-semibold text-slate-500 hover:text-slate-800 cursor-pointer"
+            className="h-6 gap-1 px-2 text-[10px] font-semibold text-muted-foreground hover:text-foreground"
           >
             {showExpenseLogs ? <ChevronDown size={12} /> : <ChevronRight size={12} />}
             <span>
@@ -150,25 +153,25 @@ export const PettyCashHistory: React.FC<PettyCashHistoryProps> = ({ history }) =
                 ? tr('Sembunyikan log item', 'Hide item logs')
                 : tr(`${expenseLogs.length} log item`, `${expenseLogs.length} item logs`)}
             </span>
-          </button>
+          </Button>
         )}
       </div>
 
-      <div className="relative space-y-2 pl-3.5 before:absolute before:left-[4px] before:top-1.5 before:bottom-1.5 before:w-px before:bg-slate-200">
+      <div className="relative space-y-2 pl-3.5 before:absolute before:left-[4px] before:top-1.5 before:bottom-1.5 before:w-px before:bg-border">
         {(showExpenseLogs ? history : milestones).map((item: any) => {
           const info = formatAction(item);
           return (
             <div key={item.id} className="relative flex items-start justify-between gap-2 text-[11px]">
               <span
-                className={`absolute -left-3.5 top-1.5 h-2 w-2 rounded-full ring-2 ring-white ${info.dot}`}
+                className={`absolute -left-3.5 top-1.5 h-2 w-2 rounded-full ring-2 ring-card ${info.dot}`}
               />
               <div className="min-w-0">
-                <span className="font-semibold text-slate-800">{info.label}</span>
+                <span className="font-semibold text-foreground">{info.label}</span>
                 {info.detail && (
-                  <span className="ml-1.5 text-[10px] text-slate-500">· {info.detail}</span>
+                  <span className="ml-1.5 text-[10px] text-muted-foreground">· {info.detail}</span>
                 )}
               </div>
-              <span className="shrink-0 text-[10px] text-slate-400">
+              <span className="shrink-0 text-[10px] text-muted-foreground">
                 {formatDate(item.created_at)}
               </span>
             </div>

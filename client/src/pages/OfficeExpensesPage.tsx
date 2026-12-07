@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import { toast } from 'sonner';
 import {
   CalendarClock,
   CheckCircle2,
@@ -13,7 +14,6 @@ import {
   Repeat,
   SkipForward,
   Trash2,
-  X,
   AlertTriangle,
   FileDown,
 } from 'lucide-react';
@@ -21,11 +21,33 @@ import { apiFetch } from '../api';
 import { useLanguage } from '../context/LanguageContext';
 import { useCompany } from '../context/CompanyContext';
 import { generateOfficeExpenseReportPdf } from '../utils/officeExpensePdf';
+import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
+import { confirmAction } from '@/components/ui/confirm-dialog';
+import { DatePicker } from '@/components/ui/date-picker';
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from '@/components/ui/dialog';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select';
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import {
   Table,
   TableBody,
+  TableCell,
   TableHead,
   TableHeader,
   TableRow,
@@ -110,7 +132,6 @@ export const OfficeExpensesPage: React.FC = () => {
   const [plans, setPlans] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
-  const [msg, setMsg] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
 
   // Plan modal state
   const [planModalOpen, setPlanModalOpen] = useState(false);
@@ -178,7 +199,7 @@ export const OfficeExpensesPage: React.FC = () => {
       setActivePlansCount(Number(entriesRes.activePlansCount || 0));
       setPlans(plansRes.plans || []);
     } catch (err: any) {
-      setMsg({ type: 'error', text: err.message });
+      toast.error(err.message);
     } finally {
       setLoading(false);
     }
@@ -202,16 +223,15 @@ export const OfficeExpensesPage: React.FC = () => {
 
   const handleGenerateMonth = async () => {
     setSaving(true);
-    setMsg(null);
     try {
       const res = await apiFetch<any>('/office-expenses/entries/generate', {
         method: 'POST',
         body: JSON.stringify({ month }),
       });
-      setMsg({ type: 'success', text: res.message });
+      toast.success(res.message);
       await loadData();
     } catch (err: any) {
-      setMsg({ type: 'error', text: err.message });
+      toast.error(err.message);
     } finally {
       setSaving(false);
     }
@@ -246,7 +266,6 @@ export const OfficeExpensesPage: React.FC = () => {
   const savePlan = async (e: React.FormEvent) => {
     e.preventDefault();
     setSaving(true);
-    setMsg(null);
     try {
       const payload = {
         title: planTitle.trim(),
@@ -263,18 +282,18 @@ export const OfficeExpensesPage: React.FC = () => {
           method: 'PUT',
           body: JSON.stringify(payload),
         });
-        setMsg({ type: 'success', text: tr('Template diperbarui.', 'Template updated.') });
+        toast.success(tr('Template diperbarui.', 'Template updated.'));
       } else {
         await apiFetch('/office-expenses/plans', {
           method: 'POST',
           body: JSON.stringify(payload),
         });
-        setMsg({ type: 'success', text: tr('Template ditambahkan.', 'Template added.') });
+        toast.success(tr('Template ditambahkan.', 'Template added.'));
       }
       setPlanModalOpen(false);
       await loadData();
     } catch (err: any) {
-      setMsg({ type: 'error', text: err.message });
+      toast.error(err.message);
     } finally {
       setSaving(false);
     }
@@ -282,7 +301,6 @@ export const OfficeExpensesPage: React.FC = () => {
 
   const togglePlanActive = async (plan: any) => {
     setSaving(true);
-    setMsg(null);
     try {
       await apiFetch(`/office-expenses/plans/${plan.id}`, {
         method: 'PUT',
@@ -290,22 +308,28 @@ export const OfficeExpensesPage: React.FC = () => {
       });
       await loadData();
     } catch (err: any) {
-      setMsg({ type: 'error', text: err.message });
+      toast.error(err.message);
     } finally {
       setSaving(false);
     }
   };
 
   const deletePlan = async (plan: any) => {
-    if (!window.confirm(tr(`Hapus template "${plan.title}"?`, `Delete template "${plan.title}"?`))) return;
+    const ok = await confirmAction({
+      title: tr('Hapus Template', 'Delete Template'),
+      description: tr(`Hapus template "${plan.title}"?`, `Delete template "${plan.title}"?`),
+      confirmLabel: tr('Hapus', 'Delete'),
+      cancelLabel: tr('Batal', 'Cancel'),
+      destructive: true,
+    });
+    if (!ok) return;
     setSaving(true);
-    setMsg(null);
     try {
       await apiFetch(`/office-expenses/plans/${plan.id}`, { method: 'DELETE' });
-      setMsg({ type: 'success', text: tr('Template dihapus.', 'Template deleted.') });
+      toast.success(tr('Template dihapus.', 'Template deleted.'));
       await loadData();
     } catch (err: any) {
-      setMsg({ type: 'error', text: err.message });
+      toast.error(err.message);
     } finally {
       setSaving(false);
     }
@@ -340,7 +364,6 @@ export const OfficeExpensesPage: React.FC = () => {
   const saveEntry = async (e: React.FormEvent) => {
     e.preventDefault();
     setSaving(true);
-    setMsg(null);
     try {
       const payload = {
         month,
@@ -358,18 +381,18 @@ export const OfficeExpensesPage: React.FC = () => {
           method: 'PUT',
           body: JSON.stringify(payload),
         });
-        setMsg({ type: 'success', text: tr('Item pengeluaran diperbarui.', 'Expense item updated.') });
+        toast.success(tr('Item pengeluaran diperbarui.', 'Expense item updated.'));
       } else {
         await apiFetch('/office-expenses/entries', {
           method: 'POST',
           body: JSON.stringify(payload),
         });
-        setMsg({ type: 'success', text: tr('Pengeluaran ditambahkan.', 'Expense added.') });
+        toast.success(tr('Pengeluaran ditambahkan.', 'Expense added.'));
       }
       setEntryModalOpen(false);
       await loadData();
     } catch (err: any) {
-      setMsg({ type: 'error', text: err.message });
+      toast.error(err.message);
     } finally {
       setSaving(false);
     }
@@ -386,7 +409,6 @@ export const OfficeExpensesPage: React.FC = () => {
     e.preventDefault();
     if (!payEntry) return;
     setSaving(true);
-    setMsg(null);
     try {
       await apiFetch(`/office-expenses/entries/${payEntry.id}`, {
         method: 'PUT',
@@ -398,10 +420,10 @@ export const OfficeExpensesPage: React.FC = () => {
         }),
       });
       setPayEntry(null);
-      setMsg({ type: 'success', text: tr('Ditandai sudah dibayar.', 'Marked as paid.') });
+      toast.success(tr('Ditandai sudah dibayar.', 'Marked as paid.'));
       await loadData();
     } catch (err: any) {
-      setMsg({ type: 'error', text: err.message });
+      toast.error(err.message);
     } finally {
       setSaving(false);
     }
@@ -409,7 +431,6 @@ export const OfficeExpensesPage: React.FC = () => {
 
   const updateEntryStatus = async (entry: any, status: 'planned' | 'skipped') => {
     setSaving(true);
-    setMsg(null);
     try {
       await apiFetch(`/office-expenses/entries/${entry.id}`, {
         method: 'PUT',
@@ -417,23 +438,28 @@ export const OfficeExpensesPage: React.FC = () => {
       });
       await loadData();
     } catch (err: any) {
-      setMsg({ type: 'error', text: err.message });
+      toast.error(err.message);
     } finally {
       setSaving(false);
     }
   };
 
   const deleteEntry = async (entry: any) => {
-    if (!window.confirm(tr(`Hapus "${entry.title}" dari bulan ${month}?`, `Delete "${entry.title}" from ${month}?`))) {
-      return;
-    }
+    const ok = await confirmAction({
+      title: tr('Hapus Pengeluaran', 'Delete Expense'),
+      description: tr(`Hapus "${entry.title}" dari bulan ${month}?`, `Delete "${entry.title}" from ${month}?`),
+      confirmLabel: tr('Hapus', 'Delete'),
+      cancelLabel: tr('Batal', 'Cancel'),
+      destructive: true,
+    });
+    if (!ok) return;
     setSaving(true);
-    setMsg(null);
     try {
       await apiFetch(`/office-expenses/entries/${entry.id}`, { method: 'DELETE' });
+      toast.success(tr('Item pengeluaran dihapus.', 'Expense item deleted.'));
       await loadData();
     } catch (err: any) {
-      setMsg({ type: 'error', text: err.message });
+      toast.error(err.message);
     } finally {
       setSaving(false);
     }
@@ -486,7 +512,7 @@ export const OfficeExpensesPage: React.FC = () => {
       a.click();
       URL.revokeObjectURL(url);
     } catch (err: any) {
-      setMsg({ type: 'error', text: err.message || tr('Gagal membuat laporan PDF.', 'Failed to generate PDF report.') });
+      toast.error(err.message || tr('Gagal membuat laporan PDF.', 'Failed to generate PDF report.'));
     } finally {
       setDownloadingPdf(false);
     }
@@ -497,11 +523,11 @@ export const OfficeExpensesPage: React.FC = () => {
       {/* Header */}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="flex items-center gap-2 text-xl font-bold text-slate-900">
+          <h1 className="flex items-center gap-2 text-xl font-bold text-foreground">
             <CalendarClock size={22} className="text-blue-600" />
             {tr('Perencana Biaya Kantor Bulanan', 'Monthly Office Expense Planner')}
           </h1>
-          <p className="mt-0.5 text-xs text-slate-500">
+          <p className="mt-0.5 text-xs text-muted-foreground">
             {tr(
               'Kelola tagihan rutin kantor (sewa, listrik, internet, SaaS) dan pantau pembayaran tiap bulan.',
               'Manage recurring office bills (rent, utilities, internet, SaaS) and track monthly payments.'
@@ -520,160 +546,155 @@ export const OfficeExpensesPage: React.FC = () => {
         </Tabs>
       </div>
 
-      {msg && (
-        <div
-          className={`flex items-center justify-between rounded-xl border px-4 py-2.5 text-xs font-medium ${
-            msg.type === 'success'
-              ? 'border-emerald-200 bg-emerald-50 text-emerald-800'
-              : 'border-rose-200 bg-rose-50 text-rose-800'
-          }`}
-        >
-          <span>{msg.text}</span>
-          <button type="button" onClick={() => setMsg(null)} aria-label="Dismiss">
-            <X size={14} />
-          </button>
-        </div>
-      )}
-
       {tab === 'monthly' ? (
         <>
           {/* Controls */}
-          <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-white p-3.5 shadow-2xs">
-            <div className="flex items-center gap-2">
-              <button
-                type="button"
-                onClick={() => setMonth((m) => shiftMonth(m, -1))}
-                className="rounded-lg border border-slate-200 p-2 text-slate-600 hover:bg-slate-50 cursor-pointer"
-                aria-label="Previous month"
-              >
-                <ChevronLeft size={15} />
-              </button>
-              <input
-                type="month"
-                value={month}
-                onChange={(e) => e.target.value && setMonth(e.target.value)}
-                className="rounded-xl border border-slate-300 px-3 py-1.5 text-xs font-bold text-slate-900"
-              />
-              <button
-                type="button"
-                onClick={() => setMonth((m) => shiftMonth(m, 1))}
-                className="rounded-lg border border-slate-200 p-2 text-slate-600 hover:bg-slate-50 cursor-pointer"
-                aria-label="Next month"
-              >
-                <ChevronRight size={15} />
-              </button>
-            </div>
+          <Card className="rounded-2xl">
+            <CardContent className="flex flex-wrap items-center justify-between gap-3 p-3.5">
+              <div className="flex items-center gap-2">
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="icon"
+                  onClick={() => setMonth((m) => shiftMonth(m, -1))}
+                  className="h-8 w-8"
+                  aria-label="Previous month"
+                >
+                  <ChevronLeft size={15} />
+                </Button>
+                <Input
+                  type="month"
+                  value={month}
+                  onChange={(e) => e.target.value && setMonth(e.target.value)}
+                  className="h-8 w-auto text-xs font-bold"
+                />
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="icon"
+                  onClick={() => setMonth((m) => shiftMonth(m, 1))}
+                  className="h-8 w-8"
+                  aria-label="Next month"
+                >
+                  <ChevronRight size={15} />
+                </Button>
+              </div>
 
-            <div className="flex flex-wrap items-center gap-2">
-              <button
-                type="button"
-                onClick={handleGenerateMonth}
-                disabled={saving || activePlansCount === 0}
-                className="inline-flex items-center gap-1.5 rounded-xl border border-blue-200 bg-blue-50 px-3 py-2 text-xs font-semibold text-blue-700 hover:bg-blue-100 disabled:opacity-50 cursor-pointer"
-              >
-                <RefreshCw size={13} className={saving ? 'animate-spin' : ''} />
-                {tr('Generate dari Template', 'Generate from Templates')}
-              </button>
-              <button
-                type="button"
-                onClick={openNewEntry}
-                className="inline-flex items-center gap-1.5 rounded-xl bg-slate-900 px-3 py-2 text-xs font-semibold text-white hover:bg-slate-800 cursor-pointer"
-              >
-                <Plus size={14} />
-                {tr('Tambah Pengeluaran', 'Add Expense')}
-              </button>
-              {entries.length > 0 && (
-                <>
-                  <button
-                    type="button"
-                    onClick={downloadPdfReport}
-                    disabled={downloadingPdf}
-                    className="inline-flex items-center gap-1.5 rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs font-semibold text-emerald-700 hover:bg-emerald-100 disabled:opacity-50 cursor-pointer"
-                  >
-                    <FileDown size={13} />
-                    {downloadingPdf ? tr('Menyiapkan...', 'Preparing...') : tr('Laporan PDF', 'PDF Report')}
-                  </button>
-                  <button
-                    type="button"
-                    onClick={exportCsv}
-                    className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 cursor-pointer"
-                  >
-                    <Download size={13} />
-                    CSV
-                  </button>
-                </>
-              )}
-            </div>
-          </div>
+              <div className="flex flex-wrap items-center gap-2">
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={handleGenerateMonth}
+                  disabled={saving || activePlansCount === 0}
+                  className="gap-1.5 border-blue-500/30 bg-blue-500/10 text-blue-700 hover:bg-blue-500/20 dark:text-blue-300"
+                >
+                  <RefreshCw size={13} className={saving ? 'animate-spin' : ''} />
+                  {tr('Generate dari Template', 'Generate from Templates')}
+                </Button>
+                <Button type="button" size="sm" onClick={openNewEntry} className="gap-1.5">
+                  <Plus size={14} />
+                  {tr('Tambah Pengeluaran', 'Add Expense')}
+                </Button>
+                {entries.length > 0 && (
+                  <>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      onClick={downloadPdfReport}
+                      disabled={downloadingPdf}
+                      className="gap-1.5 border-emerald-500/30 bg-emerald-500/10 text-emerald-700 hover:bg-emerald-500/20 dark:text-emerald-300"
+                    >
+                      <FileDown size={13} />
+                      {downloadingPdf ? tr('Menyiapkan...', 'Preparing...') : tr('Laporan PDF', 'PDF Report')}
+                    </Button>
+                    <Button type="button" variant="outline" size="sm" onClick={exportCsv} className="gap-1.5">
+                      <Download size={13} />
+                      CSV
+                    </Button>
+                  </>
+                )}
+              </div>
+            </CardContent>
+          </Card>
 
           {/* Summary Cards */}
           <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-            <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-2xs">
-              <p className="text-[11px] font-semibold uppercase tracking-wide text-slate-400">
-                {tr('Total Anggaran', 'Planned Budget')}
-              </p>
-              <p className="mt-1 text-lg font-bold text-slate-900">{formatRupiah(summary.plannedTotal)}</p>
-              <p className="mt-0.5 text-[11px] text-slate-500">
-                {summary.totalCount - summary.skippedCount} {tr('item aktif', 'active items')}
-              </p>
-            </div>
+            <Card className="rounded-2xl">
+              <CardContent className="p-4">
+                <p className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
+                  {tr('Total Anggaran', 'Planned Budget')}
+                </p>
+                <p className="mt-1 text-lg font-bold text-foreground">{formatRupiah(summary.plannedTotal)}</p>
+                <p className="mt-0.5 text-[11px] text-muted-foreground">
+                  {summary.totalCount - summary.skippedCount} {tr('item aktif', 'active items')}
+                </p>
+              </CardContent>
+            </Card>
 
-            <div className="rounded-2xl border border-emerald-200 bg-emerald-50/40 p-4 shadow-2xs">
-              <p className="text-[11px] font-semibold uppercase tracking-wide text-emerald-700">
-                {tr('Sudah Dibayar', 'Paid')}
-              </p>
-              <p className="mt-1 text-lg font-bold text-emerald-900">{formatRupiah(summary.paidTotal)}</p>
-              <p className="mt-0.5 text-[11px] text-emerald-700">
-                {summary.paidCount} {tr('lunas', 'settled')}
-              </p>
-            </div>
+            <Card className="rounded-2xl border-emerald-500/30 bg-emerald-500/10">
+              <CardContent className="p-4">
+                <p className="text-[11px] font-semibold uppercase tracking-wide text-emerald-700 dark:text-emerald-400">
+                  {tr('Sudah Dibayar', 'Paid')}
+                </p>
+                <p className="mt-1 text-lg font-bold text-foreground">{formatRupiah(summary.paidTotal)}</p>
+                <p className="mt-0.5 text-[11px] text-emerald-700 dark:text-emerald-400">
+                  {summary.paidCount} {tr('lunas', 'settled')}
+                </p>
+              </CardContent>
+            </Card>
 
-            <div className="rounded-2xl border border-amber-200 bg-amber-50/40 p-4 shadow-2xs">
-              <p className="text-[11px] font-semibold uppercase tracking-wide text-amber-700">
-                {tr('Sisa Tagihan', 'Remaining Due')}
-              </p>
-              <p className="mt-1 text-lg font-bold text-amber-900">{formatRupiah(summary.remainingTotal)}</p>
-              <p className="mt-0.5 text-[11px] text-amber-700">
-                {summary.overdueCount > 0 ? (
-                  <span className="font-bold text-rose-600">
-                    {summary.overdueCount} {tr('jatuh tempo lewat', 'overdue')}
-                  </span>
-                ) : (
-                  tr('Semua tepat waktu', 'On schedule')
-                )}
-              </p>
-            </div>
+            <Card className="rounded-2xl border-amber-500/30 bg-amber-500/10">
+              <CardContent className="p-4">
+                <p className="text-[11px] font-semibold uppercase tracking-wide text-amber-700 dark:text-amber-400">
+                  {tr('Sisa Tagihan', 'Remaining Due')}
+                </p>
+                <p className="mt-1 text-lg font-bold text-foreground">{formatRupiah(summary.remainingTotal)}</p>
+                <p className="mt-0.5 text-[11px] text-amber-700 dark:text-amber-400">
+                  {summary.overdueCount > 0 ? (
+                    <span className="font-bold text-rose-600 dark:text-rose-400">
+                      {summary.overdueCount} {tr('jatuh tempo lewat', 'overdue')}
+                    </span>
+                  ) : (
+                    tr('Semua tepat waktu', 'On schedule')
+                  )}
+                </p>
+              </CardContent>
+            </Card>
 
-            <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-2xs">
-              <p className="text-[11px] font-semibold uppercase tracking-wide text-slate-400">
-                {tr('Selisih Anggaran', 'Budget Variance')}
-              </p>
-              <p
-                className={`mt-1 text-lg font-bold ${
-                  summary.variance < 0 ? 'text-rose-600' : 'text-slate-900'
-                }`}
-              >
-                {formatRupiah(summary.variance)}
-              </p>
-              <p className="mt-0.5 text-[11px] text-slate-500">
-                {summary.variance >= 0 ? tr('Hemat / sesuai rencana', 'Under or on budget') : tr('Melebihi rencana', 'Over budget')}
-              </p>
-            </div>
+            <Card className="rounded-2xl">
+              <CardContent className="p-4">
+                <p className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
+                  {tr('Selisih Anggaran', 'Budget Variance')}
+                </p>
+                <p
+                  className={`mt-1 text-lg font-bold ${
+                    summary.variance < 0 ? 'text-rose-600 dark:text-rose-400' : 'text-foreground'
+                  }`}
+                >
+                  {formatRupiah(summary.variance)}
+                </p>
+                <p className="mt-0.5 text-[11px] text-muted-foreground">
+                  {summary.variance >= 0
+                    ? tr('Hemat / sesuai rencana', 'Under or on budget')
+                    : tr('Melebihi rencana', 'Over budget')}
+                </p>
+              </CardContent>
+            </Card>
           </div>
 
           {/* Filter Bar */}
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex flex-wrap items-center gap-1.5">
               {(['all', 'planned', 'paid', 'skipped'] as const).map((st) => (
-                <button
+                <Button
                   key={st}
                   type="button"
+                  size="sm"
+                  variant={statusFilter === st ? 'default' : 'outline'}
                   onClick={() => setStatusFilter(st)}
-                  className={`rounded-full px-3 py-1 text-xs font-semibold transition cursor-pointer ${
-                    statusFilter === st
-                      ? 'bg-slate-900 text-white'
-                      : 'border border-slate-200 bg-white text-slate-600 hover:bg-slate-50'
-                  }`}
+                  className="h-7 rounded-full px-3 text-xs"
                 >
                   {st === 'all'
                     ? tr('Semua', 'All')
@@ -682,27 +703,29 @@ export const OfficeExpensesPage: React.FC = () => {
                       : st === 'paid'
                         ? tr('Lunas', 'Paid')
                         : tr('Dilewati', 'Skipped')}
-                </button>
+                </Button>
               ))}
             </div>
-            <input
+            <Input
               type="text"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder={tr('Cari tagihan atau vendor...', 'Search bill or vendor...')}
-              className="w-full rounded-xl border border-slate-300 bg-white px-3 py-1.5 text-xs sm:w-64"
+              className="h-8 w-full text-xs sm:w-64"
             />
           </div>
 
           {/* Entries Table */}
           {loading ? (
-            <div className="rounded-2xl border border-slate-200 bg-white p-8 text-center text-xs text-slate-500">
-              {tr('Memuat rencana biaya kantor...', 'Loading office expense plan...')}
-            </div>
+            <Card className="rounded-2xl">
+              <CardContent className="p-8 text-center text-xs text-muted-foreground">
+                {tr('Memuat rencana biaya kantor...', 'Loading office expense plan...')}
+              </CardContent>
+            </Card>
           ) : filteredEntries.length === 0 ? (
-            <div className="rounded-2xl border border-dashed border-slate-300 bg-white p-10 text-center space-y-3">
-              <CalendarClock size={28} className="mx-auto text-slate-300" />
-              <p className="text-xs font-medium text-slate-600">
+            <div className="space-y-3 rounded-2xl border border-dashed border-border bg-card p-10 text-center">
+              <CalendarClock size={28} className="mx-auto text-muted-foreground/50" />
+              <p className="text-xs font-medium text-muted-foreground">
                 {entries.length === 0
                   ? tr(`Belum ada rencana pengeluaran untuk bulan ${month}.`, `No expense items planned for ${month} yet.`)
                   : tr('Tidak ada item yang cocok dengan filter.', 'No items match the current filter.')}
@@ -710,30 +733,22 @@ export const OfficeExpensesPage: React.FC = () => {
               {entries.length === 0 && (
                 <div className="flex flex-wrap justify-center gap-2 pt-1">
                   {activePlansCount > 0 ? (
-                    <button
-                      type="button"
-                      onClick={handleGenerateMonth}
-                      className="inline-flex items-center gap-1.5 rounded-xl bg-blue-600 px-4 py-2 text-xs font-semibold text-white hover:bg-blue-700 cursor-pointer"
-                    >
+                    <Button type="button" size="sm" onClick={handleGenerateMonth} className="gap-1.5">
                       <RefreshCw size={13} />
                       {tr(`Generate ${activePlansCount} Template Rutin`, `Generate ${activePlansCount} Recurring Templates`)}
-                    </button>
+                    </Button>
                   ) : (
-                    <button
-                      type="button"
-                      onClick={() => setTab('plans')}
-                      className="inline-flex items-center gap-1.5 rounded-xl bg-slate-900 px-4 py-2 text-xs font-semibold text-white hover:bg-slate-800 cursor-pointer"
-                    >
+                    <Button type="button" size="sm" onClick={() => setTab('plans')} className="gap-1.5">
                       <Repeat size={13} />
                       {tr('Buat Template Rutin Dulu', 'Create Recurring Templates First')}
-                    </button>
+                    </Button>
                   )}
                 </div>
               )}
             </div>
           ) : (
             <Card>
-              <CardContent className="p-0 overflow-x-auto">
+              <CardContent className="overflow-x-auto p-0">
                 <Table>
                   <TableHeader>
                     <TableRow>
@@ -747,119 +762,133 @@ export const OfficeExpensesPage: React.FC = () => {
                     </TableRow>
                   </TableHeader>
                   <TableBody>
-                  {filteredEntries.map((row) => {
-                    const isOverdue = row.status === 'planned' && String(row.due_date || '') < todayISO;
-                    return (
-                      <tr key={row.id} className="hover:bg-slate-50/70">
-                        <td className="px-4 py-3">
-                          <div className="font-semibold text-slate-900">{row.title}</div>
-                          <div className="mt-0.5 flex flex-wrap items-center gap-1.5 text-[11px] text-slate-500">
-                            <span className="rounded bg-slate-100 px-1.5 py-0.5 text-[10px] font-medium text-slate-700">
-                              {categoryLabel(row.category)}
-                            </span>
-                            {row.vendor && <span>· {row.vendor}</span>}
-                            {row.plan_id && (
-                              <span className="inline-flex items-center gap-0.5 text-[10px] text-blue-600">
-                                <Repeat size={10} /> {tr('Rutin', 'Recurring')}
+                    {filteredEntries.map((row) => {
+                      const isOverdue = row.status === 'planned' && String(row.due_date || '') < todayISO;
+                      return (
+                        <TableRow key={row.id}>
+                          <TableCell className="px-4 py-3">
+                            <div className="font-semibold text-foreground">{row.title}</div>
+                            <div className="mt-0.5 flex flex-wrap items-center gap-1.5 text-[11px] text-muted-foreground">
+                              <Badge variant="secondary" className="px-1.5 py-0 text-[10px] font-medium">
+                                {categoryLabel(row.category)}
+                              </Badge>
+                              {row.vendor && <span>· {row.vendor}</span>}
+                              {row.plan_id && (
+                                <span className="inline-flex items-center gap-0.5 text-[10px] text-blue-600 dark:text-blue-400">
+                                  <Repeat size={10} /> {tr('Rutin', 'Recurring')}
+                                </span>
+                              )}
+                            </div>
+                          </TableCell>
+                          <TableCell className="whitespace-nowrap px-4 py-3">
+                            <div className={`font-medium ${isOverdue ? 'font-bold text-rose-600 dark:text-rose-400' : 'text-foreground/85'}`}>
+                              {row.due_date}
+                            </div>
+                            {isOverdue && (
+                              <span className="inline-flex items-center gap-1 text-[10px] font-semibold text-rose-600 dark:text-rose-400">
+                                <AlertTriangle size={10} /> {tr('Terlambat', 'Overdue')}
                               </span>
                             )}
-                          </div>
-                        </td>
-                        <td className="px-4 py-3 whitespace-nowrap">
-                          <div className={`font-medium ${isOverdue ? 'text-rose-600 font-bold' : 'text-slate-700'}`}>
-                            {row.due_date}
-                          </div>
-                          {isOverdue && (
-                            <span className="inline-flex items-center gap-1 text-[10px] font-semibold text-rose-600">
-                              <AlertTriangle size={10} /> {tr('Terlambat', 'Overdue')}
-                            </span>
-                          )}
-                        </td>
-                        <td className="px-4 py-3 text-slate-600 whitespace-nowrap">{methodLabel(row.payment_method)}</td>
-                        <td className="px-4 py-3 text-right font-semibold text-slate-900 whitespace-nowrap">
-                          {formatRupiah(row.planned_amount)}
-                        </td>
-                        <td className="px-4 py-3 text-right whitespace-nowrap">
-                          {row.actual_amount != null ? (
-                            <span className="font-semibold text-emerald-700">{formatRupiah(row.actual_amount)}</span>
-                          ) : (
-                            <span className="text-slate-400">—</span>
-                          )}
-                        </td>
-                        <td className="px-4 py-3 whitespace-nowrap">
-                          <span
-                            className={`inline-flex rounded-full px-2.5 py-0.5 text-[10px] font-bold ${
-                              row.status === 'paid'
-                                ? 'bg-emerald-100 text-emerald-800'
+                          </TableCell>
+                          <TableCell className="whitespace-nowrap px-4 py-3 text-muted-foreground">
+                            {methodLabel(row.payment_method)}
+                          </TableCell>
+                          <TableCell className="whitespace-nowrap px-4 py-3 text-right font-semibold text-foreground">
+                            {formatRupiah(row.planned_amount)}
+                          </TableCell>
+                          <TableCell className="whitespace-nowrap px-4 py-3 text-right">
+                            {row.actual_amount != null ? (
+                              <span className="font-semibold text-emerald-600 dark:text-emerald-400">
+                                {formatRupiah(row.actual_amount)}
+                              </span>
+                            ) : (
+                              <span className="text-muted-foreground">—</span>
+                            )}
+                          </TableCell>
+                          <TableCell className="whitespace-nowrap px-4 py-3">
+                            <Badge
+                              variant={
+                                row.status === 'paid'
+                                  ? 'success'
+                                  : row.status === 'skipped'
+                                    ? 'secondary'
+                                    : isOverdue
+                                      ? 'destructive'
+                                      : 'warning'
+                              }
+                              className="rounded-full px-2.5 py-0.5 text-[10px] font-bold"
+                            >
+                              {row.status === 'paid'
+                                ? tr('Lunas', 'Paid')
                                 : row.status === 'skipped'
-                                  ? 'bg-slate-100 text-slate-600'
-                                  : isOverdue
-                                    ? 'bg-rose-100 text-rose-800'
-                                    : 'bg-amber-100 text-amber-800'
-                            }`}
-                          >
-                            {row.status === 'paid'
-                              ? tr('Lunas', 'Paid')
-                              : row.status === 'skipped'
-                                ? tr('Dilewati', 'Skipped')
-                                : tr('Terjadwal', 'Planned')}
-                          </span>
-                          {row.reference_no && (
-                            <div className="mt-0.5 font-mono text-[10px] text-slate-400">{row.reference_no}</div>
-                          )}
-                        </td>
-                        <td className="px-4 py-3 text-right whitespace-nowrap">
-                          <div className="inline-flex items-center gap-1">
-                            {row.status === 'planned' && (
-                              <>
-                                <button
-                                  type="button"
-                                  onClick={() => openPayModal(row)}
-                                  className="inline-flex items-center gap-1 rounded-lg bg-emerald-600 px-2.5 py-1 text-[11px] font-semibold text-white hover:bg-emerald-700 cursor-pointer"
-                                >
-                                  <CheckCircle2 size={12} />
-                                  {tr('Bayar', 'Pay')}
-                                </button>
-                                <button
-                                  type="button"
-                                  onClick={() => updateEntryStatus(row, 'skipped')}
-                                  title={tr('Lewati bulan ini', 'Skip this month')}
-                                  className="rounded-lg border border-slate-200 p-1.5 text-slate-500 hover:bg-slate-100 cursor-pointer"
-                                >
-                                  <SkipForward size={13} />
-                                </button>
-                              </>
+                                  ? tr('Dilewati', 'Skipped')
+                                  : tr('Terjadwal', 'Planned')}
+                            </Badge>
+                            {row.reference_no && (
+                              <div className="mt-0.5 font-mono text-[10px] text-muted-foreground">{row.reference_no}</div>
                             )}
-                            {row.status !== 'planned' && (
-                              <button
+                          </TableCell>
+                          <TableCell className="whitespace-nowrap px-4 py-3 text-right">
+                            <div className="inline-flex items-center gap-1">
+                              {row.status === 'planned' && (
+                                <>
+                                  <Button
+                                    type="button"
+                                    size="sm"
+                                    onClick={() => openPayModal(row)}
+                                    className="h-7 gap-1 bg-emerald-600 px-2.5 text-[11px] text-white hover:bg-emerald-700"
+                                  >
+                                    <CheckCircle2 size={12} />
+                                    {tr('Bayar', 'Pay')}
+                                  </Button>
+                                  <Button
+                                    type="button"
+                                    variant="outline"
+                                    size="icon"
+                                    onClick={() => updateEntryStatus(row, 'skipped')}
+                                    title={tr('Lewati bulan ini', 'Skip this month')}
+                                    className="h-7 w-7"
+                                  >
+                                    <SkipForward size={13} />
+                                  </Button>
+                                </>
+                              )}
+                              {row.status !== 'planned' && (
+                                <Button
+                                  type="button"
+                                  variant="outline"
+                                  size="sm"
+                                  onClick={() => updateEntryStatus(row, 'planned')}
+                                  className="h-7 px-2 text-[10px]"
+                                >
+                                  {tr('Reset', 'Reopen')}
+                                </Button>
+                              )}
+                              <Button
                                 type="button"
-                                onClick={() => updateEntryStatus(row, 'planned')}
-                                className="rounded-lg border border-slate-200 px-2 py-1 text-[10px] font-semibold text-slate-600 hover:bg-slate-100 cursor-pointer"
+                                variant="outline"
+                                size="icon"
+                                onClick={() => openEditEntry(row)}
+                                className="h-7 w-7"
+                                aria-label="Edit"
                               >
-                                {tr('Reset', 'Reopen')}
-                              </button>
-                            )}
-                            <button
-                              type="button"
-                              onClick={() => openEditEntry(row)}
-                              className="rounded-lg border border-slate-200 p-1.5 text-slate-500 hover:bg-slate-100 cursor-pointer"
-                              aria-label="Edit"
-                            >
-                              <Edit3 size={13} />
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => deleteEntry(row)}
-                              className="rounded-lg border border-slate-200 p-1.5 text-rose-500 hover:bg-rose-50 cursor-pointer"
-                              aria-label="Delete"
-                            >
-                              <Trash2 size={13} />
-                            </button>
-                          </div>
-                        </td>
-                      </tr>
-                    );
-                  })}
+                                <Edit3 size={13} />
+                              </Button>
+                              <Button
+                                type="button"
+                                variant="outline"
+                                size="icon"
+                                onClick={() => deleteEntry(row)}
+                                className="h-7 w-7 text-rose-500 hover:bg-rose-500/10 hover:text-rose-600"
+                                aria-label="Delete"
+                              >
+                                <Trash2 size={13} />
+                              </Button>
+                            </div>
+                          </TableCell>
+                        </TableRow>
+                      );
+                    })}
                   </TableBody>
                 </Table>
               </CardContent>
@@ -869,47 +898,47 @@ export const OfficeExpensesPage: React.FC = () => {
       ) : (
         /* Recurring Templates Tab */
         <div className="space-y-4">
-          <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-2xs">
-            <div className="space-y-1">
-              <h2 className="text-sm font-bold text-slate-900">
-                {tr('Daftar Tagihan & Biaya Rutin Kantor', 'Recurring Office Bills & Subscriptions')}
-              </h2>
-              <p className="text-[11px] text-slate-500">
-                {tr(
-                  'Template aktif dapat langsung di-generate ke rencana bulanan setiap awal bulan.',
-                  'Active templates can be generated into any monthly plan in one click.'
-                )}
-              </p>
-            </div>
-            <button
-              type="button"
-              onClick={() => openNewPlan()}
-              className="inline-flex items-center gap-1.5 rounded-xl bg-slate-900 px-3.5 py-2 text-xs font-semibold text-white hover:bg-slate-800 cursor-pointer"
-            >
-              <Plus size={14} />
-              {tr('Tambah Template Rutin', 'Add Recurring Template')}
-            </button>
-          </div>
+          <Card className="rounded-2xl">
+            <CardContent className="flex flex-wrap items-center justify-between gap-3 p-4">
+              <div className="space-y-1">
+                <h2 className="text-sm font-bold text-foreground">
+                  {tr('Daftar Tagihan & Biaya Rutin Kantor', 'Recurring Office Bills & Subscriptions')}
+                </h2>
+                <p className="text-[11px] text-muted-foreground">
+                  {tr(
+                    'Template aktif dapat langsung di-generate ke rencana bulanan setiap awal bulan.',
+                    'Active templates can be generated into any monthly plan in one click.'
+                  )}
+                </p>
+              </div>
+              <Button type="button" size="sm" onClick={() => openNewPlan()} className="gap-1.5">
+                <Plus size={14} />
+                {tr('Tambah Template Rutin', 'Add Recurring Template')}
+              </Button>
+            </CardContent>
+          </Card>
 
           {/* Quick-add presets */}
           <div className="flex flex-wrap items-center gap-1.5">
-            <span className="text-[11px] font-semibold text-slate-500 mr-1">
+            <span className="mr-1 text-[11px] font-semibold text-muted-foreground">
               {tr('Preset cepat:', 'Quick add:')}
             </span>
             {QUICK_PRESETS.map((preset) => (
-              <button
+              <Button
                 key={preset.titleEn}
                 type="button"
+                variant="outline"
+                size="sm"
                 onClick={() => openNewPlan(preset)}
-                className="rounded-full border border-slate-200 bg-white px-2.5 py-1 text-[11px] font-medium text-slate-700 hover:border-blue-300 hover:bg-blue-50 cursor-pointer"
+                className="h-7 rounded-full px-2.5 text-[11px] font-medium"
               >
                 + {tr(preset.titleId, preset.titleEn)}
-              </button>
+              </Button>
             ))}
           </div>
 
           {plans.length === 0 ? (
-            <div className="rounded-2xl border border-dashed border-slate-300 bg-white p-10 text-center text-xs text-slate-500">
+            <div className="rounded-2xl border border-dashed border-border bg-card p-10 text-center text-xs text-muted-foreground">
               {tr(
                 'Belum ada template pengeluaran rutin. Gunakan preset di atas atau klik "Tambah Template Rutin".',
                 'No recurring templates yet. Use a quick preset above or click "Add Recurring Template".'
@@ -918,65 +947,70 @@ export const OfficeExpensesPage: React.FC = () => {
           ) : (
             <div className="grid gap-3 md:grid-cols-2 lg:grid-cols-3">
               {plans.map((plan) => (
-                <div
+                <Card
                   key={plan.id}
-                  className={`rounded-2xl border p-4 shadow-2xs transition ${
-                    plan.is_active ? 'border-slate-200 bg-white' : 'border-slate-200 bg-slate-50 opacity-70'
-                  }`}
+                  className={`rounded-2xl transition ${plan.is_active ? '' : 'bg-muted/30 opacity-70'}`}
                 >
-                  <div className="flex items-start justify-between gap-2">
-                    <div>
-                      <h3 className="text-sm font-bold text-slate-900">{plan.title}</h3>
-                      <p className="text-[11px] text-slate-500">
-                        {categoryLabel(plan.category)} {plan.vendor ? `· ${plan.vendor}` : ''}
-                      </p>
+                  <CardContent className="p-4">
+                    <div className="flex items-start justify-between gap-2">
+                      <div>
+                        <h3 className="text-sm font-bold text-foreground">{plan.title}</h3>
+                        <p className="text-[11px] text-muted-foreground">
+                          {categoryLabel(plan.category)} {plan.vendor ? `· ${plan.vendor}` : ''}
+                        </p>
+                      </div>
+                      <Badge
+                        variant={plan.is_active ? 'success' : 'secondary'}
+                        className="rounded-full px-2 py-0.5 text-[10px] font-bold"
+                      >
+                        {plan.is_active ? tr('Aktif', 'Active') : tr('Dijeda', 'Paused')}
+                      </Badge>
                     </div>
-                    <span
-                      className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${
-                        plan.is_active ? 'bg-emerald-100 text-emerald-800' : 'bg-slate-200 text-slate-600'
-                      }`}
-                    >
-                      {plan.is_active ? tr('Aktif', 'Active') : tr('Dijeda', 'Paused')}
-                    </span>
-                  </div>
 
-                  <div className="mt-3 flex items-baseline justify-between border-t border-slate-100 pt-3">
-                    <span className="text-base font-bold text-slate-900">
-                      {formatRupiah(plan.estimated_amount)}
-                    </span>
-                    <span className="text-[11px] text-slate-500">
-                      {frequencyLabel(plan.frequency)} · {tr(`Tgl ${plan.due_day}`, `Day ${plan.due_day}`)}
-                    </span>
-                  </div>
-
-                  <div className="mt-3 flex items-center justify-between gap-2 text-[11px] text-slate-500">
-                    <span>{methodLabel(plan.payment_method)}</span>
-                    <div className="flex items-center gap-1">
-                      <button
-                        type="button"
-                        onClick={() => togglePlanActive(plan)}
-                        className="rounded-lg border border-slate-200 p-1.5 text-slate-600 hover:bg-slate-100 cursor-pointer"
-                        title={plan.is_active ? tr('Jeda', 'Pause') : tr('Aktifkan', 'Resume')}
-                      >
-                        {plan.is_active ? <PauseCircle size={14} /> : <PlayCircle size={14} />}
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => openEditPlan(plan)}
-                        className="rounded-lg border border-slate-200 p-1.5 text-slate-600 hover:bg-slate-100 cursor-pointer"
-                      >
-                        <Edit3 size={14} />
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => deletePlan(plan)}
-                        className="rounded-lg border border-slate-200 p-1.5 text-rose-500 hover:bg-rose-50 cursor-pointer"
-                      >
-                        <Trash2 size={14} />
-                      </button>
+                    <div className="mt-3 flex items-baseline justify-between border-t border-border pt-3">
+                      <span className="text-base font-bold text-foreground">
+                        {formatRupiah(plan.estimated_amount)}
+                      </span>
+                      <span className="text-[11px] text-muted-foreground">
+                        {frequencyLabel(plan.frequency)} · {tr(`Tgl ${plan.due_day}`, `Day ${plan.due_day}`)}
+                      </span>
                     </div>
-                  </div>
-                </div>
+
+                    <div className="mt-3 flex items-center justify-between gap-2 text-[11px] text-muted-foreground">
+                      <span>{methodLabel(plan.payment_method)}</span>
+                      <div className="flex items-center gap-1">
+                        <Button
+                          type="button"
+                          variant="outline"
+                          size="icon"
+                          onClick={() => togglePlanActive(plan)}
+                          className="h-7 w-7"
+                          title={plan.is_active ? tr('Jeda', 'Pause') : tr('Aktifkan', 'Resume')}
+                        >
+                          {plan.is_active ? <PauseCircle size={14} /> : <PlayCircle size={14} />}
+                        </Button>
+                        <Button
+                          type="button"
+                          variant="outline"
+                          size="icon"
+                          onClick={() => openEditPlan(plan)}
+                          className="h-7 w-7"
+                        >
+                          <Edit3 size={14} />
+                        </Button>
+                        <Button
+                          type="button"
+                          variant="outline"
+                          size="icon"
+                          onClick={() => deletePlan(plan)}
+                          className="h-7 w-7 text-rose-500 hover:bg-rose-500/10 hover:text-rose-600"
+                        >
+                          <Trash2 size={14} />
+                        </Button>
+                      </div>
+                    </div>
+                  </CardContent>
+                </Card>
               ))}
             </div>
           )}
@@ -984,341 +1018,305 @@ export const OfficeExpensesPage: React.FC = () => {
       )}
 
       {/* Plan Modal */}
-      {planModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4">
-          <div className="w-full max-w-md rounded-2xl bg-white p-5 shadow-xl">
-            <div className="mb-4 flex items-center justify-between border-b border-slate-100 pb-3">
-              <h3 className="text-sm font-bold text-slate-900">
-                {editingPlan
-                  ? tr('Edit Template Rutin', 'Edit Recurring Template')
-                  : tr('Tambah Template Rutin', 'Add Recurring Template')}
-              </h3>
-              <button type="button" onClick={() => setPlanModalOpen(false)} className="text-slate-400 hover:text-slate-600">
-                <X size={18} />
-              </button>
-            </div>
-            <form onSubmit={savePlan} className="space-y-3 text-xs">
-              <div>
-                <label className="mb-1 block font-semibold text-slate-700">{tr('Nama Tagihan / Biaya *', 'Title *')}</label>
-                <input
+      <Dialog open={planModalOpen} onOpenChange={(open) => !open && setPlanModalOpen(false)}>
+        <DialogContent className="max-w-md p-0">
+          <DialogHeader>
+            <DialogTitle className="text-sm">
+              {editingPlan
+                ? tr('Edit Template Rutin', 'Edit Recurring Template')
+                : tr('Tambah Template Rutin', 'Add Recurring Template')}
+            </DialogTitle>
+          </DialogHeader>
+          <form onSubmit={savePlan} className="flex flex-col">
+            <div className="space-y-3 px-6 py-4 text-xs">
+              <div className="space-y-1">
+                <Label>{tr('Nama Tagihan / Biaya *', 'Title *')}</Label>
+                <Input
                   type="text"
                   required
                   value={planTitle}
                   onChange={(e) => setPlanTitle(e.target.value)}
                   placeholder={tr('Contoh: Internet Biznet Kantor', 'Example: Office Fiber Internet')}
-                  className="w-full rounded-xl border border-slate-300 px-3 py-2"
+                  className="text-xs"
                 />
               </div>
               <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <label className="mb-1 block font-semibold text-slate-700">{tr('Kategori', 'Category')}</label>
-                  <select
-                    value={planCategory}
-                    onChange={(e) => setPlanCategory(e.target.value)}
-                    className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2"
-                  >
-                    {CATEGORY_OPTIONS.map((c) => (
-                      <option key={c.value} value={c.value}>
-                        {tr(c.id, c.en)}
-                      </option>
-                    ))}
-                  </select>
+                <div className="space-y-1">
+                  <Label>{tr('Kategori', 'Category')}</Label>
+                  <Select value={planCategory} onValueChange={setPlanCategory}>
+                    <SelectTrigger className="text-xs">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {CATEGORY_OPTIONS.map((c) => (
+                        <SelectItem key={c.value} value={c.value}>
+                          {tr(c.id, c.en)}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
                 </div>
-                <div>
-                  <label className="mb-1 block font-semibold text-slate-700">{tr('Frekuensi', 'Frequency')}</label>
-                  <select
-                    value={planFrequency}
-                    onChange={(e) => setPlanFrequency(e.target.value)}
-                    className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2"
-                  >
-                    {FREQUENCY_OPTIONS.map((f) => (
-                      <option key={f.value} value={f.value}>
-                        {tr(f.id, f.en)}
-                      </option>
-                    ))}
-                  </select>
+                <div className="space-y-1">
+                  <Label>{tr('Frekuensi', 'Frequency')}</Label>
+                  <Select value={planFrequency} onValueChange={setPlanFrequency}>
+                    <SelectTrigger className="text-xs">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {FREQUENCY_OPTIONS.map((f) => (
+                        <SelectItem key={f.value} value={f.value}>
+                          {tr(f.id, f.en)}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
                 </div>
               </div>
               <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <label className="mb-1 block font-semibold text-slate-700">{tr('Estimasi Nominal (Rp) *', 'Estimated Amount (Rp) *')}</label>
-                  <input
+                <div className="space-y-1">
+                  <Label>{tr('Estimasi Nominal (Rp) *', 'Estimated Amount (Rp) *')}</Label>
+                  <Input
                     type="number"
                     required
                     min="1"
                     value={planAmount}
                     onChange={(e) => setPlanAmount(e.target.value)}
-                    className="w-full rounded-xl border border-slate-300 px-3 py-2 font-bold"
+                    className="text-xs font-bold"
                   />
                 </div>
-                <div>
-                  <label className="mb-1 block font-semibold text-slate-700">{tr('Jatuh Tempo (Tgl 1-31) *', 'Due Day (1-31) *')}</label>
-                  <input
+                <div className="space-y-1">
+                  <Label>{tr('Jatuh Tempo (Tgl 1-31) *', 'Due Day (1-31) *')}</Label>
+                  <Input
                     type="number"
                     required
                     min="1"
                     max="31"
                     value={planDueDay}
                     onChange={(e) => setPlanDueDay(e.target.value)}
-                    className="w-full rounded-xl border border-slate-300 px-3 py-2"
+                    className="text-xs"
                   />
                 </div>
               </div>
               <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <label className="mb-1 block font-semibold text-slate-700">{tr('Vendor / Penyedia', 'Vendor')}</label>
-                  <input
+                <div className="space-y-1">
+                  <Label>{tr('Vendor / Penyedia', 'Vendor')}</Label>
+                  <Input
                     type="text"
                     value={planVendor}
                     onChange={(e) => setPlanVendor(e.target.value)}
                     placeholder="PLN, Biznet, Gedung..."
-                    className="w-full rounded-xl border border-slate-300 px-3 py-2"
+                    className="text-xs"
                   />
                 </div>
-                <div>
-                  <label className="mb-1 block font-semibold text-slate-700">{tr('Metode Bayar', 'Payment Method')}</label>
-                  <select
-                    value={planMethod}
-                    onChange={(e) => setPlanMethod(e.target.value)}
-                    className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2"
-                  >
-                    {PAYMENT_METHOD_OPTIONS.map((m) => (
-                      <option key={m.value} value={m.value}>
-                        {tr(m.id, m.en)}
-                      </option>
-                    ))}
-                  </select>
+                <div className="space-y-1">
+                  <Label>{tr('Metode Bayar', 'Payment Method')}</Label>
+                  <Select value={planMethod} onValueChange={setPlanMethod}>
+                    <SelectTrigger className="text-xs">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {PAYMENT_METHOD_OPTIONS.map((m) => (
+                        <SelectItem key={m.value} value={m.value}>
+                          {tr(m.id, m.en)}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
                 </div>
               </div>
-              <div>
-                <label className="mb-1 block font-semibold text-slate-700">{tr('Catatan', 'Notes')}</label>
-                <input
+              <div className="space-y-1">
+                <Label>{tr('Catatan', 'Notes')}</Label>
+                <Input
                   type="text"
                   value={planNotes}
                   onChange={(e) => setPlanNotes(e.target.value)}
                   placeholder={tr('ID pelanggan / no rekening...', 'Customer ID / account number...')}
-                  className="w-full rounded-xl border border-slate-300 px-3 py-2"
+                  className="text-xs"
                 />
               </div>
-              <div className="flex justify-end gap-2 pt-2">
-                <button
-                  type="button"
-                  onClick={() => setPlanModalOpen(false)}
-                  className="rounded-xl border border-slate-200 px-4 py-2 font-semibold text-slate-600 hover:bg-slate-50"
-                >
-                  {tr('Batal', 'Cancel')}
-                </button>
-                <button
-                  type="submit"
-                  disabled={saving}
-                  className="rounded-xl bg-slate-900 px-4 py-2 font-semibold text-white hover:bg-slate-800 disabled:opacity-50"
-                >
-                  {saving ? tr('Menyimpan...', 'Saving...') : tr('Simpan', 'Save')}
-                </button>
-              </div>
-            </form>
-          </div>
-        </div>
-      )}
+            </div>
+            <DialogFooter className="bg-muted/30">
+              <Button type="button" variant="outline" onClick={() => setPlanModalOpen(false)}>
+                {tr('Batal', 'Cancel')}
+              </Button>
+              <Button type="submit" disabled={saving}>
+                {saving ? tr('Menyimpan...', 'Saving...') : tr('Simpan', 'Save')}
+              </Button>
+            </DialogFooter>
+          </form>
+        </DialogContent>
+      </Dialog>
 
       {/* Entry Modal (Add / Edit Monthly Item) */}
-      {entryModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4">
-          <div className="w-full max-w-md rounded-2xl bg-white p-5 shadow-xl">
-            <div className="mb-4 flex items-center justify-between border-b border-slate-100 pb-3">
-              <h3 className="text-sm font-bold text-slate-900">
-                {editingEntry
-                  ? tr('Edit Pengeluaran Bulanan', 'Edit Monthly Expense')
-                  : tr(`Tambah Pengeluaran (${month})`, `Add Expense (${month})`)}
-              </h3>
-              <button type="button" onClick={() => setEntryModalOpen(false)} className="text-slate-400 hover:text-slate-600">
-                <X size={18} />
-              </button>
-            </div>
-            <form onSubmit={saveEntry} className="space-y-3 text-xs">
-              <div>
-                <label className="mb-1 block font-semibold text-slate-700">{tr('Nama Pengeluaran *', 'Title *')}</label>
-                <input
+      <Dialog open={entryModalOpen} onOpenChange={(open) => !open && setEntryModalOpen(false)}>
+        <DialogContent className="max-w-md p-0">
+          <DialogHeader>
+            <DialogTitle className="text-sm">
+              {editingEntry
+                ? tr('Edit Pengeluaran Bulanan', 'Edit Monthly Expense')
+                : tr(`Tambah Pengeluaran (${month})`, `Add Expense (${month})`)}
+            </DialogTitle>
+          </DialogHeader>
+          <form onSubmit={saveEntry} className="flex flex-col">
+            <div className="space-y-3 px-6 py-4 text-xs">
+              <div className="space-y-1">
+                <Label>{tr('Nama Pengeluaran *', 'Title *')}</Label>
+                <Input
                   type="text"
                   required
                   value={entryTitle}
                   onChange={(e) => setEntryTitle(e.target.value)}
-                  className="w-full rounded-xl border border-slate-300 px-3 py-2"
+                  className="text-xs"
                 />
               </div>
               <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <label className="mb-1 block font-semibold text-slate-700">{tr('Kategori', 'Category')}</label>
-                  <select
-                    value={entryCategory}
-                    onChange={(e) => setEntryCategory(e.target.value)}
-                    className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2"
-                  >
-                    {CATEGORY_OPTIONS.map((c) => (
-                      <option key={c.value} value={c.value}>
-                        {tr(c.id, c.en)}
-                      </option>
-                    ))}
-                  </select>
+                <div className="space-y-1">
+                  <Label>{tr('Kategori', 'Category')}</Label>
+                  <Select value={entryCategory} onValueChange={setEntryCategory}>
+                    <SelectTrigger className="text-xs">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {CATEGORY_OPTIONS.map((c) => (
+                        <SelectItem key={c.value} value={c.value}>
+                          {tr(c.id, c.en)}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
                 </div>
-                <div>
-                  <label className="mb-1 block font-semibold text-slate-700">{tr('Jatuh Tempo *', 'Due Date *')}</label>
-                  <input
-                    type="date"
-                    required
-                    value={entryDueDate}
-                    onChange={(e) => setEntryDueDate(e.target.value)}
-                    className="w-full rounded-xl border border-slate-300 px-3 py-2"
-                  />
+                <div className="space-y-1">
+                  <Label>{tr('Jatuh Tempo *', 'Due Date *')}</Label>
+                  <DatePicker value={entryDueDate} onChange={setEntryDueDate} required />
                 </div>
               </div>
               <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <label className="mb-1 block font-semibold text-slate-700">{tr('Nominal Rencana (Rp) *', 'Planned Amount (Rp) *')}</label>
-                  <input
+                <div className="space-y-1">
+                  <Label>{tr('Nominal Rencana (Rp) *', 'Planned Amount (Rp) *')}</Label>
+                  <Input
                     type="number"
                     required
                     min="1"
                     value={entryPlannedAmount}
                     onChange={(e) => setEntryPlannedAmount(e.target.value)}
-                    className="w-full rounded-xl border border-slate-300 px-3 py-2 font-bold"
+                    className="text-xs font-bold"
                   />
                 </div>
-                <div>
-                  <label className="mb-1 block font-semibold text-slate-700">{tr('Nominal Aktual (Rp)', 'Actual Amount (Rp)')}</label>
-                  <input
+                <div className="space-y-1">
+                  <Label>{tr('Nominal Aktual (Rp)', 'Actual Amount (Rp)')}</Label>
+                  <Input
                     type="number"
                     min="0"
                     value={entryActualAmount}
                     onChange={(e) => setEntryActualAmount(e.target.value)}
                     placeholder={tr('Opsional', 'Optional')}
-                    className="w-full rounded-xl border border-slate-300 px-3 py-2"
+                    className="text-xs"
                   />
                 </div>
               </div>
               <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <label className="mb-1 block font-semibold text-slate-700">{tr('Vendor', 'Vendor')}</label>
-                  <input
+                <div className="space-y-1">
+                  <Label>{tr('Vendor', 'Vendor')}</Label>
+                  <Input
                     type="text"
                     value={entryVendor}
                     onChange={(e) => setEntryVendor(e.target.value)}
-                    className="w-full rounded-xl border border-slate-300 px-3 py-2"
+                    className="text-xs"
                   />
                 </div>
-                <div>
-                  <label className="mb-1 block font-semibold text-slate-700">{tr('Metode Bayar', 'Payment Method')}</label>
-                  <select
-                    value={entryMethod}
-                    onChange={(e) => setEntryMethod(e.target.value)}
-                    className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2"
-                  >
-                    {PAYMENT_METHOD_OPTIONS.map((m) => (
-                      <option key={m.value} value={m.value}>
-                        {tr(m.id, m.en)}
-                      </option>
-                    ))}
-                  </select>
+                <div className="space-y-1">
+                  <Label>{tr('Metode Bayar', 'Payment Method')}</Label>
+                  <Select value={entryMethod} onValueChange={setEntryMethod}>
+                    <SelectTrigger className="text-xs">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {PAYMENT_METHOD_OPTIONS.map((m) => (
+                        <SelectItem key={m.value} value={m.value}>
+                          {tr(m.id, m.en)}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
                 </div>
               </div>
-              <div>
-                <label className="mb-1 block font-semibold text-slate-700">{tr('Catatan', 'Notes')}</label>
-                <input
+              <div className="space-y-1">
+                <Label>{tr('Catatan', 'Notes')}</Label>
+                <Input
                   type="text"
                   value={entryNotes}
                   onChange={(e) => setEntryNotes(e.target.value)}
-                  className="w-full rounded-xl border border-slate-300 px-3 py-2"
+                  className="text-xs"
                 />
               </div>
-              <div className="flex justify-end gap-2 pt-2">
-                <button
-                  type="button"
-                  onClick={() => setEntryModalOpen(false)}
-                  className="rounded-xl border border-slate-200 px-4 py-2 font-semibold text-slate-600 hover:bg-slate-50"
-                >
-                  {tr('Batal', 'Cancel')}
-                </button>
-                <button
-                  type="submit"
-                  disabled={saving}
-                  className="rounded-xl bg-slate-900 px-4 py-2 font-semibold text-white hover:bg-slate-800 disabled:opacity-50"
-                >
-                  {saving ? tr('Menyimpan...', 'Saving...') : tr('Simpan', 'Save')}
-                </button>
-              </div>
-            </form>
-          </div>
-        </div>
-      )}
+            </div>
+            <DialogFooter className="bg-muted/30">
+              <Button type="button" variant="outline" onClick={() => setEntryModalOpen(false)}>
+                {tr('Batal', 'Cancel')}
+              </Button>
+              <Button type="submit" disabled={saving}>
+                {saving ? tr('Menyimpan...', 'Saving...') : tr('Simpan', 'Save')}
+              </Button>
+            </DialogFooter>
+          </form>
+        </DialogContent>
+      </Dialog>
 
       {/* Mark Paid Modal */}
-      {payEntry && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4">
-          <div className="w-full max-w-sm rounded-2xl bg-white p-5 shadow-xl">
-            <div className="mb-3 flex items-center justify-between border-b border-slate-100 pb-3">
-              <h3 className="text-sm font-bold text-slate-900">
-                {tr('Konfirmasi Pembayaran', 'Confirm Payment')}
-              </h3>
-              <button type="button" onClick={() => setPayEntry(null)} className="text-slate-400 hover:text-slate-600">
-                <X size={18} />
-              </button>
-            </div>
-            <p className="mb-3 text-xs font-semibold text-slate-700">{payEntry.title}</p>
-            <form onSubmit={confirmPaid} className="space-y-3 text-xs">
-              <div>
-                <label className="mb-1 block font-semibold text-slate-700">
-                  {tr('Nominal Dibayar (Rp) *', 'Actual Paid Amount (Rp) *')}
-                </label>
-                <input
+      <Dialog open={Boolean(payEntry)} onOpenChange={(open) => !open && setPayEntry(null)}>
+        <DialogContent className="max-w-sm p-0">
+          <DialogHeader>
+            <DialogTitle className="text-sm">{tr('Konfirmasi Pembayaran', 'Confirm Payment')}</DialogTitle>
+            {payEntry && <DialogDescription className="font-semibold text-foreground">{payEntry.title}</DialogDescription>}
+          </DialogHeader>
+          <form onSubmit={confirmPaid} className="flex flex-col">
+            <div className="space-y-3 px-6 py-4 text-xs">
+              <div className="space-y-1">
+                <Label>{tr('Nominal Dibayar (Rp) *', 'Actual Paid Amount (Rp) *')}</Label>
+                <Input
                   type="number"
                   required
                   min="1"
                   value={payAmount}
                   onChange={(e) => setPayAmount(e.target.value)}
-                  className="w-full rounded-xl border border-slate-300 px-3 py-2 font-bold text-slate-900"
+                  className="text-xs font-bold"
                 />
               </div>
-              <div>
-                <label className="mb-1 block font-semibold text-slate-700">
-                  {tr('No. Referensi / Bukti Transfer', 'Reference / Invoice No.')}
-                </label>
-                <input
+              <div className="space-y-1">
+                <Label>{tr('No. Referensi / Bukti Transfer', 'Reference / Invoice No.')}</Label>
+                <Input
                   type="text"
                   value={payRef}
                   onChange={(e) => setPayRef(e.target.value)}
                   placeholder="INV-2026-001 / TRF..."
-                  className="w-full rounded-xl border border-slate-300 px-3 py-2"
+                  className="text-xs"
                 />
               </div>
-              <div>
-                <label className="mb-1 block font-semibold text-slate-700">{tr('Catatan', 'Notes')}</label>
-                <input
+              <div className="space-y-1">
+                <Label>{tr('Catatan', 'Notes')}</Label>
+                <Input
                   type="text"
                   value={payNotes}
                   onChange={(e) => setPayNotes(e.target.value)}
-                  className="w-full rounded-xl border border-slate-300 px-3 py-2"
+                  className="text-xs"
                 />
               </div>
-              <div className="flex justify-end gap-2 pt-2">
-                <button
-                  type="button"
-                  onClick={() => setPayEntry(null)}
-                  className="rounded-xl border border-slate-200 px-4 py-2 font-semibold text-slate-600 hover:bg-slate-50"
-                >
-                  {tr('Batal', 'Cancel')}
-                </button>
-                <button
-                  type="submit"
-                  disabled={saving}
-                  className="rounded-xl bg-emerald-600 px-4 py-2 font-semibold text-white hover:bg-emerald-700 disabled:opacity-50"
-                >
-                  {saving ? tr('Menyimpan...', 'Saving...') : tr('Tandai Lunas', 'Mark as Paid')}
-                </button>
-              </div>
-            </form>
-          </div>
-        </div>
-      )}
+            </div>
+            <DialogFooter className="bg-muted/30">
+              <Button type="button" variant="outline" onClick={() => setPayEntry(null)}>
+                {tr('Batal', 'Cancel')}
+              </Button>
+              <Button
+                type="submit"
+                disabled={saving}
+                className="bg-emerald-600 text-white hover:bg-emerald-700"
+              >
+                {saving ? tr('Menyimpan...', 'Saving...') : tr('Tandai Lunas', 'Mark as Paid')}
+              </Button>
+            </DialogFooter>
+          </form>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 };

@@ -218,7 +218,6 @@ export const PublicCareersPage: React.FC = () => {
       .filter(Boolean);
 
   const departments = Array.from(new Set(jobs.map((j) => j.department_name).filter(Boolean))) as string[];
-  const branches = Array.from(new Set(jobs.map((j) => j.branch_name).filter(Boolean))) as string[];
   const workModes = Array.from(new Set(jobs.map((j) => j.work_mode).filter(Boolean))) as string[];
 
   const q = search.trim().toLowerCase();
@@ -404,29 +403,6 @@ export const PublicCareersPage: React.FC = () => {
   const legalName = company?.legal_name || '';
   const hasActiveFilters = Boolean(search.trim() || deptFilter !== 'all' || workModeFilter !== 'all');
 
-  const pipelineStages = [
-    {
-      num: '01',
-      title: tr('Lamaran Diterima', 'Applied'),
-      desc: tr('Berkas dan CV masuk langsung ke tim rekrutmen dengan kode pelacakan unik.', 'Your CV reaches our hiring desk directly with a unique tracking code.'),
-    },
-    {
-      num: '02',
-      title: tr('Penyaringan', 'Screening'),
-      desc: tr('Tim HR meninjau kesesuaian pengalaman dan kualifikasi posisi.', 'Our HR team reviews your background against role requirements.'),
-    },
-    {
-      num: '03',
-      title: tr('Wawancara', 'Interview'),
-      desc: tr('Diskusi teknis dan operasional bersama pimpinan departemen terkait.', 'Role-focused conversation with the hiring manager and team.'),
-    },
-    {
-      num: '04',
-      title: tr('Penawaran', 'Offer'),
-      desc: tr('Konfirmasi kompensasi, tanggal mulai, dan dokumen bergabung.', 'Compensation details, start date, and onboarding confirmation.'),
-    },
-  ];
-
   return (
     <div
       className="careers-theme min-h-screen flex flex-col"
@@ -466,10 +442,10 @@ export const PublicCareersPage: React.FC = () => {
                 </div>
               )}
               <div className="min-w-0">
-                <div className="careers-display truncate text-sm font-bold tracking-tight">
+                <div className="careers-display text-sm font-bold leading-tight tracking-tight">
                   {companyName || tr('Karir', 'Careers')}
                 </div>
-                <div className="truncate text-[11px]" style={{ color: 'var(--careers-ink-muted)' }}>
+                <div className="text-[11px] leading-tight" style={{ color: 'var(--careers-ink-muted)' }}>
                   {legalName && legalName !== companyName ? legalName : tr('Portal Rekrutmen', 'Hiring Desk')}
                 </div>
               </div>
@@ -563,85 +539,42 @@ export const PublicCareersPage: React.FC = () => {
         </div>
       </header>
 
-      {/* 2. Statement Editorial Hero + Live Spec Sheet */}
+      {/* 2. Statement Editorial Hero */}
       <section className="border-b" style={{ borderColor: 'var(--careers-border)' }}>
         <div className="mx-auto max-w-6xl px-4 py-12 sm:px-6 sm:py-16 lg:py-20">
           {loading ? (
-            <div className="grid grid-cols-1 gap-8 lg:grid-cols-12">
-              <div className="space-y-4 lg:col-span-8">
-                <div className="h-12 w-3/4 animate-pulse rounded-md" style={{ backgroundColor: 'var(--careers-surface-subtle)' }} />
-                <div className="h-5 w-2/3 animate-pulse rounded" style={{ backgroundColor: 'var(--careers-surface-subtle)' }} />
-              </div>
-              <div className="h-36 animate-pulse rounded-lg lg:col-span-4" style={{ backgroundColor: 'var(--careers-surface-subtle)' }} />
+            <div className="max-w-3xl space-y-4">
+              <div className="h-12 w-3/4 animate-pulse rounded-md" style={{ backgroundColor: 'var(--careers-surface-subtle)' }} />
+              <div className="h-5 w-2/3 animate-pulse rounded" style={{ backgroundColor: 'var(--careers-surface-subtle)' }} />
             </div>
           ) : (
-            <div className="grid grid-cols-1 gap-10 lg:grid-cols-12 lg:items-end">
-              <div className="lg:col-span-8">
-                <div
-                  className="mb-5 h-1 w-12"
-                  style={{ backgroundColor: 'var(--careers-accent)' }}
-                />
-                <h1
-                  className="careers-display font-bold tracking-[-0.035em]"
-                  style={{ fontSize: 'clamp(2.25rem, 5vw, 4.1rem)', lineHeight: 1.02 }}
-                >
-                  {companyName
-                    ? tr(`Bergabung dengan tim ${companyName}.`, `Join the team at ${companyName}.`)
-                    : tr('Lowongan kerja terbuka.', 'Open roles across our team.')}
-                </h1>
-                <p
-                  className="mt-5 max-w-xl text-sm leading-relaxed sm:text-base"
-                  style={{ color: 'var(--careers-ink-muted)' }}
-                >
-                  {tr(
-                    'Pilih posisi di bawah untuk membaca tanggung jawab dan kualifikasi lengkap. Lamaran Anda masuk langsung ke tim rekrutmen kami dengan kode pelacakan status.',
-                    'Select any position below to read the full responsibilities and requirements. Your application goes straight to our hiring team with a live status code.'
-                  )}
-                </p>
-              </div>
-
-              {/* Live Spec Sheet (Real API Data Only) */}
-              {!closedMessage && (
-                <div className="lg:col-span-4">
-                  <div
-                    className="rounded-lg border p-5"
-                    style={{
-                      backgroundColor: 'var(--careers-surface)',
-                      borderColor: 'var(--careers-border)',
-                    }}
-                  >
-                    <div className="flex items-baseline justify-between border-b pb-4" style={{ borderColor: 'var(--careers-border)' }}>
-                      <span
-                        className="careers-mono text-[11px] font-semibold uppercase tracking-wider"
-                        style={{ color: 'var(--careers-ink-muted)' }}
-                      >
-                        {tr('Posisi Terbuka', 'Open Positions')}
-                      </span>
-                      <span
-                        className="careers-display text-4xl font-bold tabular-nums leading-none"
-                        style={{ color: 'var(--careers-accent)' }}
-                      >
-                        {String(jobs.length).padStart(2, '0')}
-                      </span>
-                    </div>
-
-                    <dl className="divide-y pt-1 text-xs" style={{ borderColor: 'var(--careers-border)' }}>
-                      <div className="flex items-center justify-between py-2.5" style={{ borderColor: 'var(--careers-border)' }}>
-                        <dt style={{ color: 'var(--careers-ink-muted)' }}>{tr('Departemen', 'Departments')}</dt>
-                        <dd className="careers-mono font-semibold">
-                          {departments.length > 0 ? departments.length : 0}
-                        </dd>
-                      </div>
-                      <div className="flex items-center justify-between gap-4 py-2.5" style={{ borderColor: 'var(--careers-border)' }}>
-                        <dt className="shrink-0" style={{ color: 'var(--careers-ink-muted)' }}>{tr('Lokasi', 'Locations')}</dt>
-                        <dd className="truncate font-medium text-right">
-                          {branches.length > 0 ? branches.join(', ') : tr('Kantor Pusat', 'Head Office')}
-                        </dd>
-                      </div>
-                    </dl>
-                  </div>
-                </div>
-              )}
+            <div className="max-w-4xl">
+              <div
+                className="mb-5 h-1 w-12"
+                style={{ backgroundColor: 'var(--careers-accent)' }}
+              />
+              <h1
+                className="careers-display font-bold tracking-[-0.035em] text-balance"
+                style={{ fontSize: 'clamp(2.25rem, 5vw, 4.1rem)', lineHeight: 1.06 }}
+              >
+                {companyName ? (
+                  <>
+                    <span>{tr('Bergabung dengan tim', 'Join the team at')}</span>{' '}
+                    <span className="inline-block">{companyName}.</span>
+                  </>
+                ) : (
+                  tr('Lowongan kerja terbuka.', 'Open roles across our team.')
+                )}
+              </h1>
+              <p
+                className="mt-5 max-w-xl text-sm leading-relaxed sm:text-base"
+                style={{ color: 'var(--careers-ink-muted)' }}
+              >
+                {tr(
+                  'Pilih posisi di bawah untuk membaca tanggung jawab dan kualifikasi lengkap. Lamaran Anda masuk langsung ke tim rekrutmen kami dengan kode pelacakan status.',
+                  'Select any position below to read the full responsibilities and requirements. Your application goes straight to our hiring team with a live status code.'
+                )}
+              </p>
             </div>
           )}
         </div>
@@ -1173,66 +1106,7 @@ export const PublicCareersPage: React.FC = () => {
         )}
       </main>
 
-      {/* 4. High-Contrast Obsidian Pipeline & Tracking Band */}
-      {!closedMessage && (
-        <section
-          className="border-t"
-          style={{
-            backgroundColor: 'var(--careers-band-bg)',
-            color: 'var(--careers-band-ink)',
-            borderColor: 'var(--careers-band-border)',
-          }}
-        >
-          <div className="mx-auto max-w-6xl px-4 py-14 sm:px-6 lg:py-16">
-            <div className="flex flex-col justify-between gap-6 border-b pb-8 md:flex-row md:items-end" style={{ borderColor: 'var(--careers-band-border)' }}>
-              <div>
-                <div
-                  className="careers-mono text-[11px] font-semibold uppercase tracking-wider"
-                  style={{ color: 'var(--careers-accent)' }}
-                >
-                  {tr('Alur Rekrutmen', 'Hiring Process')}
-                </div>
-                <h2 className="careers-display mt-2 text-2xl font-bold tracking-tight sm:text-3xl">
-                  {tr('Empat tahap jelas, dapat dipantau kapan saja.', 'Four clear stages, trackable anytime.')}
-                </h2>
-              </div>
-
-              <button
-                type="button"
-                onClick={openTrackModal}
-                className="inline-flex h-10 shrink-0 items-center justify-center gap-2 rounded-md border px-5 text-xs font-semibold transition-colors cursor-pointer"
-                style={{
-                  borderColor: 'var(--careers-band-border)',
-                  backgroundColor: 'transparent',
-                  color: 'var(--careers-band-ink)',
-                }}
-              >
-                <Search className="h-3.5 w-3.5" />
-                <span>{tr('Pantau status lamaran', 'Track your application')}</span>
-              </button>
-            </div>
-
-            <div className="mt-8 grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-4">
-              {pipelineStages.map((stage) => (
-                <div key={stage.num} className="space-y-2">
-                  <div
-                    className="careers-mono text-xs font-semibold"
-                    style={{ color: 'var(--careers-accent)' }}
-                  >
-                    {stage.num}
-                  </div>
-                  <h3 className="careers-display text-base font-bold">{stage.title}</h3>
-                  <p className="text-xs leading-relaxed" style={{ color: 'var(--careers-band-muted)' }}>
-                    {stage.desc}
-                  </p>
-                </div>
-              ))}
-            </div>
-          </div>
-        </section>
-      )}
-
-      {/* 5. Footer */}
+      {/* 4. Footer */}
       <footer
         className="border-t py-6"
         style={{

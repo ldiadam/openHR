@@ -1,19 +1,40 @@
 import React, { useState, useEffect } from 'react';
-import { Layers, Clock, Plus, CheckCircle2, AlertCircle, Edit, Trash2 } from 'lucide-react';
+import { toast } from 'sonner';
+import { Layers, Plus, Edit, Trash2 } from 'lucide-react';
 import { apiFetch, apiFetchMeta, getLocalDateString, invalidateApiMeta } from '../api';
 import { TableSkeleton, CardsSkeleton } from '../components/Skeleton';
 import { useLanguage } from '../context/LanguageContext';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Card, CardContent } from '@/components/ui/card';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import { Switch } from '@/components/ui/switch';
+import { DatePicker } from '@/components/ui/date-picker';
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { DataTable } from '@/components/ui/data-table';
+import { confirmAction } from '@/components/ui/confirm-dialog';
+import {
+  Select,
+  SelectTrigger,
+  SelectValue,
+  SelectContent,
+  SelectItem,
+} from '@/components/ui/select';
 import {
   Dialog,
   DialogContent,
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog';
+import {
+  Table,
+  TableHeader,
+  TableBody,
+  TableRow,
+  TableHead,
+  TableCell,
+} from '@/components/ui/table';
 
 export const HRShifts: React.FC = () => {
   const { t, tr, formatDate } = useLanguage();
@@ -32,7 +53,12 @@ export const HRShifts: React.FC = () => {
   const [rotPatternSeq, setRotPatternSeq] = useState<string[]>([]);
   const [generatingRoster, setGeneratingRoster] = useState(false);
   const [loading, setLoading] = useState(true);
-  const [msg, setMsg] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
+  const setMsg = (next: { type: 'success' | 'error' | 'info' | 'warning'; text: string } | null) => {
+    if (!next) return;
+    if (next.type === 'success') toast.success(next.text);
+    else if (next.type === 'error') toast.error(next.text);
+    else toast(next.text);
+  };
 
   // New Pattern Form
   const [showPatternModal, setShowPatternModal] = useState(false);
@@ -233,7 +259,14 @@ export const HRShifts: React.FC = () => {
   };
 
   const handleDeletePattern = async (id: string, name: string) => {
-    if (!confirm(tr(`Hapus pola shift "${name}"?`, `Delete shift pattern "${name}"?`))) return;
+    const confirmed = await confirmAction({
+      title: tr('Hapus Pola Shift', 'Delete Shift Pattern'),
+      description: tr(`Hapus pola shift "${name}"?`, `Delete shift pattern "${name}"?`),
+      confirmLabel: tr('Hapus', 'Delete'),
+      cancelLabel: tr('Batal', 'Cancel'),
+      destructive: true,
+    });
+    if (!confirmed) return;
     try {
       const res = await apiFetch(`/shifts/patterns/${id}`, { method: 'DELETE' });
       setMsg({ type: 'success', text: res.message });
@@ -244,38 +277,119 @@ export const HRShifts: React.FC = () => {
     }
   };
 
+  const renderRotationGenerator = () => (
+    <form onSubmit={handleGenerateRotation} className="border-t border-border pt-3 space-y-2.5 text-xs">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <span className="font-bold text-foreground">{tr('Generator Rotasi Shift Otomatis', 'Auto Rotating Roster Generator')}</span>
+        <div className="flex items-center gap-2">
+          <Label className="text-[11px] text-muted-foreground">{tr('Durasi (hari):', 'Days:')}</Label>
+          <Input
+            type="number"
+            min="1"
+            max="62"
+            value={rotDays}
+            onChange={(e) => setRotDays(e.target.value)}
+            className="w-16 h-8 px-2 py-1 text-xs"
+          />
+          <Button
+            type="submit"
+            size="sm"
+            disabled={generatingRoster}
+            className="bg-emerald-600 hover:bg-emerald-700 text-white"
+          >
+            {generatingRoster ? tr('Menyusun...', 'Generating...') : tr('Generate Rotasi', 'Generate Rotation')}
+          </Button>
+        </div>
+      </div>
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+        <div>
+          <p className="text-[10px] font-semibold text-muted-foreground mb-1">{tr('Pilih Karyawan (multi-pilih)', 'Select Employees')}</p>
+          <div className="flex flex-wrap gap-1.5 max-h-24 overflow-y-auto p-2 rounded-xl border border-border bg-muted/30">
+            {employees.map((emp) => {
+              const active = rotEmpIds.includes(emp.id);
+              return (
+                <Button
+                  key={emp.id}
+                  type="button"
+                  size="sm"
+                  variant={active ? 'default' : 'outline'}
+                  onClick={() =>
+                    setRotEmpIds((prev) =>
+                      active ? prev.filter((x) => x !== emp.id) : [...prev, emp.id]
+                    )
+                  }
+                  className="h-7 px-2 text-[11px]"
+                >
+                  {emp.full_name}
+                </Button>
+              );
+            })}
+          </div>
+        </div>
+        <div>
+          <p className="text-[10px] font-semibold text-muted-foreground mb-1">
+            {tr('Urutan Pola Rotasi (klik untuk tambah, klik badge untuk hapus)', 'Rotation Sequence (click to append)')}
+          </p>
+          <div className="flex flex-wrap gap-1 mb-1.5">
+            {patterns.map((p) => (
+              <Button
+                key={p.id}
+                type="button"
+                size="sm"
+                variant="secondary"
+                onClick={() => setRotPatternSeq((prev) => [...prev, p.id])}
+                className="h-7 px-2 text-[11px]"
+              >
+                + {p.name}
+              </Button>
+            ))}
+            <Button
+              type="button"
+              size="sm"
+              variant="outline"
+              onClick={() => setRotPatternSeq((prev) => [...prev, 'OFF'])}
+              className="h-7 px-2 text-[11px] border-rose-200 bg-rose-50 text-rose-700 hover:bg-rose-100 dark:border-rose-900 dark:bg-rose-950/50 dark:text-rose-300 dark:hover:bg-rose-950/80"
+            >
+              + OFF
+            </Button>
+          </div>
+          <div className="flex flex-wrap gap-1">
+            {rotPatternSeq.map((slot, idx) => (
+              <Button
+                key={`${slot}-${idx}`}
+                type="button"
+                size="sm"
+                variant="secondary"
+                onClick={() => setRotPatternSeq((prev) => prev.filter((_, i) => i !== idx))}
+                className="h-6 px-2 text-[10px]"
+                title="Klik untuk hapus"
+              >
+                #{idx + 1}: {slot === 'OFF' ? 'OFF' : patterns.find((p) => p.id === slot)?.code || slot} ✕
+              </Button>
+            ))}
+          </div>
+        </div>
+      </div>
+    </form>
+  );
+
   return (
     <div className="space-y-6">
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-black text-slate-900 tracking-tight">{t.shifts.title}</h1>
-          <p className="text-xs text-slate-500">
+          <h1 className="text-2xl font-black text-foreground tracking-tight">{t.shifts.title}</h1>
+          <p className="text-xs text-muted-foreground">
             {t.shifts.subtitle}
           </p>
         </div>
 
         {activeTab === 'patterns' && (
-          <button
-            onClick={() => setShowPatternModal(true)}
-            className="flex items-center gap-1.5 px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-xs font-bold shadow-md transition cursor-pointer"
-          >
+          <Button size="sm" onClick={() => setShowPatternModal(true)}>
             <Plus size={16} />
             <span>{tr('Tambah Pola Shift', 'Add Shift Pattern')}</span>
-          </button>
+          </Button>
         )}
       </div>
-
-      {msg && (
-        <div
-          className={`p-4 rounded-2xl text-xs flex items-center gap-2 shadow-2xs ${
-            msg.type === 'success' ? 'bg-emerald-50 text-emerald-800 border border-emerald-200' : 'bg-rose-50 text-rose-800 border border-rose-200'
-          }`}
-        >
-          {msg.type === 'success' ? <CheckCircle2 size={16} /> : <AlertCircle size={16} />}
-          <span className="flex-1 font-medium">{msg.text}</span>
-          <button onClick={() => setMsg(null)}>✕</button>
-        </div>
-      )}
 
       {/* Tabs */}
       <Tabs value={activeTab} onValueChange={(v) => setActiveTab(v as any)}>
@@ -307,232 +421,144 @@ export const HRShifts: React.FC = () => {
       {/* ROSTER TAB */}
       {activeTab === 'roster' && (
         <div className="space-y-4">
-          <div className="bg-white rounded-3xl border border-slate-200/80 p-4 shadow-2xs space-y-3">
-            <div className="flex flex-wrap items-end gap-2 text-xs">
-              <div>
-                <label className="block text-[10px] font-semibold text-slate-500 mb-1">{tr('Dari Tanggal', 'From Date')}</label>
-                <input
-                  type="date"
-                  value={rosterStart}
-                  onChange={(e) => setRosterStart(e.target.value)}
-                  className="rounded-xl border border-slate-300 px-3 py-2"
-                />
-              </div>
-              <div>
-                <label className="block text-[10px] font-semibold text-slate-500 mb-1">{tr('Sampai Tanggal', 'To Date')}</label>
-                <input
-                  type="date"
-                  value={rosterEnd}
-                  onChange={(e) => setRosterEnd(e.target.value)}
-                  className="rounded-xl border border-slate-300 px-3 py-2"
-                />
-              </div>
-              <button
-                type="button"
-                onClick={() => loadRoster()}
-                className="rounded-xl bg-slate-900 px-4 py-2 font-bold text-white hover:bg-slate-800 cursor-pointer"
-              >
-                {tr('Muat Roster', 'Load Roster')}
-              </button>
-            </div>
-
-            <form onSubmit={handleSaveRoster} className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-2 border-t border-slate-100 pt-3 text-xs">
-              <div className="lg:col-span-2">
-                <label className="block text-[10px] font-semibold text-slate-500 mb-1">{tr('Karyawan', 'Employee')}</label>
-                <select
-                  required
-                  value={rosterForm.employee_id}
-                  onChange={(e) => setRosterForm({ ...rosterForm, employee_id: e.target.value })}
-                  className="w-full rounded-xl border border-slate-300 px-3 py-2"
-                >
-                  <option value="">{tr('Pilih karyawan', 'Select employee')}</option>
-                  {employees.map((emp) => (
-                    <option key={emp.id} value={emp.id}>
-                      {emp.full_name} ({emp.nik})
-                    </option>
-                  ))}
-                </select>
-              </div>
-              <div>
-                <label className="block text-[10px] font-semibold text-slate-500 mb-1">{tr('Tanggal', 'Date')}</label>
-                <input
-                  type="date"
-                  required
-                  value={rosterForm.date}
-                  onChange={(e) => setRosterForm({ ...rosterForm, date: e.target.value })}
-                  className="w-full rounded-xl border border-slate-300 px-3 py-2"
-                />
-              </div>
-              <div>
-                <label className="block text-[10px] font-semibold text-slate-500 mb-1">{tr('Shift', 'Shift')}</label>
-                <select
-                  value={rosterForm.shift_pattern_id}
-                  disabled={rosterForm.is_off}
-                  onChange={(e) => setRosterForm({ ...rosterForm, shift_pattern_id: e.target.value })}
-                  className="w-full rounded-xl border border-slate-300 px-3 py-2 disabled:bg-slate-100"
-                >
-                  <option value="">{tr('Pilih shift', 'Select shift')}</option>
-                  {patterns.map((pattern) => (
-                    <option key={pattern.id} value={pattern.id}>
-                      {pattern.name} ({pattern.start_time}-{pattern.end_time})
-                    </option>
-                  ))}
-                </select>
-              </div>
-              <div className="flex items-end gap-2">
-                <label className="flex items-center gap-1.5 pb-2 text-[11px] font-medium text-slate-600">
-                  <input
-                    type="checkbox"
-                    checked={rosterForm.is_off}
-                    onChange={(e) => setRosterForm({ ...rosterForm, is_off: e.target.checked })}
+          <Card>
+            <CardContent className="p-4 sm:p-5 space-y-4">
+              <div className="flex flex-wrap items-end gap-2 text-xs">
+                <div>
+                  <Label className="block text-[10px] font-semibold text-muted-foreground mb-1">{tr('Dari Tanggal', 'From Date')}</Label>
+                  <DatePicker
+                    value={rosterStart}
+                    onChange={setRosterStart}
+                    className="w-44"
                   />
-                  {tr('Libur', 'Day off')}
-                </label>
-                <button
-                  type="submit"
-                  disabled={savingRoster}
-                  className="flex-1 rounded-xl bg-indigo-600 px-3 py-2 font-bold text-white hover:bg-indigo-700 disabled:opacity-50 cursor-pointer"
-                >
-                  {savingRoster ? tr('Menyimpan...', 'Saving...') : tr('Simpan', 'Save')}
-                </button>
-              </div>
-            </form>
-
-            {/* Rotating Shift Generator */}
-            <form onSubmit={handleGenerateRotation} className="border-t border-slate-100 pt-3 space-y-2.5 text-xs">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <span className="font-bold text-slate-800">{tr('Generator Rotasi Shift Otomatis', 'Auto Rotating Roster Generator')}</span>
-                <div className="flex items-center gap-2">
-                  <label className="text-[11px] text-slate-500">{tr('Durasi (hari):', 'Days:')}</label>
-                  <input
-                    type="number"
-                    min="1"
-                    max="62"
-                    value={rotDays}
-                    onChange={(e) => setRotDays(e.target.value)}
-                    className="w-16 rounded-lg border border-slate-300 px-2 py-1 text-xs"
+                </div>
+                <div>
+                  <Label className="block text-[10px] font-semibold text-muted-foreground mb-1">{tr('Sampai Tanggal', 'To Date')}</Label>
+                  <DatePicker
+                    value={rosterEnd}
+                    onChange={setRosterEnd}
+                    className="w-44"
                   />
-                  <button
-                    type="submit"
-                    disabled={generatingRoster}
-                    className="rounded-xl bg-emerald-600 px-3.5 py-1.5 font-bold text-white hover:bg-emerald-700 disabled:opacity-50 cursor-pointer"
+                </div>
+                <Button type="button" onClick={() => loadRoster()}>
+                  {tr('Muat Roster', 'Load Roster')}
+                </Button>
+              </div>
+
+              <form onSubmit={handleSaveRoster} className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3 border-t border-border pt-3 text-xs">
+                <div className="lg:col-span-2">
+                  <Label className="block text-[10px] font-semibold text-muted-foreground mb-1">{tr('Karyawan', 'Employee')}</Label>
+                  <Select
+                    value={rosterForm.employee_id || '__none__'}
+                    onValueChange={(v) => setRosterForm({ ...rosterForm, employee_id: v === '__none__' ? '' : v })}
                   >
-                    {generatingRoster ? tr('Menyusun...', 'Generating...') : tr('Generate Rotasi', 'Generate Rotation')}
-                  </button>
-                </div>
-              </div>
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-                <div>
-                  <p className="text-[10px] font-semibold text-slate-500 mb-1">{tr('Pilih Karyawan (multi-pilih)', 'Select Employees')}</p>
-                  <div className="flex flex-wrap gap-1.5 max-h-24 overflow-y-auto p-2 rounded-xl border border-slate-200 bg-slate-50">
-                    {employees.map((emp) => {
-                      const active = rotEmpIds.includes(emp.id);
-                      return (
-                        <button
-                          key={emp.id}
-                          type="button"
-                          onClick={() =>
-                            setRotEmpIds((prev) =>
-                              active ? prev.filter((x) => x !== emp.id) : [...prev, emp.id]
-                            )
-                          }
-                          className={`px-2 py-1 rounded-lg text-[11px] font-semibold cursor-pointer ${
-                            active ? 'bg-indigo-600 text-white' : 'bg-white border border-slate-200 text-slate-700'
-                          }`}
-                        >
-                          {emp.full_name}
-                        </button>
-                      );
-                    })}
-                  </div>
+                    <SelectTrigger>
+                      <SelectValue placeholder={tr('Pilih karyawan', 'Select employee')} />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="__none__">{tr('Pilih karyawan', 'Select employee')}</SelectItem>
+                      {employees.map((emp) => (
+                        <SelectItem key={emp.id} value={emp.id}>
+                          {emp.full_name} ({emp.nik})
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
                 </div>
                 <div>
-                  <p className="text-[10px] font-semibold text-slate-500 mb-1">
-                    {tr('Urutan Pola Rotasi (klik untuk tambah, klik badge untuk hapus)', 'Rotation Sequence (click to append)')}
-                  </p>
-                  <div className="flex flex-wrap gap-1 mb-1.5">
-                    {patterns.map((p) => (
-                      <button
-                        key={p.id}
-                        type="button"
-                        onClick={() => setRotPatternSeq((prev) => [...prev, p.id])}
-                        className="px-2 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-[11px] font-semibold text-slate-700 cursor-pointer"
-                      >
-                        + {p.name}
-                      </button>
-                    ))}
-                    <button
-                      type="button"
-                      onClick={() => setRotPatternSeq((prev) => [...prev, 'OFF'])}
-                      className="px-2 py-1 rounded-lg bg-rose-50 hover:bg-rose-100 text-[11px] font-semibold text-rose-700 cursor-pointer"
-                    >
-                      + OFF
-                    </button>
-                  </div>
-                  <div className="flex flex-wrap gap-1">
-                    {rotPatternSeq.map((slot, idx) => (
-                      <button
-                        key={`${slot}-${idx}`}
-                        type="button"
-                        onClick={() => setRotPatternSeq((prev) => prev.filter((_, i) => i !== idx))}
-                        className="px-2 py-0.5 rounded bg-indigo-50 text-indigo-700 text-[10px] font-bold cursor-pointer"
-                        title="Klik untuk hapus"
-                      >
-                        #{idx + 1}: {slot === 'OFF' ? 'OFF' : patterns.find((p) => p.id === slot)?.code || slot} ✕
-                      </button>
-                    ))}
-                  </div>
+                  <Label className="block text-[10px] font-semibold text-muted-foreground mb-1">{tr('Tanggal', 'Date')}</Label>
+                  <DatePicker
+                    required
+                    value={rosterForm.date}
+                    onChange={(val) => setRosterForm({ ...rosterForm, date: val })}
+                  />
                 </div>
-              </div>
-            </form>
-          </div>
+                <div>
+                  <Label className="block text-[10px] font-semibold text-muted-foreground mb-1">{tr('Shift', 'Shift')}</Label>
+                  <Select
+                    value={rosterForm.shift_pattern_id || '__none__'}
+                    disabled={rosterForm.is_off}
+                    onValueChange={(v) => setRosterForm({ ...rosterForm, shift_pattern_id: v === '__none__' ? '' : v })}
+                  >
+                    <SelectTrigger>
+                      <SelectValue placeholder={tr('Pilih shift', 'Select shift')} />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="__none__">{tr('Pilih shift', 'Select shift')}</SelectItem>
+                      {patterns.map((pattern) => (
+                        <SelectItem key={pattern.id} value={pattern.id}>
+                          {pattern.name} ({pattern.start_time}-{pattern.end_time})
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </div>
+                <div className="flex items-end gap-2">
+                  <div className="flex items-center gap-2 pb-2">
+                    <Switch
+                      id="roster-is-off"
+                      checked={rosterForm.is_off}
+                      onCheckedChange={(checked) => setRosterForm({ ...rosterForm, is_off: checked })}
+                    />
+                    <Label htmlFor="roster-is-off" className="text-[11px] font-medium text-muted-foreground cursor-pointer">
+                      {tr('Libur', 'Day off')}
+                    </Label>
+                  </div>
+                  <Button type="submit" disabled={savingRoster} className="flex-1">
+                    {savingRoster ? tr('Menyimpan...', 'Saving...') : tr('Simpan', 'Save')}
+                  </Button>
+                </div>
+              </form>
 
-          <div className="bg-white rounded-3xl border border-slate-200/80 shadow-2xs overflow-hidden">
-            <div className="overflow-x-auto">
-              <table className="w-full text-left text-xs">
-                <thead className="bg-slate-50 text-[10px] uppercase tracking-wide text-slate-500">
-                  <tr>
-                    <th className="px-4 py-3">{tr('Tanggal', 'Date')}</th>
-                    <th className="px-4 py-3">{tr('Karyawan', 'Employee')}</th>
-                    <th className="px-4 py-3">{tr('Shift', 'Shift')}</th>
-                    <th className="px-4 py-3">{tr('Jam', 'Time')}</th>
-                  </tr>
-                </thead>
-                {loading ? (
-                  <TableSkeleton rows={6} columns={4} />
-                ) : (
-                <tbody className="divide-y divide-slate-100">
+              {/* Rotating Shift Generator */}
+              {renderRotationGenerator()}
+            </CardContent>
+          </Card>
+
+          <Card className="overflow-hidden">
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead>{tr('Tanggal', 'Date')}</TableHead>
+                  <TableHead>{tr('Karyawan', 'Employee')}</TableHead>
+                  <TableHead>{tr('Shift', 'Shift')}</TableHead>
+                  <TableHead>{tr('Jam', 'Time')}</TableHead>
+                </TableRow>
+              </TableHeader>
+              {loading ? (
+                <TableSkeleton rows={6} columns={4} />
+              ) : (
+                <TableBody>
                   {roster.length === 0 ? (
-                    <tr>
-                      <td colSpan={4} className="px-4 py-8 text-center text-slate-400">
+                    <TableRow>
+                      <TableCell colSpan={4} className="py-8 text-center text-muted-foreground">
                         {tr('Belum ada roster untuk rentang tanggal ini.', 'No roster for this date range yet.')}
-                      </td>
-                    </tr>
+                      </TableCell>
+                    </TableRow>
                   ) : (
                     roster.map((entry) => (
-                      <tr key={entry.id} className="hover:bg-slate-50/80">
-                        <td className="px-4 py-2.5 font-mono font-semibold text-slate-700">{formatDate(entry.date)}</td>
-                        <td className="px-4 py-2.5">
-                          {entry.full_name} <span className="text-[10px] text-slate-400">({entry.nik})</span>
-                        </td>
-                        <td className="px-4 py-2.5">
+                      <TableRow key={entry.id}>
+                        <TableCell className="font-mono font-semibold text-foreground">{formatDate(entry.date)}</TableCell>
+                        <TableCell>
+                          {entry.full_name} <span className="text-[10px] text-muted-foreground">({entry.nik})</span>
+                        </TableCell>
+                        <TableCell>
                           {entry.is_off ? (
-                            <span className="font-semibold text-rose-600">{tr('Libur', 'Day off')}</span>
+                            <Badge variant="destructive">{tr('Libur', 'Day off')}</Badge>
                           ) : (
                             entry.shift_name || '-'
                           )}
-                        </td>
-                        <td className="px-4 py-2.5 font-mono">
+                        </TableCell>
+                        <TableCell className="font-mono">
                           {entry.is_off ? '-' : `${entry.start_time || '-'} - ${entry.end_time || '-'}`}
-                        </td>
-                      </tr>
+                        </TableCell>
+                      </TableRow>
                     ))
                   )}
-                </tbody>
-                )}
-              </table>
-            </div>
-          </div>
+                </TableBody>
+              )}
+            </Table>
+          </Card>
         </div>
       )}
 
@@ -556,7 +582,7 @@ export const HRShifts: React.FC = () => {
                     id: 'employee',
                     header: tr('Karyawan', 'Employee'),
                     sortValue: (ot) => ot.full_name || '',
-                    cell: (ot) => <span className="font-semibold text-slate-900">{ot.full_name}</span>,
+                    cell: (ot) => <span className="font-semibold text-foreground">{ot.full_name}</span>,
                   },
                   {
                     id: 'date',
@@ -573,7 +599,7 @@ export const HRShifts: React.FC = () => {
                     id: 'duration',
                     header: tr('Durasi Rencana', 'Planned Duration'),
                     sortValue: (ot) => Number(ot.planned_hours || 0),
-                    cell: (ot) => <span className="font-bold text-slate-900">{ot.planned_hours} {tr('Jam', 'Hours')}</span>,
+                    cell: (ot) => <span className="font-bold text-foreground">{ot.planned_hours} {tr('Jam', 'Hours')}</span>,
                   },
                   {
                     id: 'dayType',
@@ -588,7 +614,7 @@ export const HRShifts: React.FC = () => {
                   {
                     id: 'reason',
                     header: tr('Uraian Tugas', 'Task Description'),
-                    cell: (ot) => <span className="italic text-slate-600 max-w-xs block truncate">{ot.reason}</span>,
+                    cell: (ot) => <span className="italic text-muted-foreground max-w-xs block truncate">{ot.reason}</span>,
                   },
                   {
                     id: 'status',
@@ -619,7 +645,7 @@ export const HRShifts: React.FC = () => {
                         <div className="flex justify-end gap-1.5">
                           <Button
                             size="sm"
-                            className="h-7 px-2.5 text-xs bg-emerald-600 hover:bg-emerald-700"
+                            className="h-7 px-2.5 text-xs bg-emerald-600 hover:bg-emerald-700 text-white"
                             onClick={() => handleReviewOt(ot.id, 'approved', ot.planned_hours)}
                           >
                             {tr('Setujui', 'Approve')}
@@ -647,42 +673,47 @@ export const HRShifts: React.FC = () => {
         <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
           {loading && <CardsSkeleton cards={3} className="md:col-span-3" />}
           {!loading && patterns.map((sp) => (
-            <div key={sp.id} className="bg-white p-5 rounded-3xl border border-slate-200/80 shadow-2xs space-y-3 relative flex flex-col justify-between">
-              <div className="space-y-2">
-                <div className="flex items-center justify-between">
-                  <span className="text-xs font-bold uppercase tracking-wider text-blue-600 bg-blue-50 px-2.5 py-0.5 rounded-lg">
-                    {sp.code}
-                  </span>
-                  <span className="text-[11px] text-slate-400 font-medium">{tr('Istirahat', 'Break')} {sp.break_minutes}m</span>
+            <Card key={sp.id}>
+              <CardContent className="p-5 space-y-3 flex flex-col justify-between h-full">
+                <div className="space-y-2">
+                  <div className="flex items-center justify-between">
+                    <Badge variant="info" className="uppercase tracking-wider">
+                      {sp.code}
+                    </Badge>
+                    <span className="text-[11px] text-muted-foreground font-medium">{tr('Istirahat', 'Break')} {sp.break_minutes}m</span>
+                  </div>
+                  <h3 className="font-extrabold text-foreground text-base">{sp.name}</h3>
+                  <div className="text-xl font-mono font-black text-foreground pt-1">
+                    {sp.start_time} - {sp.end_time}
+                  </div>
                 </div>
-                <h3 className="font-extrabold text-slate-900 text-base">{sp.name}</h3>
-                <div className="text-xl font-mono font-black text-slate-800 pt-1">
-                  {sp.start_time} - {sp.end_time}
-                </div>
-              </div>
 
-              <div className="pt-3 border-t border-slate-100 flex items-center justify-between">
-                <button
-                  type="button"
-                  onClick={() => setEditingPattern({ ...sp })}
-                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-slate-200 bg-slate-50 hover:bg-blue-50 hover:text-blue-600 hover:border-blue-200 text-slate-700 text-xs font-semibold transition cursor-pointer"
-                >
-                  <Edit size={13} />
-                  <span>{tr('Ubah Jam Kerja', 'Edit Work Hours')}</span>
-                </button>
-
-                {sp.id !== 'shift-reg' && (
-                  <button
+                <div className="pt-3 border-t border-border flex items-center justify-between">
+                  <Button
                     type="button"
-                    onClick={() => handleDeletePattern(sp.id, sp.name)}
-                    className="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition cursor-pointer"
-                    title={tr('Hapus Pola Shift', 'Delete Shift Pattern')}
+                    variant="outline"
+                    size="sm"
+                    onClick={() => setEditingPattern({ ...sp })}
                   >
-                    <Trash2 size={15} />
-                  </button>
-                )}
-              </div>
-            </div>
+                    <Edit size={13} />
+                    <span>{tr('Ubah Jam Kerja', 'Edit Work Hours')}</span>
+                  </Button>
+
+                  {sp.id !== 'shift-reg' && (
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="icon"
+                      onClick={() => handleDeletePattern(sp.id, sp.name)}
+                      className="h-8 w-8 text-muted-foreground hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/50"
+                      title={tr('Hapus Pola Shift', 'Delete Shift Pattern')}
+                    >
+                      <Trash2 size={15} />
+                    </Button>
+                  )}
+                </div>
+              </CardContent>
+            </Card>
           ))}
         </div>
       )}
@@ -702,13 +733,13 @@ export const HRShifts: React.FC = () => {
                   id: 'requester',
                   header: tr('Pengaju', 'Requester'),
                   sortValue: (sw) => sw.requester_name || '',
-                  cell: (sw) => <span className="font-semibold text-zinc-900">{sw.requester_name}</span>,
+                  cell: (sw) => <span className="font-semibold text-foreground">{sw.requester_name}</span>,
                 },
                 {
                   id: 'target',
                   header: tr('Rekan Pengganti', 'Target Colleague'),
                   sortValue: (sw) => sw.target_name || '',
-                  cell: (sw) => <span className="font-medium text-zinc-800">{sw.target_name}</span>,
+                  cell: (sw) => <span className="font-medium text-foreground">{sw.target_name}</span>,
                 },
                 {
                   id: 'dates',
@@ -748,7 +779,7 @@ export const HRShifts: React.FC = () => {
                         <Button
                           type="button"
                           size="sm"
-                          className="h-7 px-2.5 text-xs bg-emerald-600 hover:bg-emerald-700"
+                          className="h-7 px-2.5 text-xs bg-emerald-600 hover:bg-emerald-700 text-white"
                           onClick={() => handleReviewSwap(sw.id, 'approved')}
                         >
                           {tr('Setujui', 'Approve')}
@@ -773,343 +804,157 @@ export const HRShifts: React.FC = () => {
 
       {/* PATTERN MODAL */}
       <Dialog open={showPatternModal} onOpenChange={(open) => !open && setShowPatternModal(false)}>
-        <DialogContent className="max-w-sm p-6 space-y-4">
-          <DialogHeader className="px-0 pt-0">
+        <DialogContent className="max-w-md p-0">
+          <DialogHeader>
             <DialogTitle>{tr('Tambah Pola Shift Baru', 'Add New Shift Pattern')}</DialogTitle>
           </DialogHeader>
-          <form onSubmit={handleCreatePattern} className="space-y-3 text-xs">
+          <div className="min-h-0 flex-1 overflow-y-auto px-6 py-4 space-y-4">
+            <form onSubmit={handleCreatePattern} className="space-y-3 text-xs">
               <div>
-                <label className="block text-slate-700 font-medium mb-1">{tr('Nama Pola Shift *', 'Shift Pattern Name *')}</label>
-                <input
+                <Label className="block mb-1">{tr('Nama Pola Shift *', 'Shift Pattern Name *')}</Label>
+                <Input
                   type="text"
                   required
                   value={pName}
                   onChange={(e) => setPName(e.target.value)}
                   placeholder={tr('Shift Malam Operasional...', 'Night Shift Operations...')}
-                  className="w-full p-2.5 border border-slate-300 rounded-xl"
                 />
               </div>
 
               <div>
-                <label className="block text-slate-700 font-medium mb-1">{tr('Kode *', 'Code *')}</label>
-                <input
+                <Label className="block mb-1">{tr('Kode *', 'Code *')}</Label>
+                <Input
                   type="text"
                   required
                   value={pCode}
                   onChange={(e) => setPCode(e.target.value)}
                   placeholder={tr('malam', 'night')}
-                  className="w-full p-2.5 border border-slate-300 rounded-xl font-mono"
+                  className="font-mono"
                 />
               </div>
 
               <div className="grid grid-cols-2 gap-2">
                 <div>
-                  <label className="block text-slate-700 font-medium mb-1">{tr('Jam Mulai', 'Start Time')}</label>
-                  <input
+                  <Label className="block mb-1">{tr('Jam Mulai', 'Start Time')}</Label>
+                  <Input
                     type="time"
                     required
                     value={pStart}
                     onChange={(e) => setPStart(e.target.value)}
-                    className="w-full p-2 border border-slate-300 rounded-xl"
                   />
                 </div>
                 <div>
-                  <label className="block text-slate-700 font-medium mb-1">{tr('Jam Selesai', 'End Time')}</label>
-                  <input
+                  <Label className="block mb-1">{tr('Jam Selesai', 'End Time')}</Label>
+                  <Input
                     type="time"
                     required
                     value={pEnd}
                     onChange={(e) => setPEnd(e.target.value)}
-                    className="w-full p-2 border border-slate-300 rounded-xl"
                   />
                 </div>
               </div>
 
               <div>
-                <label className="block text-slate-700 font-medium mb-1">{tr('Istirahat (Menit)', 'Break (Minutes)')}</label>
-                <input
+                <Label className="block mb-1">{tr('Istirahat (Menit)', 'Break (Minutes)')}</Label>
+                <Input
                   type="number"
                   value={pBreak}
                   onChange={(e) => setPBreak(e.target.value)}
-                  className="w-full p-2.5 border border-slate-300 rounded-xl"
                 />
               </div>
 
               <div className="flex justify-end gap-2 pt-2">
-                <button
-                  type="button"
-                  onClick={() => setShowPatternModal(false)}
-                  className="px-4 py-2 text-slate-600 font-semibold rounded-xl hover:bg-slate-100 text-xs"
-                >
+                <Button type="button" variant="outline" onClick={() => setShowPatternModal(false)}>
                   {tr('Batal', 'Cancel')}
-                </button>
-                <button
-                  type="submit"
-                  className="px-5 py-2 bg-blue-600 text-white font-bold rounded-xl shadow-md text-xs hover:bg-blue-700"
-                >
+                </Button>
+                <Button type="submit">
                   {tr('Simpan Pola', 'Save Pattern')}
-                </button>
+                </Button>
               </div>
             </form>
 
             {/* Rotating Shift Generator */}
-            <form onSubmit={handleGenerateRotation} className="border-t border-slate-100 pt-3 space-y-2.5 text-xs">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <span className="font-bold text-slate-800">{tr('Generator Rotasi Shift Otomatis', 'Auto Rotating Roster Generator')}</span>
-                <div className="flex items-center gap-2">
-                  <label className="text-[11px] text-slate-500">{tr('Durasi (hari):', 'Days:')}</label>
-                  <input
-                    type="number"
-                    min="1"
-                    max="62"
-                    value={rotDays}
-                    onChange={(e) => setRotDays(e.target.value)}
-                    className="w-16 rounded-lg border border-slate-300 px-2 py-1 text-xs"
-                  />
-                  <button
-                    type="submit"
-                    disabled={generatingRoster}
-                    className="rounded-xl bg-emerald-600 px-3.5 py-1.5 font-bold text-white hover:bg-emerald-700 disabled:opacity-50 cursor-pointer"
-                  >
-                    {generatingRoster ? tr('Menyusun...', 'Generating...') : tr('Generate Rotasi', 'Generate Rotation')}
-                  </button>
-                </div>
-              </div>
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-                <div>
-                  <p className="text-[10px] font-semibold text-slate-500 mb-1">{tr('Pilih Karyawan (multi-pilih)', 'Select Employees')}</p>
-                  <div className="flex flex-wrap gap-1.5 max-h-24 overflow-y-auto p-2 rounded-xl border border-slate-200 bg-slate-50">
-                    {employees.map((emp) => {
-                      const active = rotEmpIds.includes(emp.id);
-                      return (
-                        <button
-                          key={emp.id}
-                          type="button"
-                          onClick={() =>
-                            setRotEmpIds((prev) =>
-                              active ? prev.filter((x) => x !== emp.id) : [...prev, emp.id]
-                            )
-                          }
-                          className={`px-2 py-1 rounded-lg text-[11px] font-semibold cursor-pointer ${
-                            active ? 'bg-indigo-600 text-white' : 'bg-white border border-slate-200 text-slate-700'
-                          }`}
-                        >
-                          {emp.full_name}
-                        </button>
-                      );
-                    })}
-                  </div>
-                </div>
-                <div>
-                  <p className="text-[10px] font-semibold text-slate-500 mb-1">
-                    {tr('Urutan Pola Rotasi (klik untuk tambah, klik badge untuk hapus)', 'Rotation Sequence (click to append)')}
-                  </p>
-                  <div className="flex flex-wrap gap-1 mb-1.5">
-                    {patterns.map((p) => (
-                      <button
-                        key={p.id}
-                        type="button"
-                        onClick={() => setRotPatternSeq((prev) => [...prev, p.id])}
-                        className="px-2 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-[11px] font-semibold text-slate-700 cursor-pointer"
-                      >
-                        + {p.name}
-                      </button>
-                    ))}
-                    <button
-                      type="button"
-                      onClick={() => setRotPatternSeq((prev) => [...prev, 'OFF'])}
-                      className="px-2 py-1 rounded-lg bg-rose-50 hover:bg-rose-100 text-[11px] font-semibold text-rose-700 cursor-pointer"
-                    >
-                      + OFF
-                    </button>
-                  </div>
-                  <div className="flex flex-wrap gap-1">
-                    {rotPatternSeq.map((slot, idx) => (
-                      <button
-                        key={`${slot}-${idx}`}
-                        type="button"
-                        onClick={() => setRotPatternSeq((prev) => prev.filter((_, i) => i !== idx))}
-                        className="px-2 py-0.5 rounded bg-indigo-50 text-indigo-700 text-[10px] font-bold cursor-pointer"
-                        title="Klik untuk hapus"
-                      >
-                        #{idx + 1}: {slot === 'OFF' ? 'OFF' : patterns.find((p) => p.id === slot)?.code || slot} ✕
-                      </button>
-                    ))}
-                  </div>
-                </div>
-              </div>
-            </form>
+            {renderRotationGenerator()}
+          </div>
         </DialogContent>
       </Dialog>
 
       {/* EDIT PATTERN MODAL */}
       <Dialog open={Boolean(editingPattern)} onOpenChange={(open) => !open && setEditingPattern(null)}>
-        <DialogContent className="max-w-sm p-6 space-y-4">
+        <DialogContent className="max-w-md p-0">
           {editingPattern && (
             <>
-              <DialogHeader className="px-0 pt-0">
+              <DialogHeader>
                 <DialogTitle>{tr('Ubah Jam Kerja Shift', 'Edit Shift Work Hours')}</DialogTitle>
               </DialogHeader>
-              <form onSubmit={handleUpdatePattern} className="space-y-3 text-xs">
-              <div>
-                <label className="block text-slate-700 font-medium mb-1">{tr('Nama Pola Shift *', 'Shift Pattern Name *')}</label>
-                <input
-                  type="text"
-                  required
-                  value={editingPattern.name}
-                  onChange={(e) => setEditingPattern({ ...editingPattern, name: e.target.value })}
-                  className="w-full p-2.5 border border-slate-300 rounded-xl"
-                />
-              </div>
-
-              <div>
-                <label className="block text-slate-700 font-medium mb-1">{tr('Kode *', 'Code *')}</label>
-                <input
-                  type="text"
-                  required
-                  value={editingPattern.code}
-                  onChange={(e) => setEditingPattern({ ...editingPattern, code: e.target.value })}
-                  className="w-full p-2.5 border border-slate-300 rounded-xl font-mono"
-                />
-              </div>
-
-              <div className="grid grid-cols-2 gap-2">
-                <div>
-                  <label className="block text-slate-700 font-medium mb-1 font-bold text-blue-700">{tr('Jam Masuk', 'Clock In')}</label>
-                  <input
-                    type="time"
-                    required
-                    value={editingPattern.start_time}
-                    onChange={(e) => setEditingPattern({ ...editingPattern, start_time: e.target.value })}
-                    className="w-full p-2 border border-blue-300 rounded-xl font-mono font-bold bg-blue-50/50"
-                  />
-                </div>
-                <div>
-                  <label className="block text-slate-700 font-medium mb-1 font-bold text-blue-700">{tr('Jam Pulang', 'Clock Out')}</label>
-                  <input
-                    type="time"
-                    required
-                    value={editingPattern.end_time}
-                    onChange={(e) => setEditingPattern({ ...editingPattern, end_time: e.target.value })}
-                    className="w-full p-2 border border-blue-300 rounded-xl font-mono font-bold bg-blue-50/50"
-                  />
-                </div>
-              </div>
-
-              <div>
-                <label className="block text-slate-700 font-medium mb-1">{tr('Istirahat (Menit)', 'Break (Minutes)')}</label>
-                <input
-                  type="number"
-                  value={editingPattern.break_minutes}
-                  onChange={(e) => setEditingPattern({ ...editingPattern, break_minutes: e.target.value })}
-                  className="w-full p-2.5 border border-slate-300 rounded-xl"
-                />
-              </div>
-
-              <div className="flex justify-end gap-2 pt-2">
-                <button
-                  type="button"
-                  onClick={() => setEditingPattern(null)}
-                  className="px-4 py-2 text-slate-600 font-semibold rounded-xl hover:bg-slate-100 text-xs"
-                >
-                  {tr('Batal', 'Cancel')}
-                </button>
-                <button
-                  type="submit"
-                  className="px-5 py-2 bg-blue-600 text-white font-bold rounded-xl shadow-md text-xs hover:bg-blue-700"
-                >
-                  {tr('Simpan Perubahan', 'Save Changes')}
-                </button>
-              </div>
-            </form>
-
-            {/* Rotating Shift Generator */}
-            <form onSubmit={handleGenerateRotation} className="border-t border-slate-100 pt-3 space-y-2.5 text-xs">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <span className="font-bold text-slate-800">{tr('Generator Rotasi Shift Otomatis', 'Auto Rotating Roster Generator')}</span>
-                <div className="flex items-center gap-2">
-                  <label className="text-[11px] text-slate-500">{tr('Durasi (hari):', 'Days:')}</label>
-                  <input
-                    type="number"
-                    min="1"
-                    max="62"
-                    value={rotDays}
-                    onChange={(e) => setRotDays(e.target.value)}
-                    className="w-16 rounded-lg border border-slate-300 px-2 py-1 text-xs"
-                  />
-                  <button
-                    type="submit"
-                    disabled={generatingRoster}
-                    className="rounded-xl bg-emerald-600 px-3.5 py-1.5 font-bold text-white hover:bg-emerald-700 disabled:opacity-50 cursor-pointer"
-                  >
-                    {generatingRoster ? tr('Menyusun...', 'Generating...') : tr('Generate Rotasi', 'Generate Rotation')}
-                  </button>
-                </div>
-              </div>
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-                <div>
-                  <p className="text-[10px] font-semibold text-slate-500 mb-1">{tr('Pilih Karyawan (multi-pilih)', 'Select Employees')}</p>
-                  <div className="flex flex-wrap gap-1.5 max-h-24 overflow-y-auto p-2 rounded-xl border border-slate-200 bg-slate-50">
-                    {employees.map((emp) => {
-                      const active = rotEmpIds.includes(emp.id);
-                      return (
-                        <button
-                          key={emp.id}
-                          type="button"
-                          onClick={() =>
-                            setRotEmpIds((prev) =>
-                              active ? prev.filter((x) => x !== emp.id) : [...prev, emp.id]
-                            )
-                          }
-                          className={`px-2 py-1 rounded-lg text-[11px] font-semibold cursor-pointer ${
-                            active ? 'bg-indigo-600 text-white' : 'bg-white border border-slate-200 text-slate-700'
-                          }`}
-                        >
-                          {emp.full_name}
-                        </button>
-                      );
-                    })}
+              <div className="min-h-0 flex-1 overflow-y-auto px-6 py-4 space-y-4">
+                <form onSubmit={handleUpdatePattern} className="space-y-3 text-xs">
+                  <div>
+                    <Label className="block mb-1">{tr('Nama Pola Shift *', 'Shift Pattern Name *')}</Label>
+                    <Input
+                      type="text"
+                      required
+                      value={editingPattern.name}
+                      onChange={(e) => setEditingPattern({ ...editingPattern, name: e.target.value })}
+                    />
                   </div>
-                </div>
-                <div>
-                  <p className="text-[10px] font-semibold text-slate-500 mb-1">
-                    {tr('Urutan Pola Rotasi (klik untuk tambah, klik badge untuk hapus)', 'Rotation Sequence (click to append)')}
-                  </p>
-                  <div className="flex flex-wrap gap-1 mb-1.5">
-                    {patterns.map((p) => (
-                      <button
-                        key={p.id}
-                        type="button"
-                        onClick={() => setRotPatternSeq((prev) => [...prev, p.id])}
-                        className="px-2 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-[11px] font-semibold text-slate-700 cursor-pointer"
-                      >
-                        + {p.name}
-                      </button>
-                    ))}
-                    <button
-                      type="button"
-                      onClick={() => setRotPatternSeq((prev) => [...prev, 'OFF'])}
-                      className="px-2 py-1 rounded-lg bg-rose-50 hover:bg-rose-100 text-[11px] font-semibold text-rose-700 cursor-pointer"
-                    >
-                      + OFF
-                    </button>
+
+                  <div>
+                    <Label className="block mb-1">{tr('Kode *', 'Code *')}</Label>
+                    <Input
+                      type="text"
+                      required
+                      value={editingPattern.code}
+                      onChange={(e) => setEditingPattern({ ...editingPattern, code: e.target.value })}
+                      className="font-mono"
+                    />
                   </div>
-                  <div className="flex flex-wrap gap-1">
-                    {rotPatternSeq.map((slot, idx) => (
-                      <button
-                        key={`${slot}-${idx}`}
-                        type="button"
-                        onClick={() => setRotPatternSeq((prev) => prev.filter((_, i) => i !== idx))}
-                        className="px-2 py-0.5 rounded bg-indigo-50 text-indigo-700 text-[10px] font-bold cursor-pointer"
-                        title="Klik untuk hapus"
-                      >
-                        #{idx + 1}: {slot === 'OFF' ? 'OFF' : patterns.find((p) => p.id === slot)?.code || slot} ✕
-                      </button>
-                    ))}
+
+                  <div className="grid grid-cols-2 gap-2">
+                    <div>
+                      <Label className="block mb-1 text-primary">{tr('Jam Masuk', 'Clock In')}</Label>
+                      <Input
+                        type="time"
+                        required
+                        value={editingPattern.start_time}
+                        onChange={(e) => setEditingPattern({ ...editingPattern, start_time: e.target.value })}
+                        className="font-mono font-bold"
+                      />
+                    </div>
+                    <div>
+                      <Label className="block mb-1 text-primary">{tr('Jam Pulang', 'Clock Out')}</Label>
+                      <Input
+                        type="time"
+                        required
+                        value={editingPattern.end_time}
+                        onChange={(e) => setEditingPattern({ ...editingPattern, end_time: e.target.value })}
+                        className="font-mono font-bold"
+                      />
+                    </div>
                   </div>
-                </div>
+
+                  <div>
+                    <Label className="block mb-1">{tr('Istirahat (Menit)', 'Break (Minutes)')}</Label>
+                    <Input
+                      type="number"
+                      value={editingPattern.break_minutes}
+                      onChange={(e) => setEditingPattern({ ...editingPattern, break_minutes: e.target.value })}
+                    />
+                  </div>
+
+                  <div className="flex justify-end gap-2 pt-2">
+                    <Button type="button" variant="outline" onClick={() => setEditingPattern(null)}>
+                      {tr('Batal', 'Cancel')}
+                    </Button>
+                    <Button type="submit">
+                      {tr('Simpan Perubahan', 'Save Changes')}
+                    </Button>
+                  </div>
+                </form>
+
+                {/* Rotating Shift Generator */}
+                {renderRotationGenerator()}
               </div>
-            </form>
             </>
           )}
         </DialogContent>

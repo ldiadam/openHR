@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
+import { toast } from 'sonner';
 import { Clock3, Plus, FolderKanban, Check, X, Trash2 } from 'lucide-react';
 import { apiFetch, getLocalDateString } from '../api';
 import { useAuth } from '../context/AuthContext';
@@ -10,6 +11,27 @@ import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Card, CardContent } from '@/components/ui/card';
 import { DataTable } from '@/components/ui/data-table';
+import { Input } from '@/components/ui/input';
+import { DatePicker } from '@/components/ui/date-picker';
+import { Label } from '@/components/ui/label';
+import { Textarea } from '@/components/ui/textarea';
+import { Switch } from '@/components/ui/switch';
+import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select';
+import {
+  Dialog,
+  DialogContent,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from '@/components/ui/dialog';
+import { confirmAction } from '@/components/ui/confirm-dialog';
 
 export const TimesheetsPage: React.FC = () => {
   const { isOwnerAdmin, isManager, isFinance } = useAuth();
@@ -56,6 +78,8 @@ export const TimesheetsPage: React.FC = () => {
       setProjects(pRes.projects || []);
       setEntries(eRes.entries || []);
       if (!projectId && pRes.projects?.length) setProjectId(pRes.projects[0].id);
+    } catch (err: any) {
+      toast.error(err.message);
     } finally {
       setLoading(false);
     }
@@ -67,38 +91,49 @@ export const TimesheetsPage: React.FC = () => {
 
   const handleCreateProject = async (e: React.FormEvent) => {
     e.preventDefault();
-    await apiFetch('/timesheets/projects', {
-      method: 'POST',
-      body: JSON.stringify({
-        code: pCode,
-        name: pName,
-        client_name: pClient,
-        hourly_rate: Number(pRate || 0),
-        budget_hours: Number(pBudget || 0),
-      }),
-    });
-    setShowProjModal(false);
-    setPCode('');
-    setPName('');
-    setPClient('');
-    await loadProjects();
+    try {
+      await apiFetch('/timesheets/projects', {
+        method: 'POST',
+        body: JSON.stringify({
+          code: pCode,
+          name: pName,
+          client_name: pClient,
+          hourly_rate: Number(pRate || 0),
+          budget_hours: Number(pBudget || 0),
+        }),
+      });
+      setShowProjModal(false);
+      setPCode('');
+      setPName('');
+      setPClient('');
+      toast.success(tr('Proyek berhasil dibuat.', 'Project created.'));
+      await loadProjects();
+    } catch (err: any) {
+      toast.error(err.message);
+    }
   };
 
   const handleLogEntry = async (e: React.FormEvent) => {
     e.preventDefault();
-    await apiFetch('/timesheets/entries', {
-      method: 'POST',
-      body: JSON.stringify({
-        project_id: projectId,
-        work_date: workDate,
-        hours: Number(hours),
-        billable,
-        description,
-      }),
-    });
-    setDescription('');
-    setShowLogModal(false);
-    await loadEntries();
+    if (!projectId) return;
+    try {
+      await apiFetch('/timesheets/entries', {
+        method: 'POST',
+        body: JSON.stringify({
+          project_id: projectId,
+          work_date: workDate,
+          hours: Number(hours),
+          billable,
+          description,
+        }),
+      });
+      setDescription('');
+      setShowLogModal(false);
+      toast.success(tr('Timesheet tercatat.', 'Timesheet entry logged.'));
+      await loadEntries();
+    } catch (err: any) {
+      toast.error(err.message);
+    }
   };
 
   const totals = useMemo(() => {
@@ -108,16 +143,34 @@ export const TimesheetsPage: React.FC = () => {
   }, [entries]);
 
   const reviewEntry = async (id: string, status: 'approved' | 'rejected') => {
-    await apiFetch(`/timesheets/entries/${id}/review`, {
-      method: 'POST',
-      body: JSON.stringify({ status }),
-    });
-    await loadEntries();
+    try {
+      await apiFetch(`/timesheets/entries/${id}/review`, {
+        method: 'POST',
+        body: JSON.stringify({ status }),
+      });
+      toast.success(status === 'approved' ? tr('Entri disetujui.', 'Entry approved.') : tr('Entri ditolak.', 'Entry rejected.'));
+      await loadEntries();
+    } catch (err: any) {
+      toast.error(err.message);
+    }
   };
 
   const deleteEntry = async (id: string) => {
-    await apiFetch(`/timesheets/entries/${id}`, { method: 'DELETE' });
-    setEntries((prev) => prev.filter((en) => en.id !== id));
+    const ok = await confirmAction({
+      title: tr('Hapus Entri Timesheet', 'Delete Timesheet Entry'),
+      description: tr('Hapus entri timesheet ini?', 'Delete this timesheet entry?'),
+      confirmLabel: tr('Hapus', 'Delete'),
+      cancelLabel: tr('Batal', 'Cancel'),
+      destructive: true,
+    });
+    if (!ok) return;
+    try {
+      await apiFetch(`/timesheets/entries/${id}`, { method: 'DELETE' });
+      setEntries((prev) => prev.filter((en) => en.id !== id));
+      toast.success(tr('Entri dihapus.', 'Entry deleted.'));
+    } catch (err: any) {
+      toast.error(err.message);
+    }
   };
 
   return (
@@ -132,491 +185,456 @@ export const TimesheetsPage: React.FC = () => {
           : undefined
       }
     >
-    {loading && entries.length === 0 && projects.length === 0 ? (
-      <PageSkeleton />
-    ) : isEss ? (
-      <div className="space-y-4">
-        {/* Compact Summary */}
-        <div className="grid grid-cols-2 gap-2.5">
-          <div className="rounded-2xl border border-slate-200 bg-white p-3.5 shadow-xs">
-            <p className="text-[11px] font-medium text-slate-500">{tr('Total Jam', 'Total Hours')}</p>
-            <p className="mt-1 text-lg font-black text-slate-900 tabular-nums">{totals.totalHours}h</p>
+      {loading && entries.length === 0 && projects.length === 0 ? (
+        <PageSkeleton />
+      ) : isEss ? (
+        <div className="space-y-4">
+          {/* Compact Summary */}
+          <div className="grid grid-cols-2 gap-2.5">
+            <Card className="p-3.5">
+              <p className="text-[11px] font-medium text-muted-foreground">{tr('Total Jam', 'Total Hours')}</p>
+              <p className="mt-1 text-lg font-black tabular-nums text-foreground">{totals.totalHours}h</p>
+            </Card>
+            <Card className="p-3.5">
+              <p className="text-[11px] font-medium text-muted-foreground">{tr('Jam Billable', 'Billable Hours')}</p>
+              <p className="mt-1 text-lg font-black tabular-nums text-emerald-600 dark:text-emerald-400">{totals.billableHours}h</p>
+            </Card>
           </div>
-          <div className="rounded-2xl border border-slate-200 bg-white p-3.5 shadow-xs">
-            <p className="text-[11px] font-medium text-slate-500">{tr('Jam Billable', 'Billable Hours')}</p>
-            <p className="mt-1 text-lg font-black text-emerald-700 tabular-nums">{totals.billableHours}h</p>
-          </div>
-        </div>
 
-        {/* Segmented Tabs */}
-        <div className="grid grid-cols-2 rounded-2xl bg-slate-100 p-1 text-xs font-bold">
-          <button
-            type="button"
-            onClick={() => setEssTab('entries')}
-            className={`rounded-xl py-2 transition cursor-pointer ${
-              essTab === 'entries' ? 'bg-white text-slate-900 shadow-xs' : 'text-slate-500'
-            }`}
-          >
-            {tr('Riwayat', 'Entries')} ({entries.length})
-          </button>
-          <button
-            type="button"
-            onClick={() => setEssTab('projects')}
-            className={`rounded-xl py-2 transition cursor-pointer ${
-              essTab === 'projects' ? 'bg-white text-slate-900 shadow-xs' : 'text-slate-500'
-            }`}
-          >
-            {tr('Proyek', 'Projects')} ({projects.length})
-          </button>
-        </div>
+          {/* Segmented Tabs */}
+          <Tabs value={essTab} onValueChange={(v) => setEssTab(v as 'entries' | 'projects')} className="w-full">
+            <TabsList className="grid w-full grid-cols-2">
+              <TabsTrigger value="entries">
+                {tr('Riwayat', 'Entries')} ({entries.length})
+              </TabsTrigger>
+              <TabsTrigger value="projects">
+                {tr('Proyek', 'Projects')} ({projects.length})
+              </TabsTrigger>
+            </TabsList>
+          </Tabs>
 
-        {essTab === 'projects' ? (
-          <div className="space-y-2.5">
-            {projects.length === 0 ? (
-              <div className="rounded-2xl border border-dashed border-slate-200 bg-white p-8 text-center text-xs text-slate-400">
-                {tr('Belum ada proyek timesheet.', 'No timesheet projects yet.')}
-              </div>
-            ) : (
-              projects.map((p) => {
-                const pct = p.budget_hours > 0 ? Math.min(100, Math.round((p.logged_hours / p.budget_hours) * 100)) : 0;
-                return (
-                  <div key={p.id} className="rounded-2xl border border-slate-200 bg-white p-4 shadow-xs space-y-2">
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="inline-flex items-center gap-1.5 text-[11px] font-mono font-bold text-violet-700 bg-violet-50 px-2.5 py-0.5 rounded-full">
-                        <FolderKanban size={11} /> {p.code}
-                      </span>
-                      <span className="text-[11px] font-semibold text-slate-500 truncate">{p.client_name || 'Internal'}</span>
-                    </div>
-                    <h3 className="font-bold text-slate-900 text-sm">{p.name}</h3>
-                    <div className="text-xs text-slate-600 flex justify-between items-center">
-                      <span className="tabular-nums">
-                        {p.logged_hours}h {p.budget_hours > 0 ? `/ ${p.budget_hours}h` : ''}
-                      </span>
-                      <span className="font-semibold text-emerald-700">
-                        Rp {Number(p.billable_amount || 0).toLocaleString('id-ID')}
-                      </span>
-                    </div>
-                    {p.budget_hours > 0 && (
-                      <div className="h-1.5 rounded-full bg-slate-100 overflow-hidden">
-                        <div className="h-full bg-violet-500 rounded-full" style={{ width: `${pct}%` }} />
+          {essTab === 'projects' ? (
+            <div className="space-y-2.5">
+              {projects.length === 0 ? (
+                <Card className="border-dashed p-8 text-center text-xs text-muted-foreground">
+                  {tr('Belum ada proyek timesheet.', 'No timesheet projects yet.')}
+                </Card>
+              ) : (
+                projects.map((p) => {
+                  const pct = p.budget_hours > 0 ? Math.min(100, Math.round((p.logged_hours / p.budget_hours) * 100)) : 0;
+                  return (
+                    <Card key={p.id} className="space-y-2 p-4">
+                      <div className="flex items-center justify-between gap-2">
+                        <Badge variant="secondary" className="inline-flex items-center gap-1.5 font-mono text-[11px] text-violet-700 dark:text-violet-300">
+                          <FolderKanban size={11} /> {p.code}
+                        </Badge>
+                        <span className="truncate text-[11px] font-semibold text-muted-foreground">{p.client_name || 'Internal'}</span>
                       </div>
-                    )}
+                      <h3 className="text-sm font-bold text-foreground">{p.name}</h3>
+                      <div className="flex items-center justify-between text-xs text-muted-foreground">
+                        <span className="tabular-nums">
+                          {p.logged_hours}h {p.budget_hours > 0 ? `/ ${p.budget_hours}h` : ''}
+                        </span>
+                        <span className="font-semibold text-emerald-600 dark:text-emerald-400">
+                          Rp {Number(p.billable_amount || 0).toLocaleString('id-ID')}
+                        </span>
+                      </div>
+                      {p.budget_hours > 0 && (
+                        <div className="h-1.5 overflow-hidden rounded-full bg-muted">
+                          <div className="h-full rounded-full bg-violet-500" style={{ width: `${pct}%` }} />
+                        </div>
+                      )}
+                    </Card>
+                  );
+                })
+              )}
+            </div>
+          ) : (
+            <div className="space-y-2.5">
+              {entries.length === 0 ? (
+                <Card className="border-dashed p-8 text-center text-xs text-muted-foreground">
+                  {tr('Belum ada entri timesheet. Ketuk + Catat Jam untuk mulai.', 'No timesheet entries yet. Tap + Log Time to add one.')}
+                </Card>
+              ) : (
+                entries.map((en) => (
+                  <Card key={en.id} className="space-y-2 p-3.5">
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="min-w-0">
+                        <div className="flex items-center gap-1.5">
+                          <span className="font-mono text-[11px] font-bold text-violet-600 dark:text-violet-400">{en.project_code}</span>
+                          <span className="truncate text-xs font-bold text-foreground">{en.project_name}</span>
+                        </div>
+                        <p className="mt-0.5 line-clamp-2 text-xs text-muted-foreground">
+                          {en.description || tr('Tanpa catatan aktivitas', 'No activity notes')}
+                        </p>
+                      </div>
+                      <Badge
+                        variant={en.status === 'approved' ? 'success' : en.status === 'rejected' ? 'destructive' : 'warning'}
+                        className="shrink-0 text-[10px] uppercase"
+                      >
+                        {en.status}
+                      </Badge>
+                    </div>
+                    <div className="flex items-center justify-between border-t border-border pt-1.5 text-[11px] text-muted-foreground">
+                      <div className="flex items-center gap-2">
+                        <span className="font-mono">{en.work_date}</span>
+                        <span>·</span>
+                        <span className="font-bold text-foreground">{en.hours}h</span>
+                        {en.billable === 1 && (
+                          <Badge variant="success" className="text-[10px]">Billable</Badge>
+                        )}
+                      </div>
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="icon"
+                        className="h-7 w-7 text-muted-foreground hover:text-destructive"
+                        onClick={() => deleteEntry(en.id)}
+                        aria-label={tr('Hapus', 'Delete')}
+                      >
+                        <Trash2 size={14} />
+                      </Button>
+                    </div>
+                  </Card>
+                ))
+              )}
+            </div>
+          )}
+
+          {/* Mobile Log Time Dialog */}
+          <Dialog open={showLogModal} onOpenChange={setShowLogModal}>
+            <DialogContent className="max-w-md p-0">
+              <DialogHeader>
+                <DialogTitle>{tr('Catat Jam Kerja', 'Log Project Hours')}</DialogTitle>
+              </DialogHeader>
+              <form onSubmit={handleLogEntry}>
+                <div className="space-y-3.5 p-6">
+                  <div className="space-y-1">
+                    <Label>{tr('Proyek', 'Project')}</Label>
+                    <Select
+                      value={projectId || '__none__'}
+                      onValueChange={(v) => setProjectId(v === '__none__' ? '' : v)}
+                    >
+                      <SelectTrigger>
+                        <SelectValue placeholder={tr('-- Pilih Proyek --', '-- Select Project --')} />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="__none__">{tr('-- Pilih Proyek --', '-- Select Project --')}</SelectItem>
+                        {projects.map((p) => (
+                          <SelectItem key={p.id} value={p.id}>
+                            [{p.code}] {p.name}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
                   </div>
-                );
-              })
+                  <div className="grid grid-cols-2 gap-3">
+                    <div className="space-y-1">
+                      <Label>{tr('Tanggal', 'Date')}</Label>
+                      <DatePicker required value={workDate} onChange={setWorkDate} />
+                    </div>
+                    <div className="space-y-1">
+                      <Label>{tr('Jam Kerja', 'Hours')}</Label>
+                      <Input
+                        type="number"
+                        step="0.25"
+                        min="0.25"
+                        max="24"
+                        required
+                        value={hours}
+                        onChange={(e) => setHours(e.target.value)}
+                      />
+                    </div>
+                  </div>
+                  <div className="space-y-1">
+                    <Label>{tr('Aktivitas / Catatan', 'Task / Notes')}</Label>
+                    <Textarea
+                      rows={2}
+                      value={description}
+                      onChange={(e) => setDescription(e.target.value)}
+                      placeholder={tr('Pekerjaan yang diselesaikan...', 'Work completed...')}
+                    />
+                  </div>
+                  <div className="flex items-center justify-between rounded-xl border border-border bg-muted/20 px-3.5 py-2.5 text-xs font-semibold text-foreground">
+                    <span>{tr('Jam Billable (Ditagihkan ke Klien)', 'Billable Hours')}</span>
+                    <Switch checked={billable} onCheckedChange={setBillable} />
+                  </div>
+                </div>
+                <DialogFooter className="bg-muted/30">
+                  <Button
+                    type="submit"
+                    disabled={!projectId}
+                    style={{ background: palette.gradient, color: palette.onPrimary }}
+                    className="w-full rounded-full"
+                  >
+                    {tr('Simpan Timesheet', 'Save Entry')}
+                  </Button>
+                </DialogFooter>
+              </form>
+            </DialogContent>
+          </Dialog>
+        </div>
+      ) : (
+        <div className="mx-auto max-w-6xl space-y-6 pb-20 md:pb-8">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <h1 className="flex items-center gap-2 text-2xl font-bold text-foreground">
+                <Clock3 className="text-violet-600 dark:text-violet-400" size={24} />
+                {tr('Timesheet Proyek & Billable Hours', 'Project Timesheets')}
+              </h1>
+              <p className="mt-1 text-sm text-muted-foreground">
+                {tr(
+                  'Catat alokasi jam kerja per proyek/klien serta pantau utilisasi jam billable.',
+                  'Log daily project hours, track budgets, and approve billable client work.'
+                )}
+              </p>
+            </div>
+            {canManage && (
+              <Button type="button" onClick={() => setShowProjModal(true)}>
+                <Plus size={15} />
+                {tr('Tambah Proyek', 'New Project')}
+              </Button>
             )}
           </div>
-        ) : (
-          <div className="space-y-2.5">
-            {entries.length === 0 ? (
-              <div className="rounded-2xl border border-dashed border-slate-200 bg-white p-8 text-center text-xs text-slate-400">
-                {tr('Belum ada entri timesheet. Ketuk + Catat Jam untuk mulai.', 'No timesheet entries yet. Tap + Log Time to add one.')}
-              </div>
-            ) : (
-              entries.map((en) => (
-                <div key={en.id} className="rounded-2xl border border-slate-200 bg-white p-3.5 shadow-xs space-y-2">
-                  <div className="flex items-start justify-between gap-2">
-                    <div className="min-w-0">
-                      <div className="flex items-center gap-1.5">
-                        <span className="font-mono text-[11px] font-bold text-violet-700">{en.project_code}</span>
-                        <span className="text-xs font-bold text-slate-900 truncate">{en.project_name}</span>
-                      </div>
-                      <p className="mt-0.5 text-xs text-slate-600 line-clamp-2">
-                        {en.description || tr('Tanpa catatan aktivitas', 'No activity notes')}
-                      </p>
-                    </div>
-                    <span
-                      className={`shrink-0 rounded-full px-2 py-0.5 text-[10px] font-bold uppercase ${
-                        en.status === 'approved'
-                          ? 'bg-emerald-50 text-emerald-700'
-                          : en.status === 'rejected'
-                            ? 'bg-rose-50 text-rose-700'
-                            : 'bg-amber-50 text-amber-700'
-                      }`}
-                    >
-                      {en.status}
+
+          {/* Project Summary Cards */}
+          <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
+            {projects.map((p) => {
+              const pct = p.budget_hours > 0 ? Math.min(100, Math.round((p.logged_hours / p.budget_hours) * 100)) : 0;
+              return (
+                <Card key={p.id} className="space-y-2 p-4">
+                  <div className="flex items-center justify-between">
+                    <Badge variant="secondary" className="inline-flex items-center gap-1.5 font-mono text-xs text-violet-700 dark:text-violet-300">
+                      <FolderKanban size={12} /> {p.code}
+                    </Badge>
+                    <span className="text-[11px] font-semibold text-muted-foreground">{p.client_name || 'Internal'}</span>
+                  </div>
+                  <h3 className="text-sm font-bold text-foreground">{p.name}</h3>
+                  <div className="flex justify-between text-xs text-muted-foreground">
+                    <span>
+                      {p.logged_hours}h {p.budget_hours > 0 ? `/ ${p.budget_hours}h` : ''}
+                    </span>
+                    <span className="font-semibold text-emerald-600 dark:text-emerald-400">
+                      Rp {Number(p.billable_amount || 0).toLocaleString('id-ID')}
                     </span>
                   </div>
-                  <div className="flex items-center justify-between pt-1 border-t border-slate-100 text-[11px] text-slate-500">
-                    <div className="flex items-center gap-2">
-                      <span className="font-mono">{en.work_date}</span>
-                      <span>·</span>
-                      <span className="font-bold text-slate-800">{en.hours}h</span>
-                      {en.billable === 1 && (
-                        <span className="rounded bg-emerald-50 px-1.5 py-0.5 text-[10px] font-semibold text-emerald-700">
-                          Billable
-                        </span>
-                      )}
+                  {p.budget_hours > 0 && (
+                    <div className="h-1.5 overflow-hidden rounded-full bg-muted">
+                      <div className="h-full rounded-full bg-violet-500" style={{ width: `${pct}%` }} />
                     </div>
-                    <button
-                      type="button"
-                      onClick={() => deleteEntry(en.id)}
-                      className="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 cursor-pointer"
-                      aria-label={tr('Hapus', 'Delete')}
-                    >
-                      <Trash2 size={14} />
-                    </button>
-                  </div>
-                </div>
-              ))
-            )}
+                  )}
+                </Card>
+              );
+            })}
           </div>
-        )}
 
-        {/* Mobile Log Time Bottom Sheet */}
-        {showLogModal && (
-          <div
-            className="fixed inset-0 z-50 bg-slate-900/50 flex items-end sm:items-center justify-center p-0 sm:p-4"
-            onClick={(e) => {
-              if (e.target === e.currentTarget) setShowLogModal(false);
-            }}
-          >
-            <div className="bg-white w-full max-w-md rounded-t-3xl sm:rounded-3xl shadow-xl overflow-hidden">
-              <div className="flex items-center justify-between px-5 py-4 border-b border-slate-100">
-                <h3 className="text-sm font-bold text-slate-900">{tr('Catat Jam Kerja', 'Log Project Hours')}</h3>
-                <button
-                  type="button"
-                  onClick={() => setShowLogModal(false)}
-                  className="p-1 rounded-full text-slate-400 hover:bg-slate-100 cursor-pointer"
+          {/* Log Time Form */}
+          <Card className="p-5">
+            <form onSubmit={handleLogEntry} className="grid grid-cols-1 items-end gap-3 sm:grid-cols-6">
+              <div className="space-y-1 sm:col-span-2">
+                <Label className="text-[11px]">{tr('Proyek', 'Project')}</Label>
+                <Select
+                  value={projectId || '__none__'}
+                  onValueChange={(v) => setProjectId(v === '__none__' ? '' : v)}
                 >
-                  <X size={18} />
-                </button>
-              </div>
-              <form onSubmit={handleLogEntry} className="p-5 space-y-3.5">
-                <div>
-                  <label className="block text-xs font-semibold text-slate-700 mb-1">{tr('Proyek', 'Project')}</label>
-                  <select
-                    required
-                    value={projectId}
-                    onChange={(e) => setProjectId(e.target.value)}
-                    className="w-full rounded-xl border border-slate-200 px-3 py-2.5 text-sm bg-white"
-                  >
-                    <option value="">{tr('-- Pilih Proyek --', '-- Select Project --')}</option>
+                  <SelectTrigger>
+                    <SelectValue placeholder={tr('-- Pilih Proyek --', '-- Select Project --')} />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="__none__">{tr('-- Pilih Proyek --', '-- Select Project --')}</SelectItem>
                     {projects.map((p) => (
-                      <option key={p.id} value={p.id}>
+                      <SelectItem key={p.id} value={p.id}>
                         [{p.code}] {p.name}
-                      </option>
+                      </SelectItem>
                     ))}
-                  </select>
-                </div>
-                <div className="grid grid-cols-2 gap-3">
-                  <div>
-                    <label className="block text-xs font-semibold text-slate-700 mb-1">{tr('Tanggal', 'Date')}</label>
-                    <input
-                      type="date"
-                      required
-                      value={workDate}
-                      onChange={(e) => setWorkDate(e.target.value)}
-                      className="w-full rounded-xl border border-slate-200 px-3 py-2.5 text-sm"
-                    />
-                  </div>
-                  <div>
-                    <label className="block text-xs font-semibold text-slate-700 mb-1">{tr('Jam Kerja', 'Hours')}</label>
-                    <input
-                      type="number"
-                      step="0.25"
-                      min="0.25"
-                      max="24"
-                      required
-                      value={hours}
-                      onChange={(e) => setHours(e.target.value)}
-                      className="w-full rounded-xl border border-slate-200 px-3 py-2.5 text-sm"
-                    />
-                  </div>
-                </div>
-                <div>
-                  <label className="block text-xs font-semibold text-slate-700 mb-1">{tr('Aktivitas / Catatan', 'Task / Notes')}</label>
-                  <textarea
-                    rows={2}
+                  </SelectContent>
+                </Select>
+              </div>
+              <div className="space-y-1">
+                <Label className="text-[11px]">{tr('Tanggal', 'Date')}</Label>
+                <DatePicker required value={workDate} onChange={setWorkDate} />
+              </div>
+              <div className="space-y-1">
+                <Label className="text-[11px]">{tr('Jam Kerja', 'Hours')}</Label>
+                <Input
+                  type="number"
+                  step="0.25"
+                  min="0.25"
+                  max="24"
+                  required
+                  value={hours}
+                  onChange={(e) => setHours(e.target.value)}
+                />
+              </div>
+              <div className="flex items-end gap-2 sm:col-span-2">
+                <div className="flex-1 space-y-1">
+                  <Label className="text-[11px]">{tr('Aktivitas', 'Task / Notes')}</Label>
+                  <Input
+                    type="text"
                     value={description}
                     onChange={(e) => setDescription(e.target.value)}
                     placeholder={tr('Pekerjaan yang diselesaikan...', 'Work completed...')}
-                    className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm"
                   />
                 </div>
-                <label className="flex items-center justify-between rounded-xl border border-slate-200 px-3.5 py-2.5 text-xs font-semibold text-slate-700">
-                  <span>{tr('Jam Billable (Ditagihkan ke Klien)', 'Billable Hours')}</span>
-                  <input
-                    type="checkbox"
-                    checked={billable}
-                    onChange={(e) => setBillable(e.target.checked)}
-                    className="h-4 w-4 rounded"
-                  />
-                </label>
-                <button
-                  type="submit"
-                  disabled={!projectId}
-                  style={{ background: palette.gradient, color: palette.onPrimary }}
-                  className="w-full rounded-full py-3 text-xs font-bold shadow-sm disabled:opacity-50 cursor-pointer"
-                >
-                  {tr('Simpan Timesheet', 'Save Entry')}
-                </button>
-              </form>
-            </div>
-          </div>
-        )}
-      </div>
-    ) : (
-    <div className="max-w-6xl mx-auto space-y-6 pb-20 md:pb-8">
-      {!window.location.pathname.startsWith('/app/') && (
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h1 className="text-2xl font-bold text-slate-900 flex items-center gap-2">
-            <Clock3 className="text-violet-600" size={24} />
-            {tr('Timesheet Proyek & Billable Hours', 'Project Timesheets')}
-          </h1>
-          <p className="text-sm text-slate-500 mt-1">
-            {tr(
-              'Catat alokasi jam kerja per proyek/klien serta pantau utilisasi jam billable.',
-              'Log daily project hours, track budgets, and approve billable client work.'
-            )}
-          </p>
-        </div>
-        {canManage && (
-          <button
-            type="button"
-            onClick={() => setShowProjModal(true)}
-            className="inline-flex items-center gap-2 rounded-xl bg-violet-600 px-4 py-2.5 text-xs font-semibold text-white hover:bg-violet-700 cursor-pointer"
-          >
-            <Plus size={15} />
-            {tr('Tambah Proyek', 'New Project')}
-          </button>
-        )}
-      </div>
-      )}
-
-      {/* Project Summary Cards */}
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-        {projects.map((p) => {
-          const pct = p.budget_hours > 0 ? Math.min(100, Math.round((p.logged_hours / p.budget_hours) * 100)) : 0;
-          return (
-            <div key={p.id} className="bg-white rounded-2xl border border-slate-200 p-4 shadow-xs space-y-2">
-              <div className="flex items-center justify-between">
-                <span className="inline-flex items-center gap-1.5 text-xs font-mono font-bold text-violet-700 bg-violet-50 px-2.5 py-0.5 rounded-full">
-                  <FolderKanban size={12} /> {p.code}
-                </span>
-                <span className="text-[11px] font-semibold text-slate-500">{p.client_name || 'Internal'}</span>
-              </div>
-              <h3 className="font-bold text-slate-900 text-sm">{p.name}</h3>
-              <div className="text-xs text-slate-600 flex justify-between">
-                <span>
-                  {p.logged_hours}h {p.budget_hours > 0 ? `/ ${p.budget_hours}h` : ''}
-                </span>
-                <span className="font-semibold text-emerald-700">
-                  Rp {Number(p.billable_amount || 0).toLocaleString('id-ID')}
-                </span>
-              </div>
-              {p.budget_hours > 0 && (
-                <div className="h-1.5 rounded-full bg-slate-100 overflow-hidden">
-                  <div className="h-full bg-violet-500 rounded-full" style={{ width: `${pct}%` }} />
+                <div className="flex h-9 items-center gap-1.5 text-[11px] font-medium text-muted-foreground">
+                  <Switch checked={billable} onCheckedChange={setBillable} />
+                  <span>Billable</span>
                 </div>
-              )}
-            </div>
-          );
-        })}
-      </div>
-
-      {/* Log Time Form */}
-      <form onSubmit={handleLogEntry} className="bg-white rounded-2xl border border-slate-200 p-5 shadow-xs grid grid-cols-1 sm:grid-cols-6 gap-3 items-end">
-        <div className="sm:col-span-2">
-          <label className="block text-[11px] font-semibold text-slate-600 mb-1">{tr('Proyek', 'Project')}</label>
-          <select
-            required
-            value={projectId}
-            onChange={(e) => setProjectId(e.target.value)}
-            className="w-full rounded-xl border border-slate-200 px-3 py-2 text-xs"
-          >
-            <option value="">{tr('-- Pilih Proyek --', '-- Select Project --')}</option>
-            {projects.map((p) => (
-              <option key={p.id} value={p.id}>
-                [{p.code}] {p.name}
-              </option>
-            ))}
-          </select>
-        </div>
-        <div>
-          <label className="block text-[11px] font-semibold text-slate-600 mb-1">{tr('Tanggal', 'Date')}</label>
-          <input
-            type="date"
-            required
-            value={workDate}
-            onChange={(e) => setWorkDate(e.target.value)}
-            className="w-full rounded-xl border border-slate-200 px-3 py-2 text-xs"
-          />
-        </div>
-        <div>
-          <label className="block text-[11px] font-semibold text-slate-600 mb-1">{tr('Jam Kerja', 'Hours')}</label>
-          <input
-            type="number"
-            step="0.25"
-            min="0.25"
-            max="24"
-            required
-            value={hours}
-            onChange={(e) => setHours(e.target.value)}
-            className="w-full rounded-xl border border-slate-200 px-3 py-2 text-xs"
-          />
-        </div>
-        <div className="sm:col-span-2 flex gap-2 items-center">
-          <div className="flex-1">
-            <label className="block text-[11px] font-semibold text-slate-600 mb-1">{tr('Aktivitas', 'Task / Notes')}</label>
-            <input
-              type="text"
-              value={description}
-              onChange={(e) => setDescription(e.target.value)}
-              placeholder={tr('Pekerjaan yang diselesaikan...', 'Work completed...')}
-              className="w-full rounded-xl border border-slate-200 px-3 py-2 text-xs"
-            />
-          </div>
-          <label className="flex items-center gap-1 text-[11px] font-medium text-slate-600 pt-4">
-            <input type="checkbox" checked={billable} onChange={(e) => setBillable(e.target.checked)} />
-            Billable
-          </label>
-          <button
-            type="submit"
-            disabled={!projectId}
-            className="mt-4 rounded-xl bg-violet-600 px-4 py-2 text-xs font-semibold text-white hover:bg-violet-700 disabled:opacity-50 cursor-pointer"
-          >
-            {tr('Catat', 'Log')}
-          </button>
-        </div>
-      </form>
-
-      {/* Entries DataTable */}
-      <Card>
-        <CardContent className="p-4 sm:p-5">
-          <DataTable
-            data={entries}
-            getRowKey={(en) => en.id}
-            searchPlaceholder={tr('Cari karyawan, proyek, atau catatan...', 'Search employee, project, or notes...')}
-            searchText={(en) => `${en.employee_name || ''} ${en.project_code || ''} ${en.project_name || ''} ${en.description || ''} ${en.work_date || ''}`}
-            emptyMessage={tr('Belum ada entri timesheet.', 'No timesheet entries yet.')}
-            columns={[
-              {
-                id: 'date',
-                header: tr('Tanggal', 'Date'),
-                sortValue: (en) => en.work_date || '',
-                cell: (en) => <span className="font-mono">{en.work_date}</span>,
-              },
-              {
-                id: 'employee',
-                header: tr('Karyawan', 'Employee'),
-                sortValue: (en) => en.employee_name || '',
-                cell: (en) => <span className="font-semibold text-zinc-900">{en.employee_name}</span>,
-              },
-              {
-                id: 'project',
-                header: tr('Proyek', 'Project'),
-                sortValue: (en) => en.project_code || '',
-                cell: (en) => (
-                  <span>
-                    <span className="font-mono font-bold text-violet-700">{en.project_code}</span> · {en.project_name}
-                  </span>
-                ),
-              },
-              {
-                id: 'hours',
-                header: tr('Jam', 'Hours'),
-                sortValue: (en) => Number(en.hours || 0),
-                cell: (en) => (
-                  <div className="flex items-center gap-1.5 font-semibold">
-                    <span>{en.hours}h</span>
-                    {en.billable === 1 && <Badge variant="success" className="text-[10px]">BILLABLE</Badge>}
-                  </div>
-                ),
-              },
-              {
-                id: 'notes',
-                header: tr('Catatan', 'Notes'),
-                cell: (en) => <span className="text-zinc-600">{en.description || '-'}</span>,
-              },
-              {
-                id: 'status',
-                header: 'Status',
-                sortValue: (en) => en.status || '',
-                cell: (en) => (
-                  <Badge variant={en.status === 'approved' ? 'success' : en.status === 'rejected' ? 'destructive' : 'warning'} className="uppercase text-[10px]">
-                    {en.status}
-                  </Badge>
-                ),
-              },
-              {
-                id: 'actions',
-                header: tr('Aksi', 'Actions'),
-                headerClassName: 'text-right',
-                className: 'text-right',
-                cell: (en) => (
-                  <div className="inline-flex items-center gap-1">
-                    {canManage && en.status === 'submitted' && (
-                      <>
-                        <Button type="button" size="sm" variant="ghost" className="h-7 w-7 p-0 text-emerald-700 hover:bg-emerald-50" onClick={() => reviewEntry(en.id, 'approved')}>
-                          <Check size={14} />
-                        </Button>
-                        <Button type="button" size="sm" variant="ghost" className="h-7 w-7 p-0 text-rose-700 hover:bg-rose-50" onClick={() => reviewEntry(en.id, 'rejected')}>
-                          <X size={14} />
-                        </Button>
-                      </>
-                    )}
-                    <Button type="button" size="sm" variant="ghost" className="h-7 w-7 p-0 text-zinc-400 hover:text-rose-600" onClick={() => deleteEntry(en.id)}>
-                      <Trash2 size={14} />
-                    </Button>
-                  </div>
-                ),
-              },
-            ]}
-          />
-        </CardContent>
-      </Card>
-
-      {/* New Project Modal */}
-      {showProjModal && (
-        <div className="fixed inset-0 z-50 bg-slate-900/50 flex items-center justify-center p-4">
-          <div className="bg-white w-full max-w-md max-h-[90vh] flex flex-col overflow-hidden rounded-3xl shadow-xl">
-            <div className="flex items-center justify-between px-6 py-4 border-b border-slate-200 shrink-0">
-              <h3 className="font-bold text-slate-900">{tr('Buat Proyek Timesheet', 'New Timesheet Project')}</h3>
-              <button type="button" onClick={() => setShowProjModal(false)} className="p-1 text-slate-400 cursor-pointer">
-                <X size={18} />
-              </button>
-            </div>
-            <form onSubmit={handleCreateProject} className="flex-1 overflow-y-auto p-6 space-y-4">
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <label className="block text-xs font-semibold text-slate-700 mb-1">{tr('Kode Proyek', 'Code')}</label>
-                  <input type="text" required value={pCode} onChange={(e) => setPCode(e.target.value)} placeholder="PRJ-01" className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm" />
-                </div>
-                <div>
-                  <label className="block text-xs font-semibold text-slate-700 mb-1">{tr('Klien', 'Client')}</label>
-                  <input type="text" value={pClient} onChange={(e) => setPClient(e.target.value)} className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm" />
-                </div>
-              </div>
-              <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1">{tr('Nama Proyek', 'Project Name')}</label>
-                <input type="text" required value={pName} onChange={(e) => setPName(e.target.value)} className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm" />
-              </div>
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <label className="block text-xs font-semibold text-slate-700 mb-1">{tr('Tarif/Jam (Rp)', 'Hourly Rate')}</label>
-                  <input type="number" value={pRate} onChange={(e) => setPRate(e.target.value)} className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm" />
-                </div>
-                <div>
-                  <label className="block text-xs font-semibold text-slate-700 mb-1">{tr('Budget Jam', 'Budget Hours')}</label>
-                  <input type="number" value={pBudget} onChange={(e) => setPBudget(e.target.value)} className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm" />
-                </div>
-              </div>
-              <div className="flex justify-end gap-2 pt-2">
-                <button type="button" onClick={() => setShowProjModal(false)} className="rounded-xl border border-slate-200 px-4 py-2 text-xs font-semibold">
-                  {tr('Batal', 'Cancel')}
-                </button>
-                <button type="submit" className="rounded-xl bg-violet-600 px-4 py-2 text-xs font-semibold text-white cursor-pointer">
-                  {tr('Simpan Proyek', 'Save Project')}
-                </button>
+                <Button type="submit" disabled={!projectId}>
+                  {tr('Catat', 'Log')}
+                </Button>
               </div>
             </form>
-          </div>
+          </Card>
+
+          {/* Entries DataTable */}
+          <Card>
+            <CardContent className="p-4 sm:p-5">
+              <DataTable
+                data={entries}
+                getRowKey={(en) => en.id}
+                searchPlaceholder={tr('Cari karyawan, proyek, atau catatan...', 'Search employee, project, or notes...')}
+                searchText={(en) => `${en.employee_name || ''} ${en.project_code || ''} ${en.project_name || ''} ${en.description || ''} ${en.work_date || ''}`}
+                emptyMessage={tr('Belum ada entri timesheet.', 'No timesheet entries yet.')}
+                columns={[
+                  {
+                    id: 'date',
+                    header: tr('Tanggal', 'Date'),
+                    sortValue: (en) => en.work_date || '',
+                    cell: (en) => <span className="font-mono">{en.work_date}</span>,
+                  },
+                  {
+                    id: 'employee',
+                    header: tr('Karyawan', 'Employee'),
+                    sortValue: (en) => en.employee_name || '',
+                    cell: (en) => <span className="font-semibold text-foreground">{en.employee_name}</span>,
+                  },
+                  {
+                    id: 'project',
+                    header: tr('Proyek', 'Project'),
+                    sortValue: (en) => en.project_code || '',
+                    cell: (en) => (
+                      <span>
+                        <span className="font-mono font-bold text-violet-600 dark:text-violet-400">{en.project_code}</span> · {en.project_name}
+                      </span>
+                    ),
+                  },
+                  {
+                    id: 'hours',
+                    header: tr('Jam', 'Hours'),
+                    sortValue: (en) => Number(en.hours || 0),
+                    cell: (en) => (
+                      <div className="flex items-center gap-1.5 font-semibold">
+                        <span>{en.hours}h</span>
+                        {en.billable === 1 && <Badge variant="success" className="text-[10px]">BILLABLE</Badge>}
+                      </div>
+                    ),
+                  },
+                  {
+                    id: 'notes',
+                    header: tr('Catatan', 'Notes'),
+                    cell: (en) => <span className="text-muted-foreground">{en.description || '-'}</span>,
+                  },
+                  {
+                    id: 'status',
+                    header: 'Status',
+                    sortValue: (en) => en.status || '',
+                    cell: (en) => (
+                      <Badge variant={en.status === 'approved' ? 'success' : en.status === 'rejected' ? 'destructive' : 'warning'} className="text-[10px] uppercase">
+                        {en.status}
+                      </Badge>
+                    ),
+                  },
+                  {
+                    id: 'actions',
+                    header: tr('Aksi', 'Actions'),
+                    headerClassName: 'text-right',
+                    className: 'text-right',
+                    cell: (en) => (
+                      <div className="inline-flex items-center gap-1">
+                        {canManage && en.status === 'submitted' && (
+                          <>
+                            <Button
+                              type="button"
+                              size="icon"
+                              variant="ghost"
+                              className="h-7 w-7 text-emerald-600 hover:bg-emerald-500/10 dark:text-emerald-400"
+                              onClick={() => reviewEntry(en.id, 'approved')}
+                            >
+                              <Check size={14} />
+                            </Button>
+                            <Button
+                              type="button"
+                              size="icon"
+                              variant="ghost"
+                              className="h-7 w-7 text-destructive hover:bg-destructive/10"
+                              onClick={() => reviewEntry(en.id, 'rejected')}
+                            >
+                              <X size={14} />
+                            </Button>
+                          </>
+                        )}
+                        <Button
+                          type="button"
+                          size="icon"
+                          variant="ghost"
+                          className="h-7 w-7 text-muted-foreground hover:text-destructive"
+                          onClick={() => deleteEntry(en.id)}
+                        >
+                          <Trash2 size={14} />
+                        </Button>
+                      </div>
+                    ),
+                  },
+                ]}
+              />
+            </CardContent>
+          </Card>
+
+          {/* New Project Dialog */}
+          <Dialog open={showProjModal} onOpenChange={setShowProjModal}>
+            <DialogContent className="max-w-md p-0">
+              <DialogHeader>
+                <DialogTitle>{tr('Buat Proyek Timesheet', 'New Timesheet Project')}</DialogTitle>
+              </DialogHeader>
+              <form onSubmit={handleCreateProject} className="flex min-h-0 flex-1 flex-col">
+                <div className="flex-1 space-y-4 overflow-y-auto p-6">
+                  <div className="grid grid-cols-2 gap-3">
+                    <div className="space-y-1">
+                      <Label>{tr('Kode Proyek', 'Code')}</Label>
+                      <Input type="text" required value={pCode} onChange={(e) => setPCode(e.target.value)} placeholder="PRJ-01" />
+                    </div>
+                    <div className="space-y-1">
+                      <Label>{tr('Klien', 'Client')}</Label>
+                      <Input type="text" value={pClient} onChange={(e) => setPClient(e.target.value)} />
+                    </div>
+                  </div>
+                  <div className="space-y-1">
+                    <Label>{tr('Nama Proyek', 'Project Name')}</Label>
+                    <Input type="text" required value={pName} onChange={(e) => setPName(e.target.value)} />
+                  </div>
+                  <div className="grid grid-cols-2 gap-3">
+                    <div className="space-y-1">
+                      <Label>{tr('Tarif/Jam (Rp)', 'Hourly Rate')}</Label>
+                      <Input type="number" value={pRate} onChange={(e) => setPRate(e.target.value)} />
+                    </div>
+                    <div className="space-y-1">
+                      <Label>{tr('Budget Jam', 'Budget Hours')}</Label>
+                      <Input type="number" value={pBudget} onChange={(e) => setPBudget(e.target.value)} />
+                    </div>
+                  </div>
+                </div>
+                <DialogFooter className="bg-muted/30">
+                  <Button type="button" variant="outline" onClick={() => setShowProjModal(false)}>
+                    {tr('Batal', 'Cancel')}
+                  </Button>
+                  <Button type="submit">{tr('Simpan Proyek', 'Save Project')}</Button>
+                </DialogFooter>
+              </form>
+            </DialogContent>
+          </Dialog>
         </div>
       )}
-    </div>
-    )}
     </EssSubpageShell>
   );
 };

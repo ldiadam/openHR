@@ -1,19 +1,14 @@
 import React, { useState, useEffect } from 'react';
+import { toast } from 'sonner';
 import { useNavigate } from 'react-router-dom';
 import {
-  Clock,
-  CheckCircle2,
-  XCircle,
-  AlertCircle,
   Upload,
-  Calendar,
   ArrowLeft,
   Trash2,
   MapPin,
   Image as ImageIcon,
   Smartphone,
   ScanLine,
-  X,
 } from 'lucide-react';
 import { apiFetch, getLocalDateString, getToken } from '../api';
 import { TableSkeleton } from '../components/Skeleton';
@@ -24,6 +19,25 @@ import { Badge } from '@/components/ui/badge';
 import { Card, CardContent } from '@/components/ui/card';
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { DataTable } from '@/components/ui/data-table';
+import { DatePicker } from '@/components/ui/date-picker';
+import { Label } from '@/components/ui/label';
+import { Textarea } from '@/components/ui/textarea';
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogDescription,
+  DialogFooter,
+} from '@/components/ui/dialog';
+import {
+  Table,
+  TableHeader,
+  TableBody,
+  TableRow,
+  TableHead,
+  TableCell,
+} from '@/components/ui/table';
 
 export const HRAttendance: React.FC = () => {
   const navigate = useNavigate();
@@ -36,7 +50,12 @@ export const HRAttendance: React.FC = () => {
   const [loading, setLoading] = useState(true);
   const [showFpModal, setShowFpModal] = useState(false);
   const [fpText, setFpText] = useState('');
-  const [msg, setMsg] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
+  const setMsg = (next: { type: 'success' | 'error' | 'info' | 'warning'; text: string } | null) => {
+    if (!next) return;
+    if (next.type === 'success') toast.success(next.text);
+    else if (next.type === 'error') toast.error(next.text);
+    else toast(next.text);
+  };
   const [deleteTarget, setDeleteTarget] = useState<{ id: string; name: string; date: string } | null>(null);
   const [deleting, setDeleting] = useState(false);
   const [detailRecord, setDetailRecord] = useState<any>(null);
@@ -101,7 +120,7 @@ export const HRAttendance: React.FC = () => {
       .filter(Boolean);
 
     if (logs.length === 0) {
-      alert(tr('Format log fingerprint tidak valid. Contoh per baris: EMP001,2026-10-05,08:25:00,in', 'Invalid fingerprint log format. Example per line: EMP001,2026-10-05,08:25:00,in'));
+      toast.error(tr('Format log fingerprint tidak valid. Contoh per baris: EMP001,2026-10-05,08:25:00,in', 'Invalid fingerprint log format. Example per line: EMP001,2026-10-05,08:25:00,in'));
       return;
     }
 
@@ -137,19 +156,19 @@ export const HRAttendance: React.FC = () => {
   const statusBadge = (status: string, lateMins: number) => {
     switch (status) {
       case 'present':
-        return <span className="bg-emerald-100 text-emerald-800 text-[10px] font-bold px-2 py-0.5 rounded">{t.attendance.presentOnTime}</span>;
+        return <Badge variant="success" className="text-[10px]">{t.attendance.presentOnTime}</Badge>;
       case 'late':
-        return <span className="bg-amber-100 text-amber-800 text-[10px] font-bold px-2 py-0.5 rounded">{t.attendance.late} {lateMins}m</span>;
+        return <Badge variant="warning" className="text-[10px]">{t.attendance.late} {lateMins}m</Badge>;
       case 'on_leave':
-        return <span className="bg-blue-100 text-blue-800 text-[10px] font-bold px-2 py-0.5 rounded">{t.attendance.onLeave}</span>;
+        return <Badge variant="info" className="text-[10px]">{t.attendance.onLeave}</Badge>;
       case 'sick':
-        return <span className="bg-indigo-100 text-indigo-800 text-[10px] font-bold px-2 py-0.5 rounded">{t.attendance.sick}</span>;
+        return <Badge variant="secondary" className="border-transparent bg-indigo-100 text-indigo-800 dark:bg-indigo-950/60 dark:text-indigo-300 text-[10px]">{t.attendance.sick}</Badge>;
       case 'absent':
-        return <span className="bg-rose-100 text-rose-800 text-[10px] font-bold px-2 py-0.5 rounded">{t.attendance.absent}</span>;
+        return <Badge variant="destructive" className="text-[10px]">{t.attendance.absent}</Badge>;
       case 'early_leave':
-        return <span className="bg-violet-100 text-violet-800 text-[10px] font-bold px-2 py-0.5 rounded">{t.attendance.earlyLeave}</span>;
+        return <Badge variant="secondary" className="border-transparent bg-violet-100 text-violet-800 dark:bg-violet-950/60 dark:text-violet-300 text-[10px]">{t.attendance.earlyLeave}</Badge>;
       default:
-        return <span className="bg-slate-100 text-slate-700 text-[10px] font-bold px-2 py-0.5 rounded">{status}</span>;
+        return <Badge variant="secondary" className="text-[10px]">{status}</Badge>;
     }
   };
 
@@ -189,23 +208,25 @@ export const HRAttendance: React.FC = () => {
   return (
     <div className="space-y-6">
       {/* Breadcrumb Navigation */}
-      <div className="flex items-center gap-2 text-xs text-slate-500">
-        <button
+      <div className="flex items-center gap-2 text-xs text-muted-foreground">
+        <Button
           type="button"
+          variant="ghost"
+          size="sm"
           onClick={() => navigate('/')}
-          className="inline-flex items-center gap-1 text-slate-600 hover:text-slate-900 font-medium transition cursor-pointer"
+          className="h-auto px-1.5 py-0.5 text-xs text-muted-foreground hover:text-foreground"
         >
           <ArrowLeft size={13} />
           <span>{t.nav.dashboard}</span>
-        </button>
-        <span className="text-slate-300">/</span>
-        <span className="font-semibold text-slate-800">{t.attendance.title}</span>
+        </Button>
+        <span className="text-border">/</span>
+        <span className="font-semibold text-foreground">{t.attendance.title}</span>
       </div>
 
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div>
-          <h1 className="text-xl font-bold text-slate-900 tracking-tight">{t.attendance.title}</h1>
-          <p className="text-xs text-slate-500 mt-0.5">
+          <h1 className="text-xl font-bold text-foreground tracking-tight">{t.attendance.title}</h1>
+          <p className="text-xs text-muted-foreground mt-0.5">
             {t.attendance.subtitle}
           </p>
         </div>
@@ -217,18 +238,6 @@ export const HRAttendance: React.FC = () => {
           </Button>
         </div>
       </div>
-
-      {msg && (
-        <div
-          className={`p-4 rounded-2xl text-xs flex items-center gap-2 shadow-2xs ${
-            msg.type === 'success' ? 'bg-emerald-50 text-emerald-800 border border-emerald-200' : 'bg-rose-50 text-rose-800 border border-rose-200'
-          }`}
-        >
-          {msg.type === 'success' ? <CheckCircle2 size={16} /> : <AlertCircle size={16} />}
-          <span className="flex-1 font-medium">{msg.text}</span>
-          <button onClick={() => setMsg(null)}>✕</button>
-        </div>
-      )}
 
       {/* Tabs */}
       <Tabs value={activeTab} onValueChange={(v) => setActiveTab(v as any)}>
@@ -258,12 +267,11 @@ export const HRAttendance: React.FC = () => {
       {activeTab === 'visits' && (
         <div className="space-y-4">
           <div className="flex items-center gap-2">
-            <span className="text-xs font-semibold text-slate-700">{tr('Pilih Tanggal:', 'Select Date:')}</span>
-            <input
-              type="date"
+            <Label className="text-xs font-semibold text-foreground">{tr('Pilih Tanggal:', 'Select Date:')}</Label>
+            <DatePicker
               value={selectedDate}
-              onChange={(e) => setSelectedDate(e.target.value)}
-              className="text-xs border border-slate-300 rounded-xl px-3 py-1.5 bg-white font-medium shadow-2xs"
+              onChange={setSelectedDate}
+              className="w-44"
             />
           </div>
           <Card>
@@ -281,8 +289,8 @@ export const HRAttendance: React.FC = () => {
                     sortValue: (v) => v.full_name || '',
                     cell: (v) => (
                       <div>
-                        <div className="font-semibold text-zinc-900">{v.full_name}</div>
-                        <div className="text-[11px] text-zinc-400">{v.nik} · {v.department_name || '-'}</div>
+                        <div className="font-semibold text-foreground">{v.full_name}</div>
+                        <div className="text-[11px] text-muted-foreground">{v.nik} · {v.department_name || '-'}</div>
                       </div>
                     ),
                   },
@@ -292,8 +300,8 @@ export const HRAttendance: React.FC = () => {
                     sortValue: (v) => v.client_name || '',
                     cell: (v) => (
                       <div>
-                        <div className="font-semibold text-zinc-800">{v.client_name}</div>
-                        {v.company_name && <div className="text-[11px] text-zinc-500">{v.company_name}</div>}
+                        <div className="font-semibold text-foreground">{v.client_name}</div>
+                        {v.company_name && <div className="text-[11px] text-muted-foreground">{v.company_name}</div>}
                       </div>
                     ),
                   },
@@ -314,8 +322,8 @@ export const HRAttendance: React.FC = () => {
                     header: tr('Tujuan & Catatan', 'Purpose & Notes'),
                     cell: (v) => (
                       <div className="max-w-xs">
-                        {v.purpose && <div className="font-medium text-zinc-800">{v.purpose}</div>}
-                        {v.notes && <div className="text-[11px] text-zinc-500">{v.notes}</div>}
+                        {v.purpose && <div className="font-medium text-foreground">{v.purpose}</div>}
+                        {v.notes && <div className="text-[11px] text-muted-foreground">{v.notes}</div>}
                       </div>
                     ),
                   },
@@ -328,13 +336,13 @@ export const HRAttendance: React.FC = () => {
                           href={`https://www.google.com/maps?q=${v.check_in_lat},${v.check_in_lng}`}
                           target="_blank"
                           rel="noreferrer"
-                          className="inline-flex items-center gap-1 rounded-md bg-blue-50 px-2 py-1 font-mono text-[10px] font-semibold text-blue-700 hover:bg-blue-100"
+                          className="inline-flex items-center gap-1 rounded-md bg-blue-50 px-2 py-1 font-mono text-[10px] font-semibold text-blue-700 hover:bg-blue-100 dark:bg-blue-950/50 dark:text-blue-300 dark:hover:bg-blue-950/80"
                         >
                           <MapPin size={11} />
                           {Number(v.check_in_lat).toFixed(4)}, {Number(v.check_in_lng).toFixed(4)}
                         </a>
                       ) : (
-                        <span className="text-zinc-400">-</span>
+                        <span className="text-muted-foreground">-</span>
                       ),
                   },
                 ]}
@@ -348,83 +356,75 @@ export const HRAttendance: React.FC = () => {
         <div className="space-y-4">
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-2">
-              <span className="text-xs font-semibold text-slate-700">{tr('Pilih Tanggal:', 'Select Date:')}</span>
-              <input
-                type="date"
+              <Label className="text-xs font-semibold text-foreground">{tr('Pilih Tanggal:', 'Select Date:')}</Label>
+              <DatePicker
                 value={selectedDate}
-                onChange={(e) => setSelectedDate(e.target.value)}
-                className="text-xs border border-slate-300 rounded-xl px-3 py-1.5 bg-white font-medium shadow-2xs"
+                onChange={setSelectedDate}
+                className="w-44"
               />
             </div>
           </div>
 
-          <div className="bg-white rounded-3xl border border-slate-200/80 shadow-2xs overflow-hidden">
-            <div className="overflow-x-auto">
-              <table className="w-full text-left text-xs text-slate-600">
-                <thead className="bg-slate-50 text-[11px] uppercase tracking-wider text-slate-500 border-b border-slate-200">
-                  <tr>
-                    <th className="py-3 px-4 font-bold">{tr('Karyawan', 'Employee')}</th>
-                    <th className="py-3 px-4 font-bold">{tr('Masuk / Pulang', 'In / Out')}</th>
-                    <th className="py-3 px-4 font-bold">{tr('Status', 'Status')}</th>
-                    <th className="py-3 px-4 font-bold">{tr('Lokasi & Jarak', 'Location & Distance')}</th>
-                    <th className="py-3 px-4 font-bold">{tr('Bukti', 'Evidence')}</th>
-                    <th className="py-3 px-4 font-bold">{tr('Sumber', 'Source')}</th>
-                    <th className="py-3 px-4 font-bold text-right">{tr('Aksi', 'Action')}</th>
-                  </tr>
-                </thead>
-                {loading ? (
-                  <TableSkeleton rows={6} columns={7} />
-                ) : (
-                <tbody className="divide-y divide-slate-100">
+          <Card className="overflow-hidden">
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead>{tr('Karyawan', 'Employee')}</TableHead>
+                  <TableHead>{tr('Masuk / Pulang', 'In / Out')}</TableHead>
+                  <TableHead>{tr('Status', 'Status')}</TableHead>
+                  <TableHead>{tr('Lokasi & Jarak', 'Location & Distance')}</TableHead>
+                  <TableHead>{tr('Bukti', 'Evidence')}</TableHead>
+                  <TableHead>{tr('Sumber', 'Source')}</TableHead>
+                  <TableHead className="text-right">{tr('Aksi', 'Action')}</TableHead>
+                </TableRow>
+              </TableHeader>
+              {loading ? (
+                <TableSkeleton rows={6} columns={7} />
+              ) : (
+                <TableBody>
                   {(todayData.records || []).map((r: any) => {
                     const outOfGeofence =
                       r.clock_in_status === 'out_of_geofence' || r.clock_out_status === 'out_of_geofence';
                     const hasLocation = r.clock_in_lat !== null && r.clock_in_lat !== undefined && r.attendance_id;
                     return (
-                      <tr key={r.employee_id} className="align-top hover:bg-slate-50/80">
-                        <td className="py-3 px-4">
-                          <div className="font-bold text-slate-900">{r.full_name}</div>
-                          <div className="font-mono text-[10px] text-slate-400">
+                      <TableRow key={r.employee_id} className="align-top">
+                        <TableCell>
+                          <div className="font-bold text-foreground">{r.full_name}</div>
+                          <div className="font-mono text-[10px] text-muted-foreground">
                             {r.nik} · {r.department_name || '-'}
                           </div>
-                        </td>
-                        <td className="whitespace-nowrap py-3 px-4">
-                          <div className="font-mono font-semibold text-slate-800">
+                        </TableCell>
+                        <TableCell className="whitespace-nowrap">
+                          <div className="font-mono font-semibold text-foreground">
                             {r.clock_in_time || '--:--'}
                           </div>
-                          <div className="font-mono text-[11px] text-slate-400">
+                          <div className="font-mono text-[11px] text-muted-foreground">
                             {r.clock_out_time || '--:--'}
                           </div>
-                        </td>
-                        <td className="py-3 px-4">
+                        </TableCell>
+                        <TableCell>
                           <div className="flex flex-col items-start gap-1">
                             {statusBadge(r.status, r.late_minutes)}
                             {r.late_minutes > 0 && (
-                              <span className="text-[10px] font-medium text-amber-700">
+                              <span className="text-[10px] font-medium text-amber-600 dark:text-amber-400">
                                 +{r.late_minutes} {tr('menit', 'min')}
                               </span>
                             )}
                           </div>
-                        </td>
-                        <td className="py-3 px-4">
+                        </TableCell>
+                        <TableCell>
                           {hasLocation ? (
-                            <div
-                              className={`inline-flex items-center gap-1 rounded px-1.5 py-0.5 text-[10px] font-bold ${
-                                outOfGeofence
-                                  ? 'bg-amber-100 text-amber-800'
-                                  : 'bg-emerald-100 text-emerald-800'
-                              }`}
-                            >
+                            <Badge variant={outOfGeofence ? 'warning' : 'success'} className="gap-1 text-[10px]">
                               <MapPin size={11} />
                               {outOfGeofence
                                 ? tr('Di luar geofence', 'Outside geofence')
                                 : tr('Dalam geofence', 'Inside geofence')}
-                            </div>
+                            </Badge>
                           ) : (
-                            <span className="text-slate-300">-</span>
+                            <span className="text-muted-foreground/50">-</span>
                           )}
-                        </td>
-                        <td className="py-3 px-4">
+                        </TableCell>
+                        <TableCell>
                           {r.attendance_id && (r.clock_in_photo_key || r.clock_out_photo_key) ? (
                             <div className="flex items-center gap-1">
                               {r.clock_in_photo_key && (
@@ -432,7 +432,7 @@ export const HRAttendance: React.FC = () => {
                                   href={`/api/attendance/${r.attendance_id}/photo?type=in&token=${getToken()}`}
                                   target="_blank"
                                   rel="noreferrer"
-                                  className="inline-flex items-center gap-1 rounded-lg bg-blue-50 px-2 py-1 text-[10px] font-bold text-blue-700 hover:bg-blue-100"
+                                  className="inline-flex items-center gap-1 rounded-lg bg-blue-50 px-2 py-1 text-[10px] font-bold text-blue-700 hover:bg-blue-100 dark:bg-blue-950/50 dark:text-blue-300 dark:hover:bg-blue-950/80"
                                 >
                                   <ImageIcon size={11} />
                                   {tr('Masuk', 'In')}
@@ -443,7 +443,7 @@ export const HRAttendance: React.FC = () => {
                                   href={`/api/attendance/${r.attendance_id}/photo?type=out&token=${getToken()}`}
                                   target="_blank"
                                   rel="noreferrer"
-                                  className="inline-flex items-center gap-1 rounded-lg bg-amber-50 px-2 py-1 text-[10px] font-bold text-amber-700 hover:bg-amber-100"
+                                  className="inline-flex items-center gap-1 rounded-lg bg-amber-50 px-2 py-1 text-[10px] font-bold text-amber-700 hover:bg-amber-100 dark:bg-amber-950/50 dark:text-amber-300 dark:hover:bg-amber-950/80"
                                 >
                                   <ImageIcon size={11} />
                                   {tr('Pulang', 'Out')}
@@ -451,33 +451,37 @@ export const HRAttendance: React.FC = () => {
                               )}
                             </div>
                           ) : (
-                            <span className="text-[10px] text-slate-400">{tr('Tanpa foto', 'No photo')}</span>
+                            <span className="text-[10px] text-muted-foreground">{tr('Tanpa foto', 'No photo')}</span>
                           )}
-                        </td>
-                        <td className="py-3 px-4">
-                          <div className="inline-flex items-center gap-1 text-[10px] font-semibold text-slate-600">
+                        </TableCell>
+                        <TableCell>
+                          <div className="inline-flex items-center gap-1 text-[10px] font-semibold text-muted-foreground">
                             {r.source === 'fingerprint' ? <ScanLine size={12} /> : <Smartphone size={12} />}
                             {sourceLabel(r.source)}
                           </div>
                           {r.is_offline_sync === 1 && (
-                            <div className="mt-0.5 text-[10px] text-sky-600">{tr('Sinkron offline', 'Offline synced')}</div>
+                            <div className="mt-0.5 text-[10px] text-sky-600 dark:text-sky-400">{tr('Sinkron offline', 'Offline synced')}</div>
                           )}
-                        </td>
-                        <td className="py-3 px-4 text-right">
+                        </TableCell>
+                        <TableCell className="text-right">
                           <div className="flex items-center justify-end gap-1">
                             {r.attendance_id && (
-                              <button
+                              <Button
                                 type="button"
+                                variant="ghost"
+                                size="sm"
                                 onClick={() => setDetailRecord({ ...r, date: selectedDate })}
-                                className="rounded-lg px-2 py-1 text-[10px] font-semibold text-slate-600 hover:bg-slate-100"
+                                className="h-7 px-2 text-[11px]"
                                 title={tr('Lihat detail presensi', 'View attendance detail')}
                               >
                                 {tr('Detail', 'Detail')}
-                              </button>
+                              </Button>
                             )}
                             {r.attendance_id ? (
-                              <button
+                              <Button
                                 type="button"
+                                variant="ghost"
+                                size="icon"
                                 onClick={() =>
                                   setDeleteTarget({
                                     id: r.attendance_id,
@@ -485,31 +489,30 @@ export const HRAttendance: React.FC = () => {
                                     date: selectedDate,
                                   })
                                 }
-                                className="rounded-lg p-1.5 text-slate-400 transition hover:bg-rose-50 hover:text-rose-600"
+                                className="h-7 w-7 text-muted-foreground hover:bg-rose-50 hover:text-rose-600 dark:hover:bg-rose-950/50"
                                 title={tr('Hapus Presensi', 'Delete Attendance')}
                               >
                                 <Trash2 size={15} />
-                              </button>
+                              </Button>
                             ) : (
-                              <span className="text-xs text-slate-300">-</span>
+                              <span className="text-xs text-muted-foreground/50">-</span>
                             )}
                           </div>
-                        </td>
-                      </tr>
+                        </TableCell>
+                      </TableRow>
                     );
                   })}
                   {!(todayData.records || []).length && (
-                    <tr>
-                      <td colSpan={7} className="py-10 text-center text-xs text-slate-400">
+                    <TableRow>
+                      <TableCell colSpan={7} className="py-10 text-center text-xs text-muted-foreground">
                         {tr('Belum ada data presensi pada tanggal ini.', 'No attendance data for this date.')}
-                      </td>
-                    </tr>
+                      </TableCell>
+                    </TableRow>
                   )}
-                </tbody>
-                )}
-              </table>
-            </div>
-          </div>
+                </TableBody>
+              )}
+            </Table>
+          </Card>
         </div>
       )}
 
@@ -532,7 +535,7 @@ export const HRAttendance: React.FC = () => {
                     id: 'employee',
                     header: tr('Karyawan', 'Employee'),
                     sortValue: (c) => c.full_name || '',
-                    cell: (c) => <span className="font-semibold text-slate-900">{c.full_name}</span>,
+                    cell: (c) => <span className="font-semibold text-foreground">{c.full_name}</span>,
                   },
                   {
                     id: 'date',
@@ -552,7 +555,7 @@ export const HRAttendance: React.FC = () => {
                   {
                     id: 'reason',
                     header: tr('Alasan', 'Reason'),
-                    cell: (c) => <span className="italic text-slate-600 max-w-xs block truncate">{c.reason}</span>,
+                    cell: (c) => <span className="italic text-muted-foreground max-w-xs block truncate">{c.reason}</span>,
                   },
                   {
                     id: 'status',
@@ -578,7 +581,7 @@ export const HRAttendance: React.FC = () => {
                         <div className="flex justify-end gap-1.5">
                           <Button
                             size="sm"
-                            className="h-7 px-2.5 text-xs bg-emerald-600 hover:bg-emerald-700"
+                            className="h-7 px-2.5 text-xs bg-emerald-600 hover:bg-emerald-700 text-white"
                             onClick={() => handleReviewCorrection(c.id, 'approved')}
                           >
                             {tr('Setujui', 'Approve')}
@@ -602,326 +605,308 @@ export const HRAttendance: React.FC = () => {
       )}
 
       {/* ATTENDANCE DETAIL MODAL */}
-      {detailRecord && (
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4"
-          onClick={(event) => {
-            if (event.target === event.currentTarget) setDetailRecord(null);
-          }}
-        >
-          <div className="flex max-h-[90vh] w-full max-w-lg flex-col overflow-hidden rounded-3xl bg-white shadow-2xl">
-            <div className="flex shrink-0 items-start justify-between gap-3 border-b border-slate-100 px-6 py-4">
-              <div>
-                <h3 className="text-base font-bold text-slate-900">{detailRecord.full_name}</h3>
-                <p className="text-[11px] text-slate-500">
+      <Dialog open={Boolean(detailRecord)} onOpenChange={(open) => !open && setDetailRecord(null)}>
+        <DialogContent className="max-w-lg p-0">
+          {detailRecord && (
+            <>
+              <DialogHeader>
+                <DialogTitle>{detailRecord.full_name}</DialogTitle>
+                <DialogDescription>
                   {detailRecord.nik} · {detailRecord.department_name || '-'} · {formatDate(detailRecord.date)}
-                </p>
-              </div>
-              <button
-                type="button"
-                onClick={() => setDetailRecord(null)}
-                className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-100 hover:text-slate-700"
-              >
-                <X size={18} />
-              </button>
-            </div>
+                </DialogDescription>
+              </DialogHeader>
 
-            <div className="min-h-0 flex-1 space-y-4 overflow-y-auto overscroll-contain px-6 py-4">
-
-            <div className="grid grid-cols-2 gap-2 text-xs">
-              <div className="rounded-xl bg-slate-50 p-3">
-                <div className="text-[10px] font-bold uppercase text-slate-400">{tr('Jam Masuk', 'Clock In')}</div>
-                <div className="mt-0.5 font-mono text-sm font-bold text-slate-900">{detailRecord.clock_in_time || '--:--'}</div>
-                <div className={`mt-1 inline-flex items-center gap-1 rounded px-1.5 py-0.5 text-[10px] font-bold ${
-                  detailRecord.clock_in_status === 'out_of_geofence'
-                    ? 'bg-amber-100 text-amber-800'
-                    : detailRecord.clock_in_status
-                    ? 'bg-emerald-100 text-emerald-800'
-                    : 'bg-slate-100 text-slate-500'
-                }`}>
-                  <MapPin size={11} />
-                  {detailRecord.clock_in_status === 'out_of_geofence'
-                    ? tr('Di luar geofence', 'Outside geofence')
-                    : detailRecord.clock_in_status
-                    ? tr('Dalam geofence', 'Inside geofence')
-                    : tr('Tidak ada data', 'No data')}
-                </div>
-                {formatDistance(detailRecord.clock_in_distance_meters) && (
-                  <div className="mt-1 text-[10px] text-slate-500">
-                    {tr('Jarak', 'Distance')}: {formatDistance(detailRecord.clock_in_distance_meters)}
-                  </div>
-                )}
-                {detailRecord.clock_in_geofence_reason && (
-                  <div className="mt-1 text-[10px] italic text-slate-600">"{detailRecord.clock_in_geofence_reason}"</div>
-                )}
-              </div>
-
-              <div className="rounded-xl bg-slate-50 p-3">
-                <div className="text-[10px] font-bold uppercase text-slate-400">{tr('Jam Pulang', 'Clock Out')}</div>
-                <div className="mt-0.5 font-mono text-sm font-bold text-slate-900">{detailRecord.clock_out_time || '--:--'}</div>
-                <div className={`mt-1 inline-flex items-center gap-1 rounded px-1.5 py-0.5 text-[10px] font-bold ${
-                  detailRecord.clock_out_status === 'out_of_geofence'
-                    ? 'bg-amber-100 text-amber-800'
-                    : detailRecord.clock_out_status
-                    ? 'bg-emerald-100 text-emerald-800'
-                    : 'bg-slate-100 text-slate-500'
-                }`}>
-                  <MapPin size={11} />
-                  {detailRecord.clock_out_status === 'out_of_geofence'
-                    ? tr('Di luar geofence', 'Outside geofence')
-                    : detailRecord.clock_out_status
-                    ? tr('Dalam geofence', 'Inside geofence')
-                    : tr('Tidak ada data', 'No data')}
-                </div>
-                {formatDistance(detailRecord.clock_out_distance_meters) && (
-                  <div className="mt-1 text-[10px] text-slate-500">
-                    {tr('Jarak', 'Distance')}: {formatDistance(detailRecord.clock_out_distance_meters)}
-                  </div>
-                )}
-                {detailRecord.clock_out_geofence_reason && (
-                  <div className="mt-1 text-[10px] italic text-slate-600">"{detailRecord.clock_out_geofence_reason}"</div>
-                )}
-              </div>
-            </div>
-
-            <div className="grid grid-cols-2 gap-2 text-xs">
-              <div className="rounded-xl border border-slate-200 p-3">
-                <div className="text-[10px] font-bold uppercase text-slate-400">{tr('Sumber', 'Source')}</div>
-                <div className="mt-1 inline-flex items-center gap-1 font-semibold text-slate-700">
-                  {detailRecord.source === 'fingerprint' ? <ScanLine size={13} /> : <Smartphone size={13} />}
-                  {sourceLabel(detailRecord.source)}
-                </div>
-              </div>
-              <div className="rounded-xl border border-slate-200 p-3">
-                <div className="text-[10px] font-bold uppercase text-slate-400">{tr('Geofence Kantor', 'Office Geofence')}</div>
-                <div className="mt-1 font-semibold text-slate-700">
-                  {detailRecord.branch_radius ? `${Math.round(Number(detailRecord.branch_radius))} m` : '-'}
-                  {detailRecord.branch_name ? ` · ${detailRecord.branch_name}` : ''}
-                </div>
-              </div>
-            </div>
-
-            {(detailRecord.clock_in_lat || detailRecord.clock_out_lat) && (
-              <div className="space-y-2">
-                <div className="flex items-center justify-between">
-                  <div className="text-[10px] font-bold uppercase text-slate-400">
-                    {tr('Peta Lokasi Presensi', 'Attendance Location Map')}
-                  </div>
-                  <div className="flex items-center gap-1 text-[10px] font-bold text-slate-600">
-                    <MapPin size={11} />
-                    {detailRecord.clock_in_distance_meters !== null && detailRecord.clock_in_distance_meters !== undefined
-                      ? `${formatDistance(detailRecord.clock_in_distance_meters)} ${tr('dari kantor', 'from office')}`
-                      : tr('Jarak tidak tercatat', 'Distance not recorded')}
-                  </div>
-                </div>
-                <LocationMap
-                  lat={Number(detailRecord.clock_out_lat || detailRecord.clock_in_lat)}
-                  lng={Number(detailRecord.clock_out_lng || detailRecord.clock_in_lng)}
-                  office={
-                    detailRecord.branch_lat && detailRecord.branch_lng
-                      ? {
-                          name: detailRecord.branch_name,
-                          latitude: Number(detailRecord.branch_lat),
-                          longitude: Number(detailRecord.branch_lng),
-                          radius_meters: Number(detailRecord.branch_radius || 150),
+              <div className="min-h-0 flex-1 space-y-4 overflow-y-auto overscroll-contain px-6 py-4">
+                <div className="grid grid-cols-2 gap-2 text-xs">
+                  <div className="rounded-xl bg-muted/40 border border-border p-3">
+                    <div className="text-[10px] font-bold uppercase text-muted-foreground">{tr('Jam Masuk', 'Clock In')}</div>
+                    <div className="mt-0.5 font-mono text-sm font-bold text-foreground">{detailRecord.clock_in_time || '--:--'}</div>
+                    <div className="mt-1">
+                      <Badge
+                        variant={
+                          detailRecord.clock_in_status === 'out_of_geofence'
+                            ? 'warning'
+                            : detailRecord.clock_in_status
+                              ? 'success'
+                              : 'secondary'
                         }
-                      : null
-                  }
-                  className="h-56 w-full overflow-hidden rounded-xl border border-slate-200"
-                />
-                <div className="flex flex-wrap items-center gap-2 text-[10px] text-slate-500">
-                  <span className="inline-flex items-center gap-1">
-                    <span className="h-2.5 w-2.5 rounded-full bg-blue-600" />
-                    {tr('Lokasi presensi', 'Attendance point')}
-                  </span>
-                  {detailRecord.branch_lat && (
-                    <span className="inline-flex items-center gap-1">
-                      <span className="h-2.5 w-2.5 rounded-sm bg-blue-700" />
-                      {detailRecord.branch_name || tr('Kantor', 'Office')}
-                      {detailRecord.branch_radius ? ` (${Math.round(Number(detailRecord.branch_radius))} m)` : ''}
-                    </span>
-                  )}
-                </div>
-              </div>
-            )}
-
-            {(detailRecord.clock_in_lat || detailRecord.clock_out_lat) && (
-              <div className="rounded-xl border border-slate-200 p-3 text-xs">
-                <div className="text-[10px] font-bold uppercase text-slate-400">{tr('Koordinat GPS', 'GPS Coordinates')}</div>
-                <div className="mt-1 flex flex-wrap items-center gap-2">
-                  {detailRecord.clock_in_lat && detailRecord.clock_in_lng && (
-                    <a
-                      href={`https://www.google.com/maps?q=${detailRecord.clock_in_lat},${detailRecord.clock_in_lng}`}
-                      target="_blank"
-                      rel="noreferrer"
-                      className="inline-flex items-center gap-1 rounded-lg bg-blue-50 px-2 py-1 font-mono text-[10px] font-bold text-blue-700 hover:bg-blue-100"
-                    >
-                      <MapPin size={11} />
-                      {tr('Masuk', 'In')}: {Number(detailRecord.clock_in_lat).toFixed(5)}, {Number(detailRecord.clock_in_lng).toFixed(5)}
-                    </a>
-                  )}
-                  {detailRecord.clock_out_lat && detailRecord.clock_out_lng && (
-                    <a
-                      href={`https://www.google.com/maps?q=${detailRecord.clock_out_lat},${detailRecord.clock_out_lng}`}
-                      target="_blank"
-                      rel="noreferrer"
-                      className="inline-flex items-center gap-1 rounded-lg bg-amber-50 px-2 py-1 font-mono text-[10px] font-bold text-amber-700 hover:bg-amber-100"
-                    >
-                      <MapPin size={11} />
-                      {tr('Pulang', 'Out')}: {Number(detailRecord.clock_out_lat).toFixed(5)}, {Number(detailRecord.clock_out_lng).toFixed(5)}
-                    </a>
-                  )}
-                </div>
-              </div>
-            )}
-
-            <div>
-              <div className="mb-2 text-[10px] font-bold uppercase text-slate-400">{tr('Bukti Selfie', 'Selfie Evidence')}</div>
-              <div className="grid grid-cols-2 gap-2">
-                {detailRecord.clock_in_photo_key ? (
-                  <a
-                    href={`/api/attendance/${detailRecord.attendance_id}/photo?type=in&token=${getToken()}`}
-                    target="_blank"
-                    rel="noreferrer"
-                    className="overflow-hidden rounded-xl border border-slate-200"
-                  >
-                    <img
-                      src={`/api/attendance/${detailRecord.attendance_id}/photo?type=in&token=${getToken()}`}
-                      alt={tr('Foto masuk', 'Clock in photo')}
-                      className="h-32 w-full object-cover"
-                    />
-                    <div className="bg-slate-50 px-2 py-1 text-[10px] font-semibold text-slate-600">
-                      {tr('Foto Masuk', 'Clock In Photo')}
+                        className="gap-1 text-[10px]"
+                      >
+                        <MapPin size={11} />
+                        {detailRecord.clock_in_status === 'out_of_geofence'
+                          ? tr('Di luar geofence', 'Outside geofence')
+                          : detailRecord.clock_in_status
+                            ? tr('Dalam geofence', 'Inside geofence')
+                            : tr('Tidak ada data', 'No data')}
+                      </Badge>
                     </div>
-                  </a>
-                ) : (
-                  <div className="flex h-32 items-center justify-center rounded-xl bg-slate-50 text-[10px] text-slate-400">
-                    {tr('Tidak ada foto masuk', 'No clock-in photo')}
+                    {formatDistance(detailRecord.clock_in_distance_meters) && (
+                      <div className="mt-1 text-[10px] text-muted-foreground">
+                        {tr('Jarak', 'Distance')}: {formatDistance(detailRecord.clock_in_distance_meters)}
+                      </div>
+                    )}
+                    {detailRecord.clock_in_geofence_reason && (
+                      <div className="mt-1 text-[10px] italic text-muted-foreground">"{detailRecord.clock_in_geofence_reason}"</div>
+                    )}
+                  </div>
+
+                  <div className="rounded-xl bg-muted/40 border border-border p-3">
+                    <div className="text-[10px] font-bold uppercase text-muted-foreground">{tr('Jam Pulang', 'Clock Out')}</div>
+                    <div className="mt-0.5 font-mono text-sm font-bold text-foreground">{detailRecord.clock_out_time || '--:--'}</div>
+                    <div className="mt-1">
+                      <Badge
+                        variant={
+                          detailRecord.clock_out_status === 'out_of_geofence'
+                            ? 'warning'
+                            : detailRecord.clock_out_status
+                              ? 'success'
+                              : 'secondary'
+                        }
+                        className="gap-1 text-[10px]"
+                      >
+                        <MapPin size={11} />
+                        {detailRecord.clock_out_status === 'out_of_geofence'
+                          ? tr('Di luar geofence', 'Outside geofence')
+                          : detailRecord.clock_out_status
+                            ? tr('Dalam geofence', 'Inside geofence')
+                            : tr('Tidak ada data', 'No data')}
+                      </Badge>
+                    </div>
+                    {formatDistance(detailRecord.clock_out_distance_meters) && (
+                      <div className="mt-1 text-[10px] text-muted-foreground">
+                        {tr('Jarak', 'Distance')}: {formatDistance(detailRecord.clock_out_distance_meters)}
+                      </div>
+                    )}
+                    {detailRecord.clock_out_geofence_reason && (
+                      <div className="mt-1 text-[10px] italic text-muted-foreground">"{detailRecord.clock_out_geofence_reason}"</div>
+                    )}
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-2 gap-2 text-xs">
+                  <div className="rounded-xl border border-border p-3">
+                    <div className="text-[10px] font-bold uppercase text-muted-foreground">{tr('Sumber', 'Source')}</div>
+                    <div className="mt-1 inline-flex items-center gap-1 font-semibold text-foreground">
+                      {detailRecord.source === 'fingerprint' ? <ScanLine size={13} /> : <Smartphone size={13} />}
+                      {sourceLabel(detailRecord.source)}
+                    </div>
+                  </div>
+                  <div className="rounded-xl border border-border p-3">
+                    <div className="text-[10px] font-bold uppercase text-muted-foreground">{tr('Geofence Kantor', 'Office Geofence')}</div>
+                    <div className="mt-1 font-semibold text-foreground">
+                      {detailRecord.branch_radius ? `${Math.round(Number(detailRecord.branch_radius))} m` : '-'}
+                      {detailRecord.branch_name ? ` · ${detailRecord.branch_name}` : ''}
+                    </div>
+                  </div>
+                </div>
+
+                {(detailRecord.clock_in_lat || detailRecord.clock_out_lat) && (
+                  <div className="space-y-2">
+                    <div className="flex items-center justify-between">
+                      <div className="text-[10px] font-bold uppercase text-muted-foreground">
+                        {tr('Peta Lokasi Presensi', 'Attendance Location Map')}
+                      </div>
+                      <div className="flex items-center gap-1 text-[10px] font-bold text-muted-foreground">
+                        <MapPin size={11} />
+                        {detailRecord.clock_in_distance_meters !== null && detailRecord.clock_in_distance_meters !== undefined
+                          ? `${formatDistance(detailRecord.clock_in_distance_meters)} ${tr('dari kantor', 'from office')}`
+                          : tr('Jarak tidak tercatat', 'Distance not recorded')}
+                      </div>
+                    </div>
+                    <LocationMap
+                      lat={Number(detailRecord.clock_out_lat || detailRecord.clock_in_lat)}
+                      lng={Number(detailRecord.clock_out_lng || detailRecord.clock_in_lng)}
+                      office={
+                        detailRecord.branch_lat && detailRecord.branch_lng
+                          ? {
+                              name: detailRecord.branch_name,
+                              latitude: Number(detailRecord.branch_lat),
+                              longitude: Number(detailRecord.branch_lng),
+                              radius_meters: Number(detailRecord.branch_radius || 150),
+                            }
+                          : null
+                      }
+                      className="h-56 w-full overflow-hidden rounded-xl border border-border"
+                    />
+                    <div className="flex flex-wrap items-center gap-2 text-[10px] text-muted-foreground">
+                      <span className="inline-flex items-center gap-1">
+                        <span className="h-2.5 w-2.5 rounded-full bg-blue-600" />
+                        {tr('Lokasi presensi', 'Attendance point')}
+                      </span>
+                      {detailRecord.branch_lat && (
+                        <span className="inline-flex items-center gap-1">
+                          <span className="h-2.5 w-2.5 rounded-sm bg-blue-700" />
+                          {detailRecord.branch_name || tr('Kantor', 'Office')}
+                          {detailRecord.branch_radius ? ` (${Math.round(Number(detailRecord.branch_radius))} m)` : ''}
+                        </span>
+                      )}
+                    </div>
                   </div>
                 )}
-                {detailRecord.clock_out_photo_key ? (
-                  <a
-                    href={`/api/attendance/${detailRecord.attendance_id}/photo?type=out&token=${getToken()}`}
-                    target="_blank"
-                    rel="noreferrer"
-                    className="overflow-hidden rounded-xl border border-slate-200"
-                  >
-                    <img
-                      src={`/api/attendance/${detailRecord.attendance_id}/photo?type=out&token=${getToken()}`}
-                      alt={tr('Foto pulang', 'Clock out photo')}
-                      className="h-32 w-full object-cover"
-                    />
-                    <div className="bg-slate-50 px-2 py-1 text-[10px] font-semibold text-slate-600">
-                      {tr('Foto Pulang', 'Clock Out Photo')}
+
+                {(detailRecord.clock_in_lat || detailRecord.clock_out_lat) && (
+                  <div className="rounded-xl border border-border p-3 text-xs">
+                    <div className="text-[10px] font-bold uppercase text-muted-foreground">{tr('Koordinat GPS', 'GPS Coordinates')}</div>
+                    <div className="mt-1 flex flex-wrap items-center gap-2">
+                      {detailRecord.clock_in_lat && detailRecord.clock_in_lng && (
+                        <a
+                          href={`https://www.google.com/maps?q=${detailRecord.clock_in_lat},${detailRecord.clock_in_lng}`}
+                          target="_blank"
+                          rel="noreferrer"
+                          className="inline-flex items-center gap-1 rounded-lg bg-blue-50 px-2 py-1 font-mono text-[10px] font-bold text-blue-700 hover:bg-blue-100 dark:bg-blue-950/50 dark:text-blue-300 dark:hover:bg-blue-950/80"
+                        >
+                          <MapPin size={11} />
+                          {tr('Masuk', 'In')}: {Number(detailRecord.clock_in_lat).toFixed(5)}, {Number(detailRecord.clock_in_lng).toFixed(5)}
+                        </a>
+                      )}
+                      {detailRecord.clock_out_lat && detailRecord.clock_out_lng && (
+                        <a
+                          href={`https://www.google.com/maps?q=${detailRecord.clock_out_lat},${detailRecord.clock_out_lng}`}
+                          target="_blank"
+                          rel="noreferrer"
+                          className="inline-flex items-center gap-1 rounded-lg bg-amber-50 px-2 py-1 font-mono text-[10px] font-bold text-amber-700 hover:bg-amber-100 dark:bg-amber-950/50 dark:text-amber-300 dark:hover:bg-amber-950/80"
+                        >
+                          <MapPin size={11} />
+                          {tr('Pulang', 'Out')}: {Number(detailRecord.clock_out_lat).toFixed(5)}, {Number(detailRecord.clock_out_lng).toFixed(5)}
+                        </a>
+                      )}
                     </div>
-                  </a>
-                ) : (
-                  <div className="flex h-32 items-center justify-center rounded-xl bg-slate-50 text-[10px] text-slate-400">
-                    {tr('Tidak ada foto pulang', 'No clock-out photo')}
                   </div>
                 )}
+
+                <div>
+                  <div className="mb-2 text-[10px] font-bold uppercase text-muted-foreground">{tr('Bukti Selfie', 'Selfie Evidence')}</div>
+                  <div className="grid grid-cols-2 gap-2">
+                    {detailRecord.clock_in_photo_key ? (
+                      <a
+                        href={`/api/attendance/${detailRecord.attendance_id}/photo?type=in&token=${getToken()}`}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="overflow-hidden rounded-xl border border-border"
+                      >
+                        <img
+                          src={`/api/attendance/${detailRecord.attendance_id}/photo?type=in&token=${getToken()}`}
+                          alt={tr('Foto masuk', 'Clock in photo')}
+                          className="h-32 w-full object-cover"
+                        />
+                        <div className="bg-muted/40 px-2 py-1 text-[10px] font-semibold text-muted-foreground">
+                          {tr('Foto Masuk', 'Clock In Photo')}
+                        </div>
+                      </a>
+                    ) : (
+                      <div className="flex h-32 items-center justify-center rounded-xl bg-muted/40 text-[10px] text-muted-foreground">
+                        {tr('Tidak ada foto masuk', 'No clock-in photo')}
+                      </div>
+                    )}
+                    {detailRecord.clock_out_photo_key ? (
+                      <a
+                        href={`/api/attendance/${detailRecord.attendance_id}/photo?type=out&token=${getToken()}`}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="overflow-hidden rounded-xl border border-border"
+                      >
+                        <img
+                          src={`/api/attendance/${detailRecord.attendance_id}/photo?type=out&token=${getToken()}`}
+                          alt={tr('Foto pulang', 'Clock out photo')}
+                          className="h-32 w-full object-cover"
+                        />
+                        <div className="bg-muted/40 px-2 py-1 text-[10px] font-semibold text-muted-foreground">
+                          {tr('Foto Pulang', 'Clock Out Photo')}
+                        </div>
+                      </a>
+                    ) : (
+                      <div className="flex h-32 items-center justify-center rounded-xl bg-muted/40 text-[10px] text-muted-foreground">
+                        {tr('Tidak ada foto pulang', 'No clock-out photo')}
+                      </div>
+                    )}
+                  </div>
+                </div>
               </div>
-            </div>
 
-            </div>
-
-            <div className="flex shrink-0 justify-end border-t border-slate-100 bg-white px-6 py-3.5">
-              <button
-                type="button"
-                onClick={() => setDetailRecord(null)}
-                className="rounded-xl bg-slate-900 px-5 py-2 text-xs font-bold text-white hover:bg-slate-800"
-              >
-                {tr('Tutup', 'Close')}
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
+              <DialogFooter className="bg-muted/30">
+                <Button type="button" onClick={() => setDetailRecord(null)}>
+                  {tr('Tutup', 'Close')}
+                </Button>
+              </DialogFooter>
+            </>
+          )}
+        </DialogContent>
+      </Dialog>
 
       {/* FINGERPRINT MODAL */}
-      {showFpModal && (
-        <div
-          className="fixed inset-0 z-50 bg-black/60 flex items-center justify-center p-4"
-          onClick={(event) => {
-            if (event.target === event.currentTarget) setShowFpModal(false);
-          }}
-        >
-          <div className="bg-white rounded-3xl max-w-md w-full p-6 shadow-2xl space-y-4">
-            <h3 className="font-bold text-base text-slate-900">{tr('Import Log Mesin Fingerprint (CSV)', 'Import Fingerprint Machine Log (CSV)')}</h3>
-            <p className="text-xs text-slate-500">
+      <Dialog open={showFpModal} onOpenChange={setShowFpModal}>
+        <DialogContent className="max-w-md p-0">
+          <DialogHeader>
+            <DialogTitle>{tr('Import Log Mesin Fingerprint (CSV)', 'Import Fingerprint Machine Log (CSV)')}</DialogTitle>
+            <DialogDescription>
               {tr('Format:', 'Format:')} <code>NIK,YYYY-MM-DD,HH:MM:SS,in/out</code> {tr('per baris.', 'per line.')}
-            </p>
-            <textarea
+            </DialogDescription>
+          </DialogHeader>
+          <div className="px-6 py-4">
+            <Textarea
               rows={6}
               value={fpText}
               onChange={(e) => setFpText(e.target.value)}
               placeholder={"EMP001,2026-10-05,08:25:00,in\nEMP002,2026-10-05,08:35:00,in\nEMP001,2026-10-05,17:35:00,out"}
-              className="w-full p-3 border border-slate-300 rounded-xl font-mono text-xs"
+              className="font-mono text-xs"
             />
-            <div className="flex justify-end gap-2">
-              <button
-                type="button"
-                onClick={() => setShowFpModal(false)}
-                className="px-4 py-2 text-slate-600 font-semibold rounded-xl hover:bg-slate-100 text-xs"
-              >
-                {tr('Batal', 'Cancel')}
-              </button>
-              <button
-                type="button"
-                onClick={handleImportFingerprint}
-                className="px-5 py-2 bg-blue-600 text-white font-bold rounded-xl shadow-md text-xs hover:bg-blue-700"
-              >
-                {tr('Impor Data', 'Import Data')}
-              </button>
-            </div>
           </div>
-        </div>
-      )}
+          <DialogFooter className="bg-muted/30">
+            <Button type="button" variant="outline" onClick={() => setShowFpModal(false)}>
+              {tr('Batal', 'Cancel')}
+            </Button>
+            <Button type="button" onClick={handleImportFingerprint}>
+              {tr('Impor Data', 'Import Data')}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
 
       {/* DELETE CONFIRMATION MODAL */}
-      {deleteTarget && (
-        <div
-          className="fixed inset-0 z-50 bg-black/60 flex items-center justify-center p-4"
-          onClick={(event) => {
-            if (event.target === event.currentTarget) setDeleteTarget(null);
-          }}
-        >
-          <div className="bg-white rounded-3xl max-w-sm w-full p-6 shadow-2xl space-y-4">
-            <div className="w-12 h-12 rounded-full bg-rose-100 text-rose-600 flex items-center justify-center mx-auto">
-              <Trash2 size={24} />
-            </div>
-            <div className="text-center">
-              <h3 className="font-bold text-base text-slate-900">{tr('Hapus Data Presensi?', 'Delete Attendance Record?')}</h3>
-              <p className="text-xs text-slate-500 mt-1">
-                {tr('Apakah Anda yakin ingin menghapus data presensi karyawan', 'Are you sure you want to delete the attendance record for employee')}{' '}
-                <strong className="text-slate-900">{deleteTarget.name}</strong> {tr('pada tanggal', 'on')}{' '}
-                <strong className="text-slate-900">{deleteTarget.date}</strong>?
-              </p>
-              <p className="text-[11px] text-rose-600 font-medium mt-2">
-                {tr('Log jam masuk dan jam pulang karyawan untuk hari ini akan dibersihkan dari sistem.', "The employee's clock-in and clock-out logs for this day will be cleared from the system.")}
-              </p>
-            </div>
-            <div className="flex justify-end gap-2 pt-2 border-t border-slate-100">
-              <button
-                type="button"
-                disabled={deleting}
-                onClick={() => setDeleteTarget(null)}
-                className="flex-1 px-4 py-2 text-slate-700 font-semibold rounded-xl hover:bg-slate-100 text-xs transition"
-              >
-                {tr('Batal', 'Cancel')}
-              </button>
-              <button
-                type="button"
-                disabled={deleting}
-                onClick={handleConfirmDelete}
-                className="flex-1 px-4 py-2 bg-rose-600 hover:bg-rose-700 text-white font-bold rounded-xl text-xs transition shadow-xs"
-              >
-                {deleting ? tr('Menghapus...', 'Deleting...') : tr('Ya, Hapus', 'Yes, Delete')}
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
+      <Dialog open={Boolean(deleteTarget)} onOpenChange={(open) => !open && !deleting && setDeleteTarget(null)}>
+        <DialogContent className="max-w-sm p-0">
+          {deleteTarget && (
+            <>
+              <div className="px-6 pt-6 pb-4 space-y-4">
+                <div className="w-12 h-12 rounded-full bg-rose-100 text-rose-600 dark:bg-rose-950/60 dark:text-rose-400 flex items-center justify-center mx-auto">
+                  <Trash2 size={24} />
+                </div>
+                <div className="text-center">
+                  <DialogTitle className="text-center">{tr('Hapus Data Presensi?', 'Delete Attendance Record?')}</DialogTitle>
+                  <DialogDescription className="mt-1.5 text-center">
+                    {tr('Apakah Anda yakin ingin menghapus data presensi karyawan', 'Are you sure you want to delete the attendance record for employee')}{' '}
+                    <strong className="text-foreground">{deleteTarget.name}</strong> {tr('pada tanggal', 'on')}{' '}
+                    <strong className="text-foreground">{deleteTarget.date}</strong>?
+                  </DialogDescription>
+                  <p className="text-[11px] text-rose-600 dark:text-rose-400 font-medium mt-2">
+                    {tr('Log jam masuk dan jam pulang karyawan untuk hari ini akan dibersihkan dari sistem.', "The employee's clock-in and clock-out logs for this day will be cleared from the system.")}
+                  </p>
+                </div>
+              </div>
+              <DialogFooter className="bg-muted/30">
+                <Button
+                  type="button"
+                  variant="outline"
+                  disabled={deleting}
+                  onClick={() => setDeleteTarget(null)}
+                  className="flex-1"
+                >
+                  {tr('Batal', 'Cancel')}
+                </Button>
+                <Button
+                  type="button"
+                  variant="destructive"
+                  disabled={deleting}
+                  onClick={handleConfirmDelete}
+                  className="flex-1"
+                >
+                  {deleting ? tr('Menghapus...', 'Deleting...') : tr('Ya, Hapus', 'Yes, Delete')}
+                </Button>
+              </DialogFooter>
+            </>
+          )}
+        </DialogContent>
+      </Dialog>
     </div>
   );
 };

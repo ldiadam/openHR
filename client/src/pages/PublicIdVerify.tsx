@@ -12,8 +12,11 @@ import {
   Share2,
   AlertCircle,
 } from 'lucide-react';
+import { toast } from 'sonner';
 import { useLanguage } from '../context/LanguageContext';
 import { generateThemePalette } from '../utils/themePalette';
+import { Button } from '@/components/ui/button';
+import { Card, CardContent } from '@/components/ui/card';
 
 interface CardLink {
   type: string;
@@ -49,7 +52,7 @@ function linkIcon(type: string) {
     case 'phone':
       return <Phone size={18} className="text-indigo-600" />;
     default:
-      return <Globe size={18} className="text-slate-600" />;
+      return <Globe size={18} className="text-muted-foreground" />;
   }
 }
 
@@ -117,7 +120,7 @@ export const PublicIdVerify: React.FC = () => {
 
   if (loading) {
     return (
-      <div className="min-h-screen bg-slate-100 flex items-center justify-center p-4 text-xs text-slate-400">
+      <div className="min-h-screen bg-muted/30 flex items-center justify-center p-4 text-xs text-muted-foreground">
         {tr('Memuat kartu profil...', 'Loading profile card...')}
       </div>
     );
@@ -125,14 +128,16 @@ export const PublicIdVerify: React.FC = () => {
 
   if (error || !data?.employee) {
     return (
-      <div className="min-h-screen bg-slate-100 flex items-center justify-center p-4">
-        <div className="w-full max-w-sm rounded-3xl bg-white p-8 text-center shadow-xl border border-slate-200 space-y-3">
-          <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-rose-50 text-rose-600">
-            <AlertCircle size={26} />
-          </div>
-          <h2 className="text-base font-black text-slate-900">{tr('Profil Tidak Ditemukan', 'Profile Not Found')}</h2>
-          <p className="text-xs text-slate-500">{error}</p>
-        </div>
+      <div className="min-h-screen bg-muted/30 flex items-center justify-center p-4">
+        <Card className="w-full max-w-sm rounded-3xl shadow-xl">
+          <CardContent className="p-8 text-center space-y-3">
+            <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-rose-500/10 text-rose-600 dark:text-rose-400">
+              <AlertCircle size={26} />
+            </div>
+            <h2 className="text-base font-black text-foreground">{tr('Profil Tidak Ditemukan', 'Profile Not Found')}</h2>
+            <p className="text-xs text-muted-foreground">{error}</p>
+          </CardContent>
+        </Card>
       </div>
     );
   }
@@ -148,8 +153,8 @@ export const PublicIdVerify: React.FC = () => {
         : [];
 
   return (
-    <div className="min-h-screen bg-slate-100 flex flex-col items-center py-8 px-4">
-      <div className="w-full max-w-md rounded-[30px] bg-white shadow-[0_20px_50px_rgba(15,23,42,0.12)] border border-slate-200/80 overflow-hidden">
+    <div className="min-h-screen bg-muted/30 flex flex-col items-center py-8 px-4">
+      <Card className="w-full max-w-md rounded-[30px] shadow-[0_20px_50px_rgba(15,23,42,0.12)] overflow-hidden">
         {/* Branded Hero */}
         <div style={{ background: palette.gradient }} className="relative z-0 px-6 pt-7 pb-16 text-white text-center">
           <div className="inline-flex items-center gap-2 rounded-full bg-white/15 px-3.5 py-1.5 backdrop-blur-xs">
@@ -166,7 +171,7 @@ export const PublicIdVerify: React.FC = () => {
 
         {/* Avatar */}
         <div className="-mt-12 relative z-10 flex flex-col items-center px-6 text-center">
-          <div className="h-24 w-24 overflow-hidden rounded-3xl border-4 border-white bg-white shadow-xl flex items-center justify-center">
+          <div className="h-24 w-24 overflow-hidden rounded-3xl border-4 border-card bg-card shadow-xl flex items-center justify-center">
             {emp.photo_url ? (
               <img src={emp.photo_url} alt={emp.full_name} className="h-full w-full object-cover" />
             ) : (
@@ -176,10 +181,10 @@ export const PublicIdVerify: React.FC = () => {
             )}
           </div>
 
-          <h1 className="mt-3 text-xl font-black text-slate-900">{emp.full_name}</h1>
-          <p className="text-xs font-semibold text-slate-600">{emp.job_title}</p>
+          <h1 className="mt-3 text-xl font-black text-foreground">{emp.full_name}</h1>
+          <p className="text-xs font-semibold text-muted-foreground">{emp.job_title}</p>
 
-          <div className="mt-2 flex flex-wrap items-center justify-center gap-2 text-[11px] text-slate-500">
+          <div className="mt-2 flex flex-wrap items-center justify-center gap-2 text-[11px] text-muted-foreground">
             {emp.department_name && (
               <span className="inline-flex items-center gap-1">
                 <Building2 size={12} /> {emp.department_name}
@@ -193,7 +198,7 @@ export const PublicIdVerify: React.FC = () => {
           </div>
 
           {emp.card_bio && (
-            <p className="mt-3 rounded-2xl bg-slate-50 px-4 py-2.5 text-xs leading-relaxed text-slate-600 border border-slate-100 w-full">
+            <p className="mt-3 rounded-2xl bg-muted/40 px-4 py-2.5 text-xs leading-relaxed text-muted-foreground border border-border w-full">
               {emp.card_bio}
             </p>
           )}
@@ -202,7 +207,7 @@ export const PublicIdVerify: React.FC = () => {
         {/* Linktree Links Stack */}
         <div className="p-6 space-y-2.5">
           {displayLinks.length === 0 ? (
-            <div className="rounded-2xl border border-dashed border-slate-200 p-5 text-center text-xs text-slate-400">
+            <div className="rounded-2xl border border-dashed border-border p-5 text-center text-xs text-muted-foreground">
               {tr('Belum ada tautan kontak yang dibagikan.', 'No contact links shared yet.')}
             </div>
           ) : (
@@ -215,18 +220,18 @@ export const PublicIdVerify: React.FC = () => {
                   href={href}
                   target={isExternal ? '_blank' : undefined}
                   rel={isExternal ? 'noreferrer' : undefined}
-                  className="flex items-center justify-between gap-3 rounded-2xl border border-slate-200/90 bg-white px-4 py-3.5 shadow-2xs transition hover:-translate-y-0.5 hover:border-slate-300 hover:shadow-md"
+                  className="flex items-center justify-between gap-3 rounded-2xl border border-border bg-card px-4 py-3.5 shadow-2xs transition hover:-translate-y-0.5 hover:border-foreground/20 hover:shadow-md"
                 >
                   <div className="flex items-center gap-3 min-w-0">
-                    <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-slate-50 border border-slate-100">
+                    <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-muted/50 border border-border">
                       {linkIcon(link.type)}
                     </div>
                     <div className="min-w-0 text-left">
-                      <div className="text-xs font-bold text-slate-900 truncate">{link.label}</div>
-                      <div className="text-[11px] text-slate-500 truncate">{link.value}</div>
+                      <div className="text-xs font-bold text-foreground truncate">{link.label}</div>
+                      <div className="text-[11px] text-muted-foreground truncate">{link.value}</div>
                     </div>
                   </div>
-                  <ExternalLink size={15} className="shrink-0 text-slate-400" />
+                  <ExternalLink size={15} className="shrink-0 text-muted-foreground" />
                 </a>
               );
             })
@@ -234,34 +239,36 @@ export const PublicIdVerify: React.FC = () => {
 
           {/* Save Contact + Share */}
           <div className="grid grid-cols-2 gap-2 pt-3">
-            <button
+            <Button
               type="button"
               onClick={handleDownloadVcard}
               style={{ backgroundColor: palette.primary, color: palette.onPrimary }}
-              className="inline-flex items-center justify-center gap-1.5 rounded-2xl px-4 py-3 text-xs font-bold shadow-sm hover:opacity-95 cursor-pointer"
+              className="h-auto rounded-2xl px-4 py-3 text-xs font-bold shadow-sm hover:opacity-95"
             >
               <UserPlus size={14} />
               <span>{tr('Simpan Kontak', 'Save Contact')}</span>
-            </button>
-            <button
+            </Button>
+            <Button
               type="button"
+              variant="outline"
               onClick={() => {
                 if (navigator.share) {
                   navigator.share({ title: emp.full_name, url: window.location.href }).catch(() => {});
                 } else {
                   navigator.clipboard?.writeText(window.location.href);
                   setCopied(true);
+                  toast.success(tr('Tautan profil disalin!', 'Profile link copied!'));
                   setTimeout(() => setCopied(false), 1800);
                 }
               }}
-              className="inline-flex items-center justify-center gap-1.5 rounded-2xl border border-slate-200 bg-slate-50 px-4 py-3 text-xs font-bold text-slate-700 hover:bg-slate-100 cursor-pointer"
+              className="h-auto rounded-2xl px-4 py-3 text-xs font-bold"
             >
               <Share2 size={14} />
               <span>{copied ? tr('Disalin!', 'Copied!') : tr('Bagikan', 'Share')}</span>
-            </button>
+            </Button>
           </div>
         </div>
-      </div>
+      </Card>
     </div>
   );
 };

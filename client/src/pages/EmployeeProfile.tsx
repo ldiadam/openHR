@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { toast } from 'sonner';
 import {
   Shield,
   CreditCard,
@@ -33,6 +34,7 @@ import { PageSkeleton } from '../components/Skeleton';
 import { EmployeeIdCardModal } from '../components/EmployeeIdCardModal';
 import { TwoFactorModal } from '../components/TwoFactorModal';
 import { ConnectAndroidQrModal } from '../components/ConnectAndroidQrModal';
+import { PLAY_STORE_URL, PlayStoreIcon } from '../components/PlayStoreBadge';
 import { apiFetchCached } from '../utils/offlineCache';
 import { BANK_DIRECTORY, getBankPrefill } from '../utils/banks';
 import { MobileSelect } from '../components/pickers/MobileSelect';
@@ -76,7 +78,7 @@ export const EmployeeProfile: React.FC = () => {
       });
       setProfile((prev: any) => (prev ? { ...prev, photo_url: res.photo_url } : prev));
     } catch (err: any) {
-      alert(err.message || tr('Gagal mengunggah foto.', 'Failed to upload photo.'));
+      toast.error(err.message || tr('Gagal mengunggah foto.', 'Failed to upload photo.'));
     } finally {
       setUploadingPhoto(false);
     }
@@ -89,7 +91,7 @@ export const EmployeeProfile: React.FC = () => {
       await apiFetch(`/employees/${user.employeeId}/photo`, { method: 'DELETE' });
       setProfile((prev: any) => (prev ? { ...prev, photo_url: null } : prev));
     } catch (err: any) {
-      alert(err.message || tr('Gagal menghapus foto.', 'Failed to remove photo.'));
+      toast.error(err.message || tr('Gagal menghapus foto.', 'Failed to remove photo.'));
     } finally {
       setUploadingPhoto(false);
     }
@@ -819,6 +821,27 @@ export const EmployeeProfile: React.FC = () => {
             </div>
             <ChevronRight size={16} className="text-slate-400 shrink-0" />
           </button>
+
+          {/* 7c. Google Play Store */}
+          <a
+            href={PLAY_STORE_URL}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="group w-full px-4 py-3.5 flex items-center justify-between gap-3 text-left hover:bg-slate-50/70 transition cursor-pointer"
+          >
+            <div className="flex items-center gap-3 min-w-0">
+              <span className="w-9 h-9 rounded-xl clay-tile bg-white flex items-center justify-center shrink-0">
+                <PlayStoreIcon className="w-5 h-5" />
+              </span>
+              <div className="min-w-0">
+                <div className="text-sm font-semibold text-slate-900">
+                  {tr('Unduh di Google Play', 'Get it on Google Play')}
+                </div>
+                <div className="text-[11px] text-slate-400 font-mono">id.openhr.ess</div>
+              </div>
+            </div>
+            <ChevronRight size={16} className="text-slate-400 shrink-0" />
+          </a>
           </div>
         </div>
 

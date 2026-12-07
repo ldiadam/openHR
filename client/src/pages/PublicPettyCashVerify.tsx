@@ -7,10 +7,15 @@ import {
   FileSpreadsheet,
   FileText,
   ShieldCheck,
-  X,
 } from 'lucide-react';
+import { toast } from 'sonner';
 import { useCompany } from '../context/CompanyContext';
 import { generatePettyCashPdf } from '../utils/pettyCashPdf';
+import { Badge, type BadgeProps } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 
 const CATEGORY_MAP: Record<string, string> = {
   transport: 'Transport',
@@ -22,14 +27,14 @@ const CATEGORY_MAP: Record<string, string> = {
   other: 'Other',
 };
 
-const STATUS_MAP: Record<string, { label: string; style: string }> = {
-  pending: { label: 'Awaiting Approval', style: 'bg-amber-100 text-amber-800' },
-  approved: { label: 'Cash Received', style: 'bg-emerald-100 text-emerald-800' },
-  rejected: { label: 'Rejected', style: 'bg-rose-100 text-rose-800' },
-  cancelled: { label: 'Cancelled', style: 'bg-slate-200 text-slate-600' },
-  report_submitted: { label: 'Under Review', style: 'bg-sky-100 text-sky-800' },
-  report_approved: { label: 'Approved', style: 'bg-emerald-100 text-emerald-800' },
-  report_rejected: { label: 'Sent Back', style: 'bg-orange-100 text-orange-800' },
+const STATUS_MAP: Record<string, { label: string; variant: BadgeProps['variant'] }> = {
+  pending: { label: 'Awaiting Approval', variant: 'warning' },
+  approved: { label: 'Cash Received', variant: 'success' },
+  rejected: { label: 'Rejected', variant: 'destructive' },
+  cancelled: { label: 'Cancelled', variant: 'secondary' },
+  report_submitted: { label: 'Under Review', variant: 'info' },
+  report_approved: { label: 'Approved', variant: 'success' },
+  report_rejected: { label: 'Sent Back', variant: 'warning' },
 };
 
 const isExcelReceipt = (mime?: string, name?: string) => {
@@ -135,6 +140,8 @@ export const PublicPettyCashVerify: React.FC = () => {
         expenses: data.expenses || [],
         verifyUrl: window.location.href,
       });
+    } catch (err: any) {
+      toast.error(err?.message || 'Failed to generate PDF.');
     } finally {
       setDownloadingPdf(false);
     }
@@ -142,7 +149,7 @@ export const PublicPettyCashVerify: React.FC = () => {
 
   if (loading) {
     return (
-      <div className="flex min-h-screen items-center justify-center bg-slate-50 p-4 text-xs text-slate-500">
+      <div className="flex min-h-screen items-center justify-center bg-background p-4 text-xs text-muted-foreground">
         Verifying petty cash report...
       </div>
     );
@@ -150,14 +157,16 @@ export const PublicPettyCashVerify: React.FC = () => {
 
   if (error || !data?.request) {
     return (
-      <div className="flex min-h-screen items-center justify-center bg-slate-50 p-4">
-        <div className="w-full max-w-md rounded-2xl border border-rose-200 bg-white p-6 text-center shadow-sm">
-          <AlertCircle size={32} className="mx-auto mb-3 text-rose-500" />
-          <h1 className="text-sm font-bold text-slate-900">Verification Failed</h1>
-          <p className="mt-1 text-xs text-slate-500">
-            {error || 'This petty cash report could not be verified.'}
-          </p>
-        </div>
+      <div className="flex min-h-screen items-center justify-center bg-background p-4">
+        <Card className="w-full max-w-md rounded-2xl border-rose-500/30 shadow-sm">
+          <CardContent className="p-6 text-center">
+            <AlertCircle size={32} className="mx-auto mb-3 text-rose-500" />
+            <h1 className="text-sm font-bold text-foreground">Verification Failed</h1>
+            <p className="mt-1 text-xs text-muted-foreground">
+              {error || 'This petty cash report could not be verified.'}
+            </p>
+          </CardContent>
+        </Card>
       </div>
     );
   }
@@ -167,164 +176,167 @@ export const PublicPettyCashVerify: React.FC = () => {
   const expenses = data.expenses || [];
   const statusInfo = STATUS_MAP[req.status] || {
     label: req.status,
-    style: 'bg-slate-100 text-slate-700',
+    variant: 'secondary' as const,
   };
 
   return (
-    <div className="min-h-screen bg-slate-100 px-3 py-6 sm:px-6">
+    <div className="min-h-screen bg-muted/30 px-3 py-6 sm:px-6">
       <div className="mx-auto max-w-3xl space-y-4">
         {/* Verified Header Card */}
-        <div className="rounded-2xl border border-emerald-200 bg-white p-4 shadow-xs sm:p-5">
-          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 pb-4">
-            <div className="flex items-center gap-3">
-              {logoUrl && (
-                <img
-                  src={logoUrl}
-                  alt={companyName}
-                  className="h-9 max-w-[120px] object-contain"
-                />
-              )}
-              <div>
-                <div className="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 px-2.5 py-0.5 text-[11px] font-bold text-emerald-700">
-                  <ShieldCheck size={13} />
-                  Verified Authentic Document
+        <Card className="rounded-2xl border-emerald-500/30 shadow-xs">
+          <CardContent className="p-4 sm:p-5">
+            <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border pb-4">
+              <div className="flex items-center gap-3">
+                {logoUrl && (
+                  <img
+                    src={logoUrl}
+                    alt={companyName}
+                    className="h-9 max-w-[120px] object-contain"
+                  />
+                )}
+                <div>
+                  <Badge variant="success" className="gap-1.5 rounded-full px-2.5 py-0.5 text-[11px] font-bold">
+                    <ShieldCheck size={13} />
+                    Verified Authentic Document
+                  </Badge>
+                  <h1 className="mt-1 text-base font-black text-foreground">
+                    {companyName || 'openHR'} — Petty Cash Report
+                  </h1>
                 </div>
-                <h1 className="mt-1 text-base font-black text-slate-900">
-                  {companyName || 'openHR'} — Petty Cash Report
-                </h1>
+              </div>
+
+              <Button
+                type="button"
+                size="sm"
+                onClick={handleDownloadPdf}
+                disabled={downloadingPdf}
+                className="rounded-xl"
+              >
+                <FileDown size={14} />
+                {downloadingPdf ? 'Preparing PDF...' : 'Download PDF'}
+              </Button>
+            </div>
+
+            <div className="mt-4 grid grid-cols-2 gap-3 text-xs sm:grid-cols-4">
+              <div>
+                <p className="text-[10px] font-bold uppercase text-muted-foreground">Reference No.</p>
+                <p className="mt-0.5 font-mono font-bold text-foreground">
+                  {req.reference_no || req.id}
+                </p>
+              </div>
+              <div>
+                <p className="text-[10px] font-bold uppercase text-muted-foreground">Applicant</p>
+                <p className="mt-0.5 font-bold text-foreground">{req.full_name}</p>
+                <p className="text-[10px] text-muted-foreground">ID: {req.nik || '-'}</p>
+              </div>
+              <div>
+                <p className="text-[10px] font-bold uppercase text-muted-foreground">Department</p>
+                <p className="mt-0.5 font-semibold text-foreground">{req.department_name || '-'}</p>
+              </div>
+              <div>
+                <p className="text-[10px] font-bold uppercase text-muted-foreground">Status</p>
+                <Badge variant={statusInfo.variant} className="mt-1 gap-1 rounded-full px-2 py-0.5 text-[10px] font-bold">
+                  <CheckCircle2 size={10} />
+                  {statusInfo.label}
+                </Badge>
               </div>
             </div>
 
-            <button
-              type="button"
-              onClick={handleDownloadPdf}
-              disabled={downloadingPdf}
-              className="inline-flex items-center gap-1.5 rounded-xl bg-slate-900 px-3.5 py-2 text-xs font-bold text-white hover:bg-slate-800 disabled:opacity-50"
-            >
-              <FileDown size={14} />
-              {downloadingPdf ? 'Preparing PDF...' : 'Download PDF'}
-            </button>
-          </div>
+            <div className="mt-3 rounded-xl bg-muted/40 p-3 text-xs">
+              <span className="text-[10px] font-bold uppercase text-muted-foreground">Purpose: </span>
+              <span className="font-medium text-foreground">{req.purpose}</span>
+            </div>
 
-          <div className="mt-4 grid grid-cols-2 gap-3 text-xs sm:grid-cols-4">
-            <div>
-              <p className="text-[10px] font-bold uppercase text-slate-400">Reference No.</p>
-              <p className="mt-0.5 font-mono font-bold text-slate-900">
-                {req.reference_no || req.id}
-              </p>
-            </div>
-            <div>
-              <p className="text-[10px] font-bold uppercase text-slate-400">Applicant</p>
-              <p className="mt-0.5 font-bold text-slate-900">{req.full_name}</p>
-              <p className="text-[10px] text-slate-500">ID: {req.nik || '-'}</p>
-            </div>
-            <div>
-              <p className="text-[10px] font-bold uppercase text-slate-400">Department</p>
-              <p className="mt-0.5 font-semibold text-slate-800">{req.department_name || '-'}</p>
-            </div>
-            <div>
-              <p className="text-[10px] font-bold uppercase text-slate-400">Status</p>
-              <span
-                className={`mt-1 inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-bold ${statusInfo.style}`}
-              >
-                <CheckCircle2 size={10} />
-                {statusInfo.label}
-              </span>
-            </div>
-          </div>
-
-          <div className="mt-3 rounded-xl bg-slate-50 p-3 text-xs">
-            <span className="text-[10px] font-bold uppercase text-slate-400">Purpose: </span>
-            <span className="font-medium text-slate-800">{req.purpose}</span>
-          </div>
-
-          <div className="mt-3 grid grid-cols-3 gap-2.5">
-            <div className="rounded-xl border border-slate-200 bg-slate-50 p-3">
-              <p className="text-[9px] font-bold uppercase text-slate-400">Cash Received</p>
-              <p className="mt-0.5 text-sm font-black text-slate-900">
-                {formatCurrency(totals.disbursed_amount)}
-              </p>
-            </div>
-            <div className="rounded-xl border border-slate-200 bg-slate-50 p-3">
-              <p className="text-[9px] font-bold uppercase text-slate-400">Total Realized</p>
-              <p className="mt-0.5 text-sm font-black text-rose-700">
-                {formatCurrency(totals.total_realized)}
-              </p>
-            </div>
-            <div
-              className={`rounded-xl border p-3 ${
-                totals.variance >= 0
-                  ? 'border-emerald-200 bg-emerald-50'
-                  : 'border-rose-200 bg-rose-50'
-              }`}
-            >
-              <p className="text-[9px] font-bold uppercase text-slate-500">
-                {totals.variance >= 0 ? 'Remaining Balance' : 'Deficit'}
-              </p>
-              <p
-                className={`mt-0.5 text-sm font-black ${
-                  totals.variance >= 0 ? 'text-emerald-700' : 'text-rose-700'
+            <div className="mt-3 grid grid-cols-3 gap-2.5">
+              <div className="rounded-xl border border-border bg-muted/40 p-3">
+                <p className="text-[9px] font-bold uppercase text-muted-foreground">Cash Received</p>
+                <p className="mt-0.5 text-sm font-black text-foreground">
+                  {formatCurrency(totals.disbursed_amount)}
+                </p>
+              </div>
+              <div className="rounded-xl border border-border bg-muted/40 p-3">
+                <p className="text-[9px] font-bold uppercase text-muted-foreground">Total Realized</p>
+                <p className="mt-0.5 text-sm font-black text-rose-600 dark:text-rose-400">
+                  {formatCurrency(totals.total_realized)}
+                </p>
+              </div>
+              <div
+                className={`rounded-xl border p-3 ${
+                  totals.variance >= 0
+                    ? 'border-emerald-500/30 bg-emerald-500/10'
+                    : 'border-rose-500/30 bg-rose-500/10'
                 }`}
               >
-                {formatCurrency(Math.abs(totals.variance))}
-              </p>
+                <p className="text-[9px] font-bold uppercase text-muted-foreground">
+                  {totals.variance >= 0 ? 'Remaining Balance' : 'Deficit'}
+                </p>
+                <p
+                  className={`mt-0.5 text-sm font-black ${
+                    totals.variance >= 0 ? 'text-emerald-700 dark:text-emerald-400' : 'text-rose-600 dark:text-rose-400'
+                  }`}
+                >
+                  {formatCurrency(Math.abs(totals.variance))}
+                </p>
+              </div>
             </div>
-          </div>
-        </div>
+          </CardContent>
+        </Card>
 
         {/* Expense Breakdown Table */}
-        <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-xs">
-          <div className="border-b border-slate-100 px-4 py-3">
-            <h2 className="text-xs font-bold uppercase tracking-wide text-slate-600">
+        <Card className="overflow-hidden rounded-2xl shadow-xs">
+          <CardHeader className="border-b border-border px-4 py-3">
+            <CardTitle className="text-xs font-bold uppercase tracking-wide text-muted-foreground">
               Expense Breakdown ({expenses.length} items)
-            </h2>
-          </div>
+            </CardTitle>
+          </CardHeader>
 
-          <div className="overflow-x-auto">
-            <table className="w-full text-left text-xs">
-              <thead className="border-b border-slate-200 bg-slate-50 text-[10px] uppercase tracking-wider text-slate-500">
-                <tr>
-                  <th className="px-4 py-2.5 font-bold">Date</th>
-                  <th className="px-3 py-2.5 font-bold">Category</th>
-                  <th className="px-3 py-2.5 font-bold">Description</th>
-                  <th className="px-3 py-2.5 text-right font-bold">Amount</th>
-                  <th className="px-4 py-2.5 text-right font-bold">Receipts</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-100">
+          <CardContent className="p-0">
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead className="px-4 py-2.5 text-[10px] font-bold">Date</TableHead>
+                  <TableHead className="px-3 py-2.5 text-[10px] font-bold">Category</TableHead>
+                  <TableHead className="px-3 py-2.5 text-[10px] font-bold">Description</TableHead>
+                  <TableHead className="px-3 py-2.5 text-right text-[10px] font-bold">Amount</TableHead>
+                  <TableHead className="px-4 py-2.5 text-right text-[10px] font-bold">Receipts</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
                 {expenses.length === 0 ? (
-                  <tr>
-                    <td colSpan={5} className="px-4 py-8 text-center text-slate-400">
+                  <TableRow>
+                    <TableCell colSpan={5} className="px-4 py-8 text-center text-muted-foreground">
                       No expenses recorded.
-                    </td>
-                  </tr>
+                    </TableCell>
+                  </TableRow>
                 ) : (
                   expenses.map((exp: any) => (
-                    <tr key={exp.id}>
-                      <td className="whitespace-nowrap px-4 py-2.5 text-slate-600">
+                    <TableRow key={exp.id}>
+                      <TableCell className="whitespace-nowrap px-4 py-2.5 text-muted-foreground">
                         {formatDateEn(exp.expense_date)}
-                      </td>
-                      <td className="px-3 py-2.5 text-slate-700">
+                      </TableCell>
+                      <TableCell className="px-3 py-2.5 text-foreground">
                         {CATEGORY_MAP[exp.category] || exp.category}
-                      </td>
-                      <td className="px-3 py-2.5 text-slate-800">
+                      </TableCell>
+                      <TableCell className="px-3 py-2.5 text-foreground">
                         <div className="font-medium">{exp.description}</div>
                         {exp.vendor && (
-                          <div className="text-[10px] text-slate-400">{exp.vendor}</div>
+                          <div className="text-[10px] text-muted-foreground">{exp.vendor}</div>
                         )}
-                      </td>
-                      <td className="whitespace-nowrap px-3 py-2.5 text-right font-bold text-slate-900">
+                      </TableCell>
+                      <TableCell className="whitespace-nowrap px-3 py-2.5 text-right font-bold text-foreground">
                         {formatCurrency(Number(exp.amount))}
-                      </td>
-                      <td className="px-4 py-2.5">
+                      </TableCell>
+                      <TableCell className="px-4 py-2.5">
                         <div className="flex flex-wrap justify-end gap-1">
                           {(exp.receipts || []).length === 0 ? (
-                            <span className="text-[10px] text-slate-400">None</span>
+                            <span className="text-[10px] text-muted-foreground">None</span>
                           ) : (
                             exp.receipts.map((receipt: any) => (
-                              <button
+                              <Button
                                 key={receipt.id}
                                 type="button"
+                                variant="outline"
+                                size="icon"
                                 onClick={() => {
                                   if (
                                     isPdfReceipt(receipt.mime_type, receipt.file_name) ||
@@ -335,7 +347,7 @@ export const PublicPettyCashVerify: React.FC = () => {
                                     setPreviewUrl(receipt.url);
                                   }
                                 }}
-                                className="flex h-9 w-9 items-center justify-center overflow-hidden rounded-lg border border-slate-200 bg-slate-50 hover:border-blue-400"
+                                className="h-9 w-9 overflow-hidden rounded-lg bg-muted/40 p-0 hover:border-primary"
                                 title={receipt.file_name}
                               >
                                 {isPdfReceipt(receipt.mime_type, receipt.file_name) ? (
@@ -350,68 +362,59 @@ export const PublicPettyCashVerify: React.FC = () => {
                                     className="h-full w-full object-cover"
                                   />
                                 )}
-                              </button>
+                              </Button>
                             ))
                           )}
                         </div>
-                      </td>
-                    </tr>
+                      </TableCell>
+                    </TableRow>
                   ))
                 )}
-              </tbody>
-            </table>
-          </div>
-        </div>
+              </TableBody>
+            </Table>
+          </CardContent>
+        </Card>
 
         {/* Approvals Footer */}
-        <div className="grid grid-cols-1 gap-3 rounded-2xl border border-slate-200 bg-white p-4 text-xs shadow-xs sm:grid-cols-3">
-          <div>
-            <p className="text-[10px] font-bold uppercase text-slate-400">Prepared By</p>
-            <p className="mt-0.5 font-bold text-slate-900">{req.full_name}</p>
-            <p className="text-[10px] text-slate-400">{formatDateEn(req.created_at)}</p>
-          </div>
-          <div>
-            <p className="text-[10px] font-bold uppercase text-slate-400">Checked By</p>
-            <p className="mt-0.5 font-bold text-slate-900">{req.approver_name || '-'}</p>
-            <p className="text-[10px] text-slate-400">{formatDateEn(req.approved_at)}</p>
-          </div>
-          <div>
-            <p className="text-[10px] font-bold uppercase text-slate-400">Approved By</p>
-            <p className="mt-0.5 font-bold text-slate-900">{req.reviewer_name || '-'}</p>
-            <p className="text-[10px] text-slate-400">{formatDateEn(req.report_reviewed_at)}</p>
-          </div>
-        </div>
+        <Card className="rounded-2xl shadow-xs">
+          <CardContent className="grid grid-cols-1 gap-3 p-4 text-xs sm:grid-cols-3">
+            <div>
+              <p className="text-[10px] font-bold uppercase text-muted-foreground">Prepared By</p>
+              <p className="mt-0.5 font-bold text-foreground">{req.full_name}</p>
+              <p className="text-[10px] text-muted-foreground">{formatDateEn(req.created_at)}</p>
+            </div>
+            <div>
+              <p className="text-[10px] font-bold uppercase text-muted-foreground">Checked By</p>
+              <p className="mt-0.5 font-bold text-foreground">{req.approver_name || '-'}</p>
+              <p className="text-[10px] text-muted-foreground">{formatDateEn(req.approved_at)}</p>
+            </div>
+            <div>
+              <p className="text-[10px] font-bold uppercase text-muted-foreground">Approved By</p>
+              <p className="mt-0.5 font-bold text-foreground">{req.reviewer_name || '-'}</p>
+              <p className="text-[10px] text-muted-foreground">{formatDateEn(req.report_reviewed_at)}</p>
+            </div>
+          </CardContent>
+        </Card>
       </div>
 
-      {previewUrl && (
-        <div
-          onClick={() => setPreviewUrl(null)}
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4"
-        >
-          <div
-            onClick={(e) => e.stopPropagation()}
-            className="w-full max-w-lg space-y-3 rounded-2xl bg-white p-4 shadow-2xl"
-          >
-            <div className="flex items-center justify-between border-b border-slate-100 pb-2">
-              <h4 className="text-xs font-bold uppercase text-slate-800">Receipt Preview</h4>
-              <button
-                type="button"
-                onClick={() => setPreviewUrl(null)}
-                className="p-1 text-slate-400 hover:text-slate-700"
-              >
-                <X size={16} />
-              </button>
-            </div>
+      <Dialog open={Boolean(previewUrl)} onOpenChange={(open) => { if (!open) setPreviewUrl(null); }}>
+        <DialogContent className="max-w-lg p-0">
+          <DialogHeader className="px-4 py-3">
+            <DialogTitle className="text-xs font-bold uppercase">Receipt Preview</DialogTitle>
+          </DialogHeader>
+          <div className="p-4">
             <div className="flex max-h-[70vh] items-center justify-center overflow-y-auto rounded-xl bg-slate-950 p-2">
-              <img
-                src={previewUrl}
-                alt="Receipt"
-                className="max-h-[65vh] w-auto rounded object-contain"
-              />
+              {previewUrl && (
+                <img
+                  src={previewUrl}
+                  alt="Receipt"
+                  className="max-h-[65vh] w-auto rounded object-contain"
+                />
+              )}
             </div>
           </div>
-        </div>
-      )}
+        </DialogContent>
+      </Dialog>
     </div>
   );
 };

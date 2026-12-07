@@ -7,6 +7,8 @@ import { ToggleableModuleId } from '../../shared/modules';
 import { Layout } from './components/Layout';
 import { InstallPwaPrompt } from './components/InstallPwaPrompt';
 import { LoadingScreen } from './components/LoadingScreen';
+import { Toaster } from '@/components/ui/sonner';
+import { ConfirmDialogHost } from '@/components/ui/confirm-dialog';
 import { Login } from './pages/Login';
 import { ResetPassword } from './pages/ResetPassword';
 
@@ -18,6 +20,8 @@ import { EmployeePayslips } from './pages/EmployeePayslips';
 import { EmployeeProfile } from './pages/EmployeeProfile';
 const HRDashboard = React.lazy(() => import('./pages/HRDashboard').then((m) => ({ default: m.HRDashboard })));
 const HREmployees = React.lazy(() => import('./pages/HREmployees').then((m) => ({ default: m.HREmployees })));
+const HREmployeeAdd = React.lazy(() => import('./pages/HREmployeeAdd').then((m) => ({ default: m.HREmployeeAdd })));
+const HREmployeeEdit = React.lazy(() => import('./pages/HREmployeeEdit').then((m) => ({ default: m.HREmployeeEdit })));
 const HREmployeeDetail = React.lazy(() => import('./pages/HREmployeeDetail').then((m) => ({ default: m.HREmployeeDetail })));
 const HRAttendance = React.lazy(() => import('./pages/HRAttendance').then((m) => ({ default: m.HRAttendance })));
 const HRLeave = React.lazy(() => import('./pages/HRLeave').then((m) => ({ default: m.HRLeave })));
@@ -190,6 +194,22 @@ export const App: React.FC = () => {
             element={
               <ProtectedRoute allowSelfService={false} allowedRoles={['owner_admin', 'manager']}>
                 <HREmployees />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/employees/add"
+            element={
+              <ProtectedRoute allowSelfService={false} allowedRoles={['owner_admin']}>
+                <HREmployeeAdd />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/employees/:id/edit"
+            element={
+              <ProtectedRoute allowSelfService={false} allowedRoles={['owner_admin']}>
+                <HREmployeeEdit />
               </ProtectedRoute>
             }
           />
@@ -550,6 +570,8 @@ export const App: React.FC = () => {
       </BrowserRouter>
     </AuthProvider>
     <InstallPwaPrompt />
+    <Toaster richColors position="top-right" />
+    <ConfirmDialogHost />
     </CompanyProvider>
   </LanguageProvider>
   );

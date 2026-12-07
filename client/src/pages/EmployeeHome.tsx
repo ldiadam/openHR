@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { toast } from 'sonner';
 import {
   LogIn,
   LogOut,
@@ -165,7 +166,11 @@ export const EmployeeHome: React.FC = () => {
     cachedAttConfigInit
   );
 
-  const [feedback, setFeedback] = useState<{ type: 'success' | 'error'; message: string } | null>(null);
+  const setFeedback = (next: { type: 'success' | 'error'; message: string } | null) => {
+    if (!next) return;
+    if (next.type === 'success') toast.success(next.message);
+    else toast.error(next.message);
+  };
   const [announcements, setAnnouncements] = useState<any[]>(cachedAnnInit);
   const [selectedAnnouncement, setSelectedAnnouncement] = useState<any | null>(null);
   const [profilePhotoUrl, setProfilePhotoUrl] = useState<string | null>(cachedEmpInit);
@@ -175,13 +180,6 @@ export const EmployeeHome: React.FC = () => {
     const timer = setInterval(() => setCurrentTime(new Date()), 1000);
     return () => clearInterval(timer);
   }, []);
-
-  // Auto-dismiss toast feedback
-  useEffect(() => {
-    if (!feedback) return;
-    const t = setTimeout(() => setFeedback(null), 3200);
-    return () => clearTimeout(t);
-  }, [feedback]);
 
   // Fetch initial data & config
   const loadDashboardData = async (force = false) => {
@@ -820,29 +818,6 @@ export const EmployeeHome: React.FC = () => {
           </div>
         </div>
       </div>
-
-      {/* Floating Auto-Dismiss Toast */}
-      {feedback && (
-        <div
-          onClick={() => setFeedback(null)}
-          className="fixed bottom-5 left-1/2 -translate-x-1/2 z-50 w-[calc(100%-2rem)] max-w-sm cursor-pointer"
-        >
-          <div
-            className={`flex items-center gap-2 rounded-2xl border px-4 py-3 text-xs shadow-lg backdrop-blur-md ${
-              feedback.type === 'success'
-                ? 'border-emerald-200 bg-emerald-50/95 text-emerald-900'
-                : 'border-rose-200 bg-rose-50/95 text-rose-900'
-            }`}
-          >
-            {feedback.type === 'success' ? (
-              <CheckCircle2 size={16} className="shrink-0" />
-            ) : (
-              <AlertTriangle size={16} className="shrink-0" />
-            )}
-            <span className="font-semibold break-words">{feedback.message}</span>
-          </div>
-        </div>
-      )}
 
       {/* Offline Banner */}
       {!isOnline && (

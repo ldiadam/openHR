@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { toast } from 'sonner';
 import {
   FileSpreadsheet,
   Calendar,
@@ -8,8 +9,6 @@ import {
   Database,
   ArrowDownToLine,
   Loader2,
-  AlertCircle,
-  CheckCircle2,
   ShieldCheck,
   Activity,
 } from 'lucide-react';
@@ -18,6 +17,7 @@ import { useLanguage } from '../context/LanguageContext';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Card, CardContent } from '@/components/ui/card';
+import { Input } from '@/components/ui/input';
 import {
   Select,
   SelectContent,
@@ -25,15 +25,16 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select';
-import { MobileYearPicker } from '../components/pickers/MobileYearPicker';
 
 export const HRReports: React.FC = () => {
   const { t, tr } = useLanguage();
+  const currentYear = new Date().getFullYear();
+  const yearOptions = Array.from({ length: 6 }, (_, i) => String(currentYear - i + 1));
+
   const [selectedMonth, setSelectedMonth] = useState(getLocalMonthString());
-  const [selectedYear, setSelectedYear] = useState(String(new Date().getFullYear()));
+  const [selectedYear, setSelectedYear] = useState(String(currentYear));
   const [accountingFormat, setAccountingFormat] = useState<'jurnal' | 'accurate' | 'xero'>('jurnal');
   const [downloadingIdx, setDownloadingIdx] = useState<number | null>(null);
-  const [statusMsg, setStatusMsg] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
 
   const reportsList = [
     {
@@ -41,7 +42,6 @@ export const HRReports: React.FC = () => {
       description: t.reports.repAttendanceDesc,
       icon: Calendar,
       tag: t.nav.attendance,
-      color: 'text-blue-700 bg-blue-50 border-blue-200',
       actionUrl: `/reports/attendance-recap?month=${selectedMonth}&export=excel`,
       filename: `Rekap_Presensi_${selectedMonth}.xlsx`,
     },
@@ -50,7 +50,6 @@ export const HRReports: React.FC = () => {
       description: t.reports.repPayrollDesc,
       icon: DollarSign,
       tag: t.nav.payroll,
-      color: 'text-emerald-700 bg-emerald-50 border-emerald-200',
       actionUrl: `/reports/payroll-recap?export=excel`,
       filename: `Rekap_Penggajian.xlsx`,
     },
@@ -59,7 +58,6 @@ export const HRReports: React.FC = () => {
       description: t.reports.repHeadcountDesc,
       icon: Users,
       tag: t.nav.employees,
-      color: 'text-indigo-700 bg-indigo-50 border-indigo-200',
       actionUrl: `/reports/headcount?export=excel`,
       filename: `Laporan_Headcount.xlsx`,
     },
@@ -68,7 +66,6 @@ export const HRReports: React.FC = () => {
       description: t.reports.repTaxBpjsDesc,
       icon: HeartPulse,
       tag: 'Statutory',
-      color: 'text-rose-700 bg-rose-50 border-rose-200',
       actionUrl: `/reports/bpjs-tax-export?export=excel`,
       filename: `Export_BPJS_PPh21.xlsx`,
     },
@@ -80,7 +77,6 @@ export const HRReports: React.FC = () => {
       ),
       icon: ShieldCheck,
       tag: 'PPh 21',
-      color: 'text-violet-700 bg-violet-50 border-violet-200',
       actionUrl: `/reports/pph21-1721a1?year=${selectedYear}`,
       filename: `Bukti_Potong_1721A1_${selectedYear}.xlsx`,
     },
@@ -92,7 +88,6 @@ export const HRReports: React.FC = () => {
       ),
       icon: Activity,
       tag: 'BPJS',
-      color: 'text-cyan-700 bg-cyan-50 border-cyan-200',
       actionUrl: `/reports/bpjs-programs?month=${selectedMonth}`,
       filename: `Laporan_BPJS_${selectedMonth}.xlsx`,
     },
@@ -104,7 +99,6 @@ export const HRReports: React.FC = () => {
       ),
       icon: ShieldCheck,
       tag: 'Coretax CSV',
-      color: 'text-indigo-700 bg-indigo-50 border-indigo-200',
       actionUrl: `/reports/ebupot-a1?year=${selectedYear}&format=csv`,
       filename: `eBupot_A1_${selectedYear}.csv`,
     },
@@ -116,7 +110,6 @@ export const HRReports: React.FC = () => {
       ),
       icon: ShieldCheck,
       tag: 'Coretax XML',
-      color: 'text-purple-700 bg-purple-50 border-purple-200',
       actionUrl: `/reports/ebupot-a1?year=${selectedYear}&format=xml`,
       filename: `eBupot_A1_${selectedYear}.xml`,
     },
@@ -128,7 +121,6 @@ export const HRReports: React.FC = () => {
       ),
       icon: HeartPulse,
       tag: 'SIPP/Edabu',
-      color: 'text-teal-700 bg-teal-50 border-teal-200',
       actionUrl: `/reports/bpjs-sipp?month=${selectedMonth}`,
       filename: `BPJS_SIPP_${selectedMonth}.csv`,
     },
@@ -140,7 +132,6 @@ export const HRReports: React.FC = () => {
       ),
       icon: DollarSign,
       tag: `GL · ${accountingFormat.toUpperCase()}`,
-      color: 'text-emerald-700 bg-emerald-50 border-emerald-200',
       actionUrl: `/reports/accounting-journal?month=${selectedMonth}&format=${accountingFormat}`,
       filename: `Journal_${accountingFormat}_${selectedMonth}.csv`,
     },
@@ -149,7 +140,6 @@ export const HRReports: React.FC = () => {
       description: t.reports.repLeaveDesc,
       icon: FileSpreadsheet,
       tag: t.nav.leave,
-      color: 'text-amber-700 bg-amber-50 border-amber-200',
       actionUrl: `/reports/leave-balances?export=excel`,
       filename: `Laporan_Sisa_Cuti.xlsx`,
     },
@@ -158,7 +148,6 @@ export const HRReports: React.FC = () => {
       description: t.reports.repBackupDesc,
       icon: Database,
       tag: 'Database',
-      color: 'text-slate-800 bg-slate-100 border-slate-300',
       actionUrl: `/reports/backup-data`,
       filename: `openhr_backup_${getLocalDateString()}.json`,
     },
@@ -166,12 +155,11 @@ export const HRReports: React.FC = () => {
 
   const handleDownload = async (idx: number, url: string, filename: string) => {
     setDownloadingIdx(idx);
-    setStatusMsg(null);
     try {
       await downloadFile(url, filename);
-      setStatusMsg({ type: 'success', text: tr(`Berhasil mengunduh "${filename}"`, `Downloaded "${filename}"`) });
+      toast.success(tr(`Berhasil mengunduh "${filename}"`, `Downloaded "${filename}"`));
     } catch (err: any) {
-      setStatusMsg({ type: 'error', text: err.message || tr('Unduhan gagal', 'Download failed') });
+      toast.error(err.message || tr('Unduhan gagal', 'Download failed'));
     } finally {
       setDownloadingIdx(null);
     }
@@ -179,29 +167,36 @@ export const HRReports: React.FC = () => {
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-slate-200 pb-5">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-border pb-5">
         <div>
-          <h1 className="text-xl font-bold text-slate-900 tracking-tight">{t.reports.title}</h1>
-          <p className="text-xs text-slate-500 mt-0.5">
-            {t.reports.subtitle}
-          </p>
+          <h1 className="text-2xl font-bold text-foreground tracking-tight">{t.reports.title}</h1>
+          <p className="text-xs text-muted-foreground mt-0.5">{t.reports.subtitle}</p>
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
-          <div className="flex items-center gap-2 bg-white px-3 py-1.5 rounded-xl border border-slate-200 shadow-2xs">
-            <span className="text-xs font-medium text-slate-600">{t.reports.attendanceMonth}</span>
-            <input
-              type="month"
-              value={selectedMonth}
-              onChange={(e) => setSelectedMonth(e.target.value)}
-              className="text-xs font-semibold border-0 p-0 text-slate-900 focus:ring-0 bg-transparent"
-            />
-          </div>
-          <div className="w-28">
-            <MobileYearPicker value={selectedYear} onChange={setSelectedYear} />
-          </div>
+          <Input
+            type="month"
+            value={selectedMonth}
+            onChange={(e) => setSelectedMonth(e.target.value)}
+            aria-label={t.reports.attendanceMonth}
+            className="w-[155px] h-9 text-xs font-medium"
+          />
+
+          <Select value={selectedYear} onValueChange={setSelectedYear}>
+            <SelectTrigger className="w-[96px] h-9 text-xs font-medium">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              {yearOptions.map((yr) => (
+                <SelectItem key={yr} value={yr}>
+                  {yr}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+
           <Select value={accountingFormat} onValueChange={(v) => setAccountingFormat(v as any)}>
-            <SelectTrigger className="w-[155px] h-8 text-xs font-semibold">
+            <SelectTrigger className="w-[160px] h-9 text-xs font-medium">
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
@@ -213,53 +208,29 @@ export const HRReports: React.FC = () => {
         </div>
       </div>
 
-      {statusMsg && (
-        <div
-          className={`p-3.5 rounded-xl text-xs flex items-center justify-between border ${
-            statusMsg.type === 'success'
-              ? 'bg-emerald-50 text-emerald-900 border-emerald-200'
-              : 'bg-rose-50 text-rose-900 border-rose-200'
-          }`}
-        >
-          <div className="flex items-center gap-2">
-            {statusMsg.type === 'success' ? <CheckCircle2 size={16} /> : <AlertCircle size={16} />}
-            <span>{statusMsg.text}</span>
-          </div>
-          <button
-            onClick={() => setStatusMsg(null)}
-            className="text-xs font-medium underline opacity-80 hover:opacity-100"
-          >
-            {t.common.close}
-          </button>
-        </div>
-      )}
-
       <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
         {reportsList.map((rep, idx) => {
           const Icon = rep.icon;
           const isDownloading = downloadingIdx === idx;
 
           return (
-            <Card
-              key={idx}
-              className="hover:border-slate-300 transition flex flex-col justify-between"
-            >
+            <Card key={idx} className="flex flex-col justify-between transition-colors hover:border-foreground/20">
               <CardContent className="p-5 flex flex-col justify-between flex-1">
                 <div>
                   <div className="flex items-center justify-between mb-3">
-                    <div className={`p-2.5 rounded-xl border ${rep.color}`}>
-                      <Icon size={18} />
+                    <div className="flex h-9 w-9 items-center justify-center rounded-lg border border-border bg-muted text-foreground">
+                      <Icon size={17} />
                     </div>
                     <Badge variant="secondary" className="text-[10px]">
                       {rep.tag}
                     </Badge>
                   </div>
-                  <h3 className="font-bold text-slate-900 text-sm">{rep.title}</h3>
-                  <p className="text-xs text-slate-500 mt-1 leading-relaxed">{rep.description}</p>
+                  <h3 className="font-semibold text-foreground text-sm">{rep.title}</h3>
+                  <p className="text-xs text-muted-foreground mt-1 leading-relaxed">{rep.description}</p>
                 </div>
 
-                <div className="pt-4 mt-4 border-t border-slate-100 flex items-center justify-between gap-2">
-                  <span className="text-[11px] text-slate-400 font-mono truncate max-w-44">
+                <div className="pt-4 mt-4 border-t border-border flex items-center justify-between gap-2">
+                  <span className="text-[11px] text-muted-foreground font-mono truncate max-w-44">
                     {rep.filename}
                   </span>
                   <Button
@@ -267,7 +238,6 @@ export const HRReports: React.FC = () => {
                     size="sm"
                     disabled={isDownloading}
                     onClick={() => handleDownload(idx, rep.actionUrl, rep.filename)}
-                    className="bg-slate-900 hover:bg-slate-800"
                   >
                     {isDownloading ? (
                       <>

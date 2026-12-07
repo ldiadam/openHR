@@ -5,15 +5,15 @@ export const LanguageSwitcher: React.FC<{ compact?: boolean }> = ({ compact }) =
   const { lang, setLang } = useLanguage();
 
   return (
-    <div className="inline-flex items-center rounded-lg bg-slate-100 p-0.5 border border-slate-200/90 shadow-2xs">
+    <div className="inline-flex items-center rounded-lg border border-border bg-muted p-0.5">
       <button
         type="button"
         title="Bahasa Indonesia"
         onClick={() => setLang('id')}
-        className={`px-2 py-1 text-[11px] font-bold rounded-md transition cursor-pointer flex items-center gap-1 ${
+        className={`flex items-center gap-1 rounded-md px-2 py-1 text-[11px] font-semibold transition-colors cursor-pointer ${
           lang === 'id'
-            ? 'bg-white text-slate-900 shadow-xs'
-            : 'text-slate-500 hover:text-slate-800'
+            ? 'bg-background text-foreground shadow-2xs'
+            : 'text-muted-foreground hover:text-foreground'
         }`}
       >
         <span>🇮🇩</span>
@@ -24,10 +24,10 @@ export const LanguageSwitcher: React.FC<{ compact?: boolean }> = ({ compact }) =
         type="button"
         title="English"
         onClick={() => setLang('en')}
-        className={`px-2 py-1 text-[11px] font-bold rounded-md transition cursor-pointer flex items-center gap-1 ${
+        className={`flex items-center gap-1 rounded-md px-2 py-1 text-[11px] font-semibold transition-colors cursor-pointer ${
           lang === 'en'
-            ? 'bg-white text-slate-900 shadow-xs'
-            : 'text-slate-500 hover:text-slate-800'
+            ? 'bg-background text-foreground shadow-2xs'
+            : 'text-muted-foreground hover:text-foreground'
         }`}
       >
         <span>🇬🇧</span>

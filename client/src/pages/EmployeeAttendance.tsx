@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { toast } from 'sonner';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import {
   ArrowLeft,
@@ -45,7 +46,12 @@ export const EmployeeAttendance: React.FC = () => {
   const [visitCompany, setVisitCompany] = useState('');
   const [visitPurpose, setVisitPurpose] = useState('');
   const [submitting, setSubmitting] = useState(false);
-  const [msg, setMsg] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
+  const setMsg = (next: { type: 'success' | 'error' | 'info' | 'warning'; text: string } | null) => {
+    if (!next) return;
+    if (next.type === 'success') toast.success(next.text);
+    else if (next.type === 'error') toast.error(next.text);
+    else toast(next.text);
+  };
 
   const loadAttendance = async () => {
     setLoading(true);
@@ -228,23 +234,6 @@ export const EmployeeAttendance: React.FC = () => {
           </div>
         </div>
 
-        {msg && (
-          <div
-            className={`p-3 rounded-2xl text-xs flex items-center justify-between border ${
-              msg.type === 'success'
-                ? 'bg-emerald-50 text-emerald-900 border-emerald-200'
-                : 'bg-rose-50 text-rose-900 border-rose-200'
-            }`}
-          >
-            <div className="flex items-center gap-2">
-              {msg.type === 'success' ? <CheckCircle2 size={16} /> : <AlertCircle size={16} />}
-              <span>{msg.text}</span>
-            </div>
-            <button onClick={() => setMsg(null)} className="text-xs underline opacity-80 hover:opacity-100">
-              {t.common.close}
-            </button>
-          </div>
-        )}
 
         {activeTab === 'visits' ? (
           /* Client Visits Section */

@@ -58,8 +58,8 @@ import { useAuth } from '../context/AuthContext';
 import { useLanguage } from '../context/LanguageContext';
 import { useCompany } from '../context/CompanyContext';
 import { LanguageSwitcher } from './LanguageSwitcher';
+import { PLAY_STORE_URL, PlayStoreIcon } from './PlayStoreBadge';
 import { getOfflineQueue, syncOfflineQueue } from '../api';
-import { Toaster } from '@/components/ui/sonner';
 import {
   CommandDialog,
   CommandEmpty,
@@ -69,6 +69,8 @@ import {
   CommandList,
 } from '@/components/ui/command';
 import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
+import { Sheet, SheetContent, SheetHeader, SheetTitle } from '@/components/ui/sheet';
 
 export const Layout: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const { user, logout, isOwnerAdmin, isManager, isFinance, isEmployee } = useAuth();
@@ -80,7 +82,12 @@ export const Layout: React.FC<{ children: React.ReactNode }> = ({ children }) =>
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const [adminTheme, setAdminTheme] = useState<'light' | 'dark'>(() => {
     try {
-      return localStorage.getItem('openhr_admin_theme') === 'dark' ? 'dark' : 'light';
+      const saved = localStorage.getItem('openhr_admin_theme');
+      if (saved === 'dark' || saved === 'light') return saved;
+      if (typeof window !== 'undefined' && window.matchMedia?.('(prefers-color-scheme: dark)').matches) {
+        return 'dark';
+      }
+      return 'light';
     } catch {
       return 'light';
     }
@@ -90,6 +97,22 @@ export const Layout: React.FC<{ children: React.ReactNode }> = ({ children }) =>
   const [sidebarMode, setSidebarMode] = useState<'admin' | 'ess'>(() =>
     location.pathname.startsWith('/app') ? 'ess' : 'admin'
   );
+
+  useEffect(() => {
+    if (typeof window === 'undefined' || !window.matchMedia) return;
+    const mq = window.matchMedia('(prefers-color-scheme: dark)');
+    const onChange = (e: MediaQueryListEvent) => {
+      try {
+        if (!localStorage.getItem('openhr_admin_theme')) {
+          setAdminTheme(e.matches ? 'dark' : 'light');
+        }
+      } catch {
+        setAdminTheme(e.matches ? 'dark' : 'light');
+      }
+    };
+    mq.addEventListener?.('change', onChange);
+    return () => mq.removeEventListener?.('change', onChange);
+  }, []);
 
   useEffect(() => {
     const applyDark = !isEmployee && !location.pathname.startsWith('/app') && adminTheme === 'dark';
@@ -201,7 +224,6 @@ export const Layout: React.FC<{ children: React.ReactNode }> = ({ children }) =>
       icon: Users,
       items: [
         { name: t.nav.employees, path: '/employees', icon: Users, show: isOwnerAdmin || isManager },
-        { name: tr('Direktori & Ultah', 'Directory'), path: '/directory', icon: Contact, show: (isOwnerAdmin || isManager || isFinance) && isModuleEnabled('directory') },
         { name: tr('Rekrutmen', 'Recruitment'), path: '/recruitment', icon: Briefcase, show: (isOwnerAdmin || isManager) && isModuleEnabled('recruitment') },
         { name: tr('Offboarding', 'Offboarding'), path: '/offboarding', icon: UserMinus, show: (isOwnerAdmin || isFinance || isManager) && isModuleEnabled('offboarding') },
         { name: tr('Level Builder', 'Level Builder'), path: '/levels', icon: Layers, show: isOwnerAdmin },
@@ -607,6 +629,12 @@ export const Layout: React.FC<{ children: React.ReactNode }> = ({ children }) =>
                   <Globe size={14} className="mr-2 text-zinc-500" />
                   <span>{lang === 'id' ? 'Switch to English' : 'Ganti ke Bahasa Indonesia'}</span>
                 </DropdownMenuItem>
+                <DropdownMenuItem asChild>
+                  <a href={PLAY_STORE_URL} target="_blank" rel="noopener noreferrer">
+                    <PlayStoreIcon className="mr-2 h-3.5 w-3.5 shrink-0" />
+                    <span>{tr('Unduh di Google Play', 'Get on Google Play')}</span>
+                  </a>
+                </DropdownMenuItem>
                 <DropdownMenuSeparator />
                 <DropdownMenuItem onClick={logout} className="text-rose-600 focus:text-rose-600">
                   <LogOut size={14} className="mr-2" />
@@ -660,46 +688,41 @@ export const Layout: React.FC<{ children: React.ReactNode }> = ({ children }) =>
       )}
 
       {/* Mobile Drawer Menu for Admin/Manager/Finance */}
-      {!isEmployee && mobileMenuOpen && (
-        <div
-          className="md:hidden fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex"
-          onClick={(event) => {
-            if (event.target === event.currentTarget) setMobileMenuOpen(false);
-          }}
-        >
-          <div className="w-72 bg-white text-zinc-700 h-full flex flex-col p-4 shadow-2xl border-r border-zinc-200">
-            <div className="flex items-center justify-between pb-4 border-b border-zinc-200">
+      {!isEmployee && (
+        <Sheet open={mobileMenuOpen} onOpenChange={setMobileMenuOpen}>
+          <SheetContent side="left" className="md:hidden w-72 max-w-[85vw] p-0 bg-card text-foreground border-border">
+            <SheetHeader className="px-4 py-4 pr-12">
               {logoUrl ? (
-                <div className="flex items-center justify-center max-w-[190px] overflow-hidden">
+                <div className="flex items-center max-w-[190px] overflow-hidden">
                   <img src={logoUrl} alt={companyName} className="max-h-6 w-auto object-contain" />
+                  <SheetTitle className="sr-only">{companyName}</SheetTitle>
                 </div>
               ) : (
                 <div className="flex items-center gap-2 overflow-hidden">
-                  <div className="w-7 h-7 rounded-md bg-zinc-900 text-white font-bold flex items-center justify-center text-[10px] shrink-0">
+                  <div className="w-7 h-7 rounded-md bg-primary text-primary-foreground font-bold flex items-center justify-center text-[10px] shrink-0">
                     {initials}
                   </div>
-                  <span className="font-semibold text-zinc-950 text-sm truncate">{companyName}</span>
+                  <SheetTitle className="text-sm font-semibold text-foreground truncate">{companyName}</SheetTitle>
                 </div>
               )}
-              <button onClick={() => setMobileMenuOpen(false)} className="text-zinc-400 hover:text-zinc-700 cursor-pointer">
-                <X size={18} />
-              </button>
-            </div>
+            </SheetHeader>
 
             {renderSidebarNav(() => setMobileMenuOpen(false))}
 
-            <div className="space-y-3">
+            <div className="space-y-3 border-t border-border p-4">
               <LanguageSwitcher />
-              <button
+              <Button
+                type="button"
+                variant="ghost"
                 onClick={logout}
-                className="flex items-center gap-3 w-full px-3 py-2 text-xs font-semibold text-rose-400 hover:bg-rose-950/30 rounded-lg cursor-pointer"
+                className="w-full justify-start gap-3 px-3 text-xs font-semibold text-rose-600 hover:bg-rose-500/10 hover:text-rose-600 dark:text-rose-400 dark:hover:text-rose-400"
               >
                 <LogOut size={16} />
                 <span>{t.nav.logout}</span>
-              </button>
+              </Button>
             </div>
-          </div>
-        </div>
+          </SheetContent>
+        </Sheet>
       )}
 
       {/* Main Content Area */}
@@ -731,9 +754,50 @@ export const Layout: React.FC<{ children: React.ReactNode }> = ({ children }) =>
                 <div className="h-4 w-px bg-zinc-200" />
                 <span className="text-xs font-medium text-zinc-400">{companyName}</span>
                 <span className="text-zinc-300">/</span>
-                <span className="text-sm font-semibold text-zinc-950 truncate">
-                  {adminNav.find((item) => isNavActive(item.path))?.name || t.nav.dashboard}
-                </span>
+                {location.pathname === '/employees/add' ? (
+                  <>
+                    <Link
+                      to="/employees"
+                      className="text-xs font-medium text-zinc-400 hover:text-zinc-900 transition truncate"
+                    >
+                      {t.nav.employees}
+                    </Link>
+                    <span className="text-zinc-300">/</span>
+                    <span className="text-sm font-semibold text-zinc-950 truncate">
+                      {t.employees.addEmployee}
+                    </span>
+                  </>
+                ) : location.pathname.startsWith('/employees/') && location.pathname.endsWith('/edit') ? (
+                  <>
+                    <Link
+                      to="/employees"
+                      className="text-xs font-medium text-zinc-400 hover:text-zinc-900 transition truncate"
+                    >
+                      {t.nav.employees}
+                    </Link>
+                    <span className="text-zinc-300">/</span>
+                    <span className="text-sm font-semibold text-zinc-950 truncate">
+                      {tr('Edit Karyawan', 'Edit Employee')}
+                    </span>
+                  </>
+                ) : location.pathname.startsWith('/employees/') ? (
+                  <>
+                    <Link
+                      to="/employees"
+                      className="text-xs font-medium text-zinc-400 hover:text-zinc-900 transition truncate"
+                    >
+                      {t.nav.employees}
+                    </Link>
+                    <span className="text-zinc-300">/</span>
+                    <span className="text-sm font-semibold text-zinc-950 truncate">
+                      {tr('Detail Karyawan', 'Employee Detail')}
+                    </span>
+                  </>
+                ) : (
+                  <span className="text-sm font-semibold text-zinc-950 truncate">
+                    {adminNav.find((item) => isNavActive(item.path))?.name || t.nav.dashboard}
+                  </span>
+                )}
               </div>
               <div className="flex items-center gap-2">
                 <button
@@ -768,7 +832,6 @@ export const Layout: React.FC<{ children: React.ReactNode }> = ({ children }) =>
           >
             {children}
           </div>
-          <Toaster richColors position="top-right" />
           <CommandDialog open={commandOpen} onOpenChange={setCommandOpen}>
             <CommandInput placeholder={tr('Ketik nama halaman atau modul...', 'Type a page or module name...')} />
             <CommandList>

@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
+import { toast } from 'sonner';
 import { useSearchParams, Link, useNavigate } from 'react-router-dom';
 import {
   AlertCircle,
@@ -56,7 +57,12 @@ export const EmployeeRequests: React.FC = () => {
   const [history, setHistory] = useState<any[]>([]);
   const [loading, setLoading] = useState(false);
   const [downloading, setDownloading] = useState(false);
-  const [msg, setMsg] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
+  const setMsg = (next: { type: 'success' | 'error' | 'info' | 'warning'; text: string } | null) => {
+    if (!next) return;
+    if (next.type === 'success') toast.success(next.text);
+    else if (next.type === 'error') toast.error(next.text);
+    else toast(next.text);
+  };
 
   // Forms states
   // 1. Leave
@@ -277,7 +283,7 @@ export const EmployeeRequests: React.FC = () => {
         `Claim_Expenses_${claimMonth}.xlsx`
       );
     } catch (err: any) {
-      alert(err.message || tr('Gagal mengunduh Excel klaim', 'Failed to download claim Excel'));
+      toast.error(err.message || tr('Gagal mengunduh Excel klaim', 'Failed to download claim Excel'));
     } finally {
       setDownloading(false);
     }
@@ -288,7 +294,7 @@ export const EmployeeRequests: React.FC = () => {
     try {
       const approvedClaims = history.filter((h) => h.status === 'approved');
       if (approvedClaims.length === 0) {
-        alert(tr('Belum ada klaim yang disetujui (approved) untuk diunduh struknya.', 'There are no approved claims to download receipts for yet.'));
+        toast.error(tr('Belum ada klaim yang disetujui (approved) untuk diunduh struknya.', 'There are no approved claims to download receipts for yet.'));
         return;
       }
       const token = getToken();
@@ -319,7 +325,7 @@ export const EmployeeRequests: React.FC = () => {
         claims: itemsForPdf,
       });
     } catch (err: any) {
-      alert(err.message || tr('Gagal membuat file PDF struk', 'Failed to create the receipt PDF file'));
+      toast.error(err.message || tr('Gagal membuat file PDF struk', 'Failed to create the receipt PDF file'));
     } finally {
       setDownloading(false);
     }
@@ -516,16 +522,6 @@ export const EmployeeRequests: React.FC = () => {
       </div>
 
       <div className="px-4 pt-4 flex flex-col gap-4">
-      {msg && (
-        <div
-          className={`p-3 rounded-2xl text-xs flex items-center gap-2 ${
-            msg.type === 'success' ? 'bg-emerald-50 text-emerald-800 border border-emerald-200' : 'bg-rose-50 text-rose-800 border border-rose-200'
-          }`}
-        >
-          {msg.type === 'success' ? <CheckCircle2 size={16} /> : <AlertCircle size={16} />}
-          <span>{msg.text}</span>
-        </div>
-      )}
 
       <div className="order-1 space-y-3">
           {view === 'petty' ? (

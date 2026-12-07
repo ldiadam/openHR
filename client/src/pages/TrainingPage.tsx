@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
-import { GraduationCap, Plus, CheckCircle2, AlertCircle, Trash2, X, Award } from 'lucide-react';
+import { toast } from 'sonner';
+import { GraduationCap, Plus, Trash2, Award, Upload } from 'lucide-react';
 import { apiFetch, apiFetchMeta, getLocalDateString, getToken } from '../api';
 import { useAuth } from '../context/AuthContext';
 import { useLanguage } from '../context/LanguageContext';
@@ -7,6 +8,36 @@ import { EssSubpageShell } from '../components/EssSubpageShell';
 import { TableSkeleton } from '../components/Skeleton';
 import { fileToDownscaledDataUrl } from '../utils/image';
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import { Button } from '@/components/ui/button';
+import { Badge } from '@/components/ui/badge';
+import { Card } from '@/components/ui/card';
+import { Input } from '@/components/ui/input';
+import { DatePicker } from '@/components/ui/date-picker';
+import { Label } from '@/components/ui/label';
+import { Switch } from '@/components/ui/switch';
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select';
+import {
+  Dialog,
+  DialogContent,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from '@/components/ui/dialog';
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from '@/components/ui/table';
+import { confirmAction } from '@/components/ui/confirm-dialog';
 
 export const TrainingPage: React.FC = () => {
   const { isOwnerAdmin: rawOwnerAdmin, isManager } = useAuth();
@@ -20,7 +51,12 @@ export const TrainingPage: React.FC = () => {
   const [certifications, setCertifications] = useState<any[]>([]);
   const [employees, setEmployees] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
-  const [msg, setMsg] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
+  const setMsg = (next: { type: 'success' | 'error' | 'info' | 'warning'; text: string } | null) => {
+    if (!next) return;
+    if (next.type === 'success') toast.success(next.text);
+    else if (next.type === 'error') toast.error(next.text);
+    else toast(next.text);
+  };
 
   const [showTrnModal, setShowTrnModal] = useState(false);
   const [trnTitle, setTrnTitle] = useState('');
@@ -39,6 +75,7 @@ export const TrainingPage: React.FC = () => {
   const [certIssued, setCertIssued] = useState(getLocalDateString());
   const [certExpires, setCertExpires] = useState('');
   const [certFileBase64, setCertFileBase64] = useState('');
+  const [certFileName, setCertFileName] = useState('');
 
   const loadTrainings = async () => {
     const tRes = await apiFetch('/training');
@@ -116,9 +153,46 @@ export const TrainingPage: React.FC = () => {
       setShowCertModal(false);
       setCertName('');
       setCertFileBase64('');
+      setCertFileName('');
       loadCertifications();
     } catch (err: any) {
       setMsg({ type: 'error', text: err.message });
+    }
+  };
+
+  const handleDeleteTraining = async (t: any) => {
+    const ok = await confirmAction({
+      title: tr('Hapus Pelatihan', 'Delete Training'),
+      description: tr('Hapus pelatihan ini?', 'Delete training?'),
+      confirmLabel: tr('Hapus', 'Delete'),
+      cancelLabel: tr('Batal', 'Cancel'),
+      destructive: true,
+    });
+    if (!ok) return;
+    try {
+      await apiFetch(`/training/${t.id}`, { method: 'DELETE' });
+      toast.success(tr('Pelatihan dihapus.', 'Training deleted.'));
+      load();
+    } catch (err: any) {
+      toast.error(err.message);
+    }
+  };
+
+  const handleDeleteCert = async (c: any) => {
+    const ok = await confirmAction({
+      title: tr('Hapus Sertifikat', 'Delete Certificate'),
+      description: tr(`Hapus sertifikat "${c.name}"?`, `Delete certificate "${c.name}"?`),
+      confirmLabel: tr('Hapus', 'Delete'),
+      cancelLabel: tr('Batal', 'Cancel'),
+      destructive: true,
+    });
+    if (!ok) return;
+    try {
+      await apiFetch(`/training/certifications/${c.id}`, { method: 'DELETE' });
+      toast.success(tr('Sertifikat dihapus.', 'Certificate deleted.'));
+      load();
+    } catch (err: any) {
+      toast.error(err.message);
     }
   };
 
@@ -141,522 +215,463 @@ export const TrainingPage: React.FC = () => {
           : undefined
       }
     >
-    <div className="space-y-6">
-      {!window.location.pathname.startsWith('/app/') && (
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
-        <div>
-          <h1 className="text-2xl font-black text-slate-900 tracking-tight flex items-center gap-2">
-            <GraduationCap size={24} className="text-blue-600" />
-            <span>{tr('Pelatihan & Sertifikasi', 'Training & Certifications')}</span>
-          </h1>
-          <p className="text-xs text-slate-500 mt-1">
-            {tr('Kelola program pelatihan karyawan serta lisensi/sertifikasi wajib beserta masa berlaku.', 'Manage employee trainings, compliance licenses, and certificate expiration tracking.')}
-          </p>
-        </div>
-        <div className="flex items-center gap-2">
-          {tab === 'trainings' && canManage && (
-            <button
-              type="button"
-              onClick={() => setShowTrnModal(true)}
-              className="inline-flex items-center gap-1.5 rounded-xl bg-blue-600 px-4 py-2.5 text-xs font-bold text-white shadow-md hover:bg-blue-700 cursor-pointer"
-            >
-              <Plus size={15} /> {tr('Program Baru', 'New Training')}
-            </button>
-          )}
-          {tab === 'certifications' && isEss && (
-        <div className="space-y-2.5">
-          {!certifications.length ? (
-            <div className="rounded-2xl border border-dashed border-slate-200 bg-white p-8 text-center text-xs text-slate-400">
-              {tr('Belum ada data sertifikasi.', 'No certification records yet.')}
+      <div className="space-y-6">
+        {!isEss && (
+          <div className="flex flex-col justify-between gap-4 md:flex-row md:items-center">
+            <div>
+              <h1 className="flex items-center gap-2 text-2xl font-black tracking-tight text-foreground">
+                <GraduationCap size={24} className="text-blue-600 dark:text-blue-400" />
+                <span>{tr('Pelatihan & Sertifikasi', 'Training & Certifications')}</span>
+              </h1>
+              <p className="mt-1 text-xs text-muted-foreground">
+                {tr('Kelola program pelatihan karyawan serta lisensi/sertifikasi wajib beserta masa berlaku.', 'Manage employee trainings, compliance licenses, and certificate expiration tracking.')}
+              </p>
             </div>
-          ) : (
-            certifications.map((c) => {
-              const expired = c.expires_at && c.expires_at < today;
-              return (
-                <div key={c.id} className="rounded-2xl border border-slate-200 bg-white p-3.5 shadow-2xs space-y-2">
-                  <div className="flex items-start justify-between gap-2">
-                    <div className="min-w-0">
-                      <div className="font-bold text-sm text-slate-900 flex items-center gap-1.5">
-                        <Award size={14} className="text-amber-500 shrink-0" />
-                        <span className="truncate">{c.name}</span>
-                      </div>
-                      <div className="text-xs text-slate-500 mt-0.5">{c.issuing_org || '-'}</div>
-                    </div>
-                    {c.expires_at ? (
-                      <span className={`shrink-0 rounded-full px-2 py-0.5 text-[10px] font-bold ${expired ? 'bg-rose-50 text-rose-700' : 'bg-emerald-50 text-emerald-700'}`}>
-                        {expired ? tr('Kedaluwarsa', 'Expired') : formatDate(c.expires_at)}
-                      </span>
-                    ) : (
-                      <span className="shrink-0 rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-semibold text-slate-600">
-                        {tr('Seumur hidup', 'No expiry')}
-                      </span>
-                    )}
-                  </div>
-                  <div className="flex items-center justify-between pt-2 border-t border-slate-100 text-[11px] text-slate-500">
-                    <span className="font-mono">{c.credential_number || '-'}</span>
-                    <div className="flex items-center gap-3">
-                      {c.file_key && (
-                        <a
-                          href={`/api/training/certifications/${c.id}/file?token=${encodeURIComponent(getToken() || '')}`}
-                          target="_blank"
-                          rel="noreferrer"
-                          className="text-blue-600 font-bold"
-                        >
-                          {tr('Berkas', 'File')}
-                        </a>
-                      )}
-                      <button
-                        type="button"
-                        onClick={async () => {
-                          await apiFetch(`/training/certifications/${c.id}`, { method: 'DELETE' });
-                          load();
-                        }}
-                        className="text-rose-600 cursor-pointer"
-                        aria-label={tr('Hapus', 'Delete')}
-                      >
-                        <Trash2 size={14} />
-                      </button>
-                    </div>
-                  </div>
-                </div>
-              );
-            })
-          )}
-        </div>
-      )}
-
-      {tab === 'certifications' && !isEss && (
-            <button
-              type="button"
-              onClick={() => {
-                if (!certEmpId && employees[0]) setCertEmpId(employees[0].id);
-                setShowCertModal(true);
-              }}
-              className="inline-flex items-center gap-1.5 rounded-xl bg-slate-900 px-4 py-2.5 text-xs font-bold text-white shadow-md hover:bg-slate-800 cursor-pointer"
-            >
-              <Plus size={15} /> {tr('Tambah Sertifikat', 'Add Certificate')}
-            </button>
-          )}
-        </div>
-      </div>
-      )}
-
-      {msg && (
-        <div className={`p-4 rounded-2xl text-xs flex items-center gap-2 ${msg.type === 'success' ? 'bg-emerald-50 text-emerald-800 border border-emerald-200' : 'bg-rose-50 text-rose-800 border border-rose-200'}`}>
-          {msg.type === 'success' ? <CheckCircle2 size={16} /> : <AlertCircle size={16} />}
-          <span className="flex-1 font-medium">{msg.text}</span>
-          <button type="button" onClick={() => setMsg(null)}>✕</button>
-        </div>
-      )}
-
-      {isEss ? (
-        <div className="grid grid-cols-2 rounded-2xl bg-slate-100 p-1 text-xs font-bold">
-          <button
-            type="button"
-            onClick={() => setTab('trainings')}
-            className={`rounded-xl py-2 transition cursor-pointer ${
-              tab === 'trainings' ? 'bg-white text-slate-900 shadow-xs' : 'text-slate-500'
-            }`}
-          >
-            {tr('Pelatihan', 'Trainings')} ({trainings.length})
-          </button>
-          <button
-            type="button"
-            onClick={() => setTab('certifications')}
-            className={`rounded-xl py-2 transition cursor-pointer ${
-              tab === 'certifications' ? 'bg-white text-slate-900 shadow-xs' : 'text-slate-500'
-            }`}
-          >
-            {tr('Sertifikasi', 'Certificates')} ({certifications.length})
-          </button>
-        </div>
-      ) : (
-      <Tabs value={tab} onValueChange={(v) => setTab(v as any)}>
-        <TabsList>
-          <TabsTrigger value="trainings">
-            {tr('Program Pelatihan', 'Training Programs')} ({trainings.length})
-          </TabsTrigger>
-          <TabsTrigger value="certifications">
-            {tr('Sertifikasi & Lisensi', 'Certifications & Licenses')} ({certifications.length})
-          </TabsTrigger>
-        </TabsList>
-      </Tabs>
-      )}
-
-      {tab === 'trainings' && isEss && (
-        <div className="space-y-2.5">
-          {loading ? (
-            <div className="space-y-2.5">
-              {[1, 2, 3].map((i) => (
-                <div key={i} className="animate-pulse rounded-2xl border border-slate-200 bg-white p-4 space-y-2">
-                  <div className="h-4 w-20 rounded-full bg-slate-200" />
-                  <div className="h-4 w-3/4 rounded bg-slate-200" />
-                  <div className="h-3 w-1/2 rounded bg-slate-100" />
-                </div>
-              ))}
+            <div className="flex items-center gap-2">
+              {tab === 'trainings' && canManage && (
+                <Button type="button" onClick={() => setShowTrnModal(true)}>
+                  <Plus size={15} /> {tr('Program Baru', 'New Training')}
+                </Button>
+              )}
+              {tab === 'certifications' && (
+                <Button
+                  type="button"
+                  onClick={() => {
+                    if (!certEmpId && employees[0]) setCertEmpId(employees[0].id);
+                    setShowCertModal(true);
+                  }}
+                >
+                  <Plus size={15} /> {tr('Tambah Sertifikat', 'Add Certificate')}
+                </Button>
+              )}
             </div>
-          ) : !trainings.length ? (
-            <div className="rounded-2xl border border-dashed border-slate-200 bg-white p-8 text-center text-xs text-slate-400">
-              {tr('Belum ada program pelatihan.', 'No training programs yet.')}
-            </div>
-          ) : (
-            trainings.map((t) => (
-              <div key={t.id} className="rounded-2xl border border-slate-200 bg-white p-3.5 shadow-2xs space-y-2">
-                <div className="flex items-start justify-between gap-2">
-                  <div className="font-bold text-sm text-slate-900">{t.title}</div>
-                  <span className="shrink-0 rounded-full bg-blue-50 px-2.5 py-0.5 text-[10px] font-bold uppercase text-blue-700">
-                    {t.category}
-                  </span>
-                </div>
-                <div className="text-xs text-slate-500">
-                  {t.provider || '-'} {t.location ? `· ${t.location}` : ''}
-                </div>
-                <div className="flex items-center justify-between pt-2 border-t border-slate-100 text-[11px] text-slate-500">
-                  <span>{t.start_date ? formatDate(t.start_date) : '-'} · {t.hours} {tr('Jam', 'Hours')}</span>
-                  <span className="font-semibold text-slate-700">
-                    {t.completed_count}/{t.participant_count} {tr('selesai', 'done')}
-                  </span>
-                </div>
+          </div>
+        )}
+
+        <Tabs value={tab} onValueChange={(v) => setTab(v as 'trainings' | 'certifications')} className={isEss ? 'w-full' : undefined}>
+          <TabsList className={isEss ? 'grid w-full grid-cols-2' : undefined}>
+            <TabsTrigger value="trainings">
+              {isEss ? tr('Pelatihan', 'Trainings') : tr('Program Pelatihan', 'Training Programs')} ({trainings.length})
+            </TabsTrigger>
+            <TabsTrigger value="certifications">
+              {isEss ? tr('Sertifikasi', 'Certificates') : tr('Sertifikasi & Lisensi', 'Certifications & Licenses')} ({certifications.length})
+            </TabsTrigger>
+          </TabsList>
+        </Tabs>
+
+        {tab === 'trainings' && isEss && (
+          <div className="space-y-2.5">
+            {loading ? (
+              <div className="space-y-2.5">
+                {[1, 2, 3].map((i) => (
+                  <Card key={i} className="animate-pulse space-y-2 p-4">
+                    <div className="h-4 w-20 rounded-full bg-muted" />
+                    <div className="h-4 w-3/4 rounded bg-muted" />
+                    <div className="h-3 w-1/2 rounded bg-muted/60" />
+                  </Card>
+                ))}
               </div>
-            ))
-          )}
-        </div>
-      )}
+            ) : !trainings.length ? (
+              <Card className="border-dashed p-8 text-center text-xs text-muted-foreground">
+                {tr('Belum ada program pelatihan.', 'No training programs yet.')}
+              </Card>
+            ) : (
+              trainings.map((t) => (
+                <Card key={t.id} className="space-y-2 p-3.5">
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="text-sm font-bold text-foreground">{t.title}</div>
+                    <Badge variant="info" className="shrink-0 text-[10px] uppercase">
+                      {t.category}
+                    </Badge>
+                  </div>
+                  <div className="text-xs text-muted-foreground">
+                    {t.provider || '-'} {t.location ? `· ${t.location}` : ''}
+                  </div>
+                  <div className="flex items-center justify-between border-t border-border pt-2 text-[11px] text-muted-foreground">
+                    <span>{t.start_date ? formatDate(t.start_date) : '-'} · {t.hours} {tr('Jam', 'Hours')}</span>
+                    <span className="font-semibold text-foreground">
+                      {t.completed_count}/{t.participant_count} {tr('selesai', 'done')}
+                    </span>
+                  </div>
+                </Card>
+              ))
+            )}
+          </div>
+        )}
 
-      {tab === 'trainings' && !isEss && (
-        <div className="bg-white rounded-3xl border border-slate-200/80 shadow-2xs overflow-hidden">
-          <div className="overflow-x-auto">
-            <table className="w-full text-left text-xs text-slate-600">
-              <thead className="bg-slate-50 text-[11px] uppercase tracking-wider text-slate-500 border-b border-slate-200">
-                <tr>
-                  <th className="py-3 px-4 font-bold">{tr('Judul Pelatihan', 'Training Title')}</th>
-                  <th className="py-3 px-4 font-bold">{tr('Penyelenggara & Lokasi', 'Provider & Location')}</th>
-                  <th className="py-3 px-4 font-bold">{tr('Jadwal & Durasi', 'Schedule & Hours')}</th>
-                  <th className="py-3 px-4 font-bold">{tr('Peserta', 'Participants')}</th>
-                  {isOwnerAdmin && <th className="py-3 px-4 font-bold text-right">{tr('Aksi', 'Action')}</th>}
-                </tr>
-              </thead>
+        {tab === 'trainings' && !isEss && (
+          <Card className="overflow-hidden">
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead>{tr('Judul Pelatihan', 'Training Title')}</TableHead>
+                  <TableHead>{tr('Penyelenggara & Lokasi', 'Provider & Location')}</TableHead>
+                  <TableHead>{tr('Jadwal & Durasi', 'Schedule & Hours')}</TableHead>
+                  <TableHead>{tr('Peserta', 'Participants')}</TableHead>
+                  {isOwnerAdmin && <TableHead className="text-right">{tr('Aksi', 'Action')}</TableHead>}
+                </TableRow>
+              </TableHeader>
               {loading ? (
-                <TableSkeleton rows={5} columns={5} />
+                <TableSkeleton rows={5} columns={isOwnerAdmin ? 5 : 4} />
               ) : (
-                <tbody className="divide-y divide-slate-100">
+                <TableBody>
                   {trainings.map((t) => (
-                    <tr key={t.id}>
-                      <td className="py-3 px-4">
-                        <div className="font-bold text-slate-900">{t.title}</div>
-                        <span className="inline-block mt-1 rounded-full bg-blue-50 px-2 py-0.5 text-[10px] font-bold uppercase text-blue-700">{t.category}</span>
-                      </td>
-                      <td className="py-3 px-4">
-                        <div className="font-semibold text-slate-800">{t.provider || '-'}</div>
-                        <div className="text-[11px] text-slate-400">{t.location || '-'}</div>
-                      </td>
-                      <td className="py-3 px-4">
+                    <TableRow key={t.id}>
+                      <TableCell>
+                        <div className="font-bold text-foreground">{t.title}</div>
+                        <Badge variant="info" className="mt-1 text-[10px] uppercase">{t.category}</Badge>
+                      </TableCell>
+                      <TableCell>
+                        <div className="font-semibold text-foreground">{t.provider || '-'}</div>
+                        <div className="text-[11px] text-muted-foreground">{t.location || '-'}</div>
+                      </TableCell>
+                      <TableCell>
                         <div>{t.start_date ? formatDate(t.start_date) : '-'}</div>
-                        <div className="text-[11px] text-slate-400">{t.hours} {tr('Jam', 'Hours')}</div>
-                      </td>
-                      <td className="py-3 px-4">
-                        <span className="font-bold text-slate-900">{t.completed_count}/{t.participant_count}</span> {tr('selesai', 'completed')}
-                      </td>
+                        <div className="text-[11px] text-muted-foreground">{t.hours} {tr('Jam', 'Hours')}</div>
+                      </TableCell>
+                      <TableCell>
+                        <span className="font-bold text-foreground">{t.completed_count}/{t.participant_count}</span>{' '}
+                        <span className="text-muted-foreground">{tr('selesai', 'completed')}</span>
+                      </TableCell>
                       {isOwnerAdmin && (
-                        <td className="py-3 px-4 text-right">
-                          <button
+                        <TableCell className="text-right">
+                          <Button
                             type="button"
-                            onClick={async () => {
-                              if (!window.confirm(tr('Hapus pelatihan ini?', 'Delete training?'))) return;
-                              await apiFetch(`/training/${t.id}`, { method: 'DELETE' });
-                              load();
-                            }}
-                            className="text-rose-600 hover:text-rose-800 cursor-pointer"
+                            variant="ghost"
+                            size="icon"
+                            className="h-8 w-8 text-destructive hover:bg-destructive/10"
+                            onClick={() => handleDeleteTraining(t)}
                           >
                             <Trash2 size={14} />
-                          </button>
-                        </td>
+                          </Button>
+                        </TableCell>
                       )}
-                    </tr>
+                    </TableRow>
                   ))}
                   {!trainings.length && (
-                    <tr>
-                      <td colSpan={5} className="py-10 text-center text-xs text-slate-400">
+                    <TableRow>
+                      <TableCell colSpan={isOwnerAdmin ? 5 : 4} className="py-10 text-center text-xs text-muted-foreground">
                         {tr('Belum ada program pelatihan.', 'No training programs yet.')}
-                      </td>
-                    </tr>
+                      </TableCell>
+                    </TableRow>
                   )}
-                </tbody>
+                </TableBody>
               )}
-            </table>
-          </div>
-        </div>
-      )}
+            </Table>
+          </Card>
+        )}
 
-      {tab === 'certifications' && isEss && (
-        <div className="space-y-2.5">
-          {!certifications.length ? (
-            <div className="rounded-2xl border border-dashed border-slate-200 bg-white p-8 text-center text-xs text-slate-400">
-              {tr('Belum ada data sertifikasi.', 'No certification records yet.')}
-            </div>
-          ) : (
-            certifications.map((c) => {
-              const expired = c.expires_at && c.expires_at < today;
-              return (
-                <div key={c.id} className="rounded-2xl border border-slate-200 bg-white p-3.5 shadow-2xs space-y-2">
-                  <div className="flex items-start justify-between gap-2">
-                    <div className="min-w-0">
-                      <div className="font-bold text-sm text-slate-900 flex items-center gap-1.5">
-                        <Award size={14} className="text-amber-500 shrink-0" />
-                        <span className="truncate">{c.name}</span>
+        {tab === 'certifications' && isEss && (
+          <div className="space-y-2.5">
+            {!certifications.length ? (
+              <Card className="border-dashed p-8 text-center text-xs text-muted-foreground">
+                {tr('Belum ada data sertifikasi.', 'No certification records yet.')}
+              </Card>
+            ) : (
+              certifications.map((c) => {
+                const expired = c.expires_at && c.expires_at < today;
+                return (
+                  <Card key={c.id} className="space-y-2 p-3.5">
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="min-w-0">
+                        <div className="flex items-center gap-1.5 text-sm font-bold text-foreground">
+                          <Award size={14} className="shrink-0 text-amber-500" />
+                          <span className="truncate">{c.name}</span>
+                        </div>
+                        <div className="mt-0.5 text-xs text-muted-foreground">{c.issuing_org || '-'}</div>
                       </div>
-                      <div className="text-xs text-slate-500 mt-0.5">{c.issuing_org || '-'}</div>
-                    </div>
-                    {c.expires_at ? (
-                      <span className={`shrink-0 rounded-full px-2 py-0.5 text-[10px] font-bold ${expired ? 'bg-rose-50 text-rose-700' : 'bg-emerald-50 text-emerald-700'}`}>
-                        {expired ? tr('Kedaluwarsa', 'Expired') : formatDate(c.expires_at)}
-                      </span>
-                    ) : (
-                      <span className="shrink-0 rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-semibold text-slate-600">
-                        {tr('Seumur hidup', 'No expiry')}
-                      </span>
-                    )}
-                  </div>
-                  <div className="flex items-center justify-between pt-2 border-t border-slate-100 text-[11px] text-slate-500">
-                    <span className="font-mono">{c.credential_number || '-'}</span>
-                    <div className="flex items-center gap-3">
-                      {c.file_key && (
-                        <a
-                          href={`/api/training/certifications/${c.id}/file?token=${encodeURIComponent(getToken() || '')}`}
-                          target="_blank"
-                          rel="noreferrer"
-                          className="text-blue-600 font-bold"
-                        >
-                          {tr('Berkas', 'File')}
-                        </a>
+                      {c.expires_at ? (
+                        <Badge variant={expired ? 'destructive' : 'success'} className="shrink-0 text-[10px]">
+                          {expired ? tr('Kedaluwarsa', 'Expired') : formatDate(c.expires_at)}
+                        </Badge>
+                      ) : (
+                        <Badge variant="secondary" className="shrink-0 text-[10px]">
+                          {tr('Seumur hidup', 'No expiry')}
+                        </Badge>
                       )}
-                      <button
-                        type="button"
-                        onClick={async () => {
-                          await apiFetch(`/training/certifications/${c.id}`, { method: 'DELETE' });
-                          load();
-                        }}
-                        className="text-rose-600 cursor-pointer"
-                        aria-label={tr('Hapus', 'Delete')}
-                      >
-                        <Trash2 size={14} />
-                      </button>
                     </div>
-                  </div>
-                </div>
-              );
-            })
-          )}
-        </div>
-      )}
+                    <div className="flex items-center justify-between border-t border-border pt-2 text-[11px] text-muted-foreground">
+                      <span className="font-mono">{c.credential_number || '-'}</span>
+                      <div className="flex items-center gap-2">
+                        {c.file_key && (
+                          <Button type="button" variant="link" size="sm" className="h-auto p-0 text-xs" asChild>
+                            <a
+                              href={`/api/training/certifications/${c.id}/file?token=${encodeURIComponent(getToken() || '')}`}
+                              target="_blank"
+                              rel="noreferrer"
+                            >
+                              {tr('Berkas', 'File')}
+                            </a>
+                          </Button>
+                        )}
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="icon"
+                          className="h-7 w-7 text-destructive hover:bg-destructive/10"
+                          onClick={() => handleDeleteCert(c)}
+                          aria-label={tr('Hapus', 'Delete')}
+                        >
+                          <Trash2 size={14} />
+                        </Button>
+                      </div>
+                    </div>
+                  </Card>
+                );
+              })
+            )}
+          </div>
+        )}
 
-      {tab === 'certifications' && !isEss && (
-        <div className="bg-white rounded-3xl border border-slate-200/80 shadow-2xs overflow-hidden">
-          <div className="overflow-x-auto">
-            <table className="w-full text-left text-xs text-slate-600">
-              <thead className="bg-slate-50 text-[11px] uppercase tracking-wider text-slate-500 border-b border-slate-200">
-                <tr>
-                  <th className="py-3 px-4 font-bold">{tr('Karyawan', 'Employee')}</th>
-                  <th className="py-3 px-4 font-bold">{tr('Sertifikat / Lisensi', 'Certificate / License')}</th>
-                  <th className="py-3 px-4 font-bold">{tr('Nomor', 'Credential No.')}</th>
-                  <th className="py-3 px-4 font-bold">{tr('Berlaku s/d', 'Expires')}</th>
-                  <th className="py-3 px-4 font-bold text-right">{tr('Aksi', 'Action')}</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-100">
+        {tab === 'certifications' && !isEss && (
+          <Card className="overflow-hidden">
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead>{tr('Karyawan', 'Employee')}</TableHead>
+                  <TableHead>{tr('Sertifikat / Lisensi', 'Certificate / License')}</TableHead>
+                  <TableHead>{tr('Nomor', 'Credential No.')}</TableHead>
+                  <TableHead>{tr('Berlaku s/d', 'Expires')}</TableHead>
+                  <TableHead className="text-right">{tr('Aksi', 'Action')}</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
                 {certifications.map((c) => {
                   const expired = c.expires_at && c.expires_at < today;
                   return (
-                    <tr key={c.id}>
-                      <td className="py-3 px-4">
-                        <div className="font-bold text-slate-900">{c.full_name}</div>
-                        <div className="text-[11px] text-slate-400">{c.nik} · {c.department_name || '-'}</div>
-                      </td>
-                      <td className="py-3 px-4">
-                        <div className="font-bold text-slate-800 flex items-center gap-1.5"><Award size={13} className="text-amber-500" /> {c.name}</div>
-                        <div className="text-[11px] text-slate-400">{c.issuing_org || '-'}</div>
-                      </td>
-                      <td className="py-3 px-4 font-mono">{c.credential_number || '-'}</td>
-                      <td className="py-3 px-4">
+                    <TableRow key={c.id}>
+                      <TableCell>
+                        <div className="font-bold text-foreground">{c.full_name}</div>
+                        <div className="text-[11px] text-muted-foreground">{c.nik} · {c.department_name || '-'}</div>
+                      </TableCell>
+                      <TableCell>
+                        <div className="flex items-center gap-1.5 font-bold text-foreground">
+                          <Award size={13} className="text-amber-500" /> {c.name}
+                        </div>
+                        <div className="text-[11px] text-muted-foreground">{c.issuing_org || '-'}</div>
+                      </TableCell>
+                      <TableCell className="font-mono">{c.credential_number || '-'}</TableCell>
+                      <TableCell>
                         {c.expires_at ? (
-                          <span className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${expired ? 'bg-rose-50 text-rose-700' : 'bg-emerald-50 text-emerald-700'}`}>
+                          <Badge variant={expired ? 'destructive' : 'success'} className="text-[10px]">
                             {formatDate(c.expires_at)} {expired ? `(${tr('Kedaluwarsa', 'Expired')})` : ''}
-                          </span>
+                          </Badge>
                         ) : (
-                          tr('Seumur hidup', 'No expiry')
+                          <span className="text-muted-foreground">{tr('Seumur hidup', 'No expiry')}</span>
                         )}
-                      </td>
-                      <td className="py-3 px-4 text-right space-x-2">
-                        {c.file_key && (
-                          <a
-                            href={`/api/training/certifications/${c.id}/file?token=${encodeURIComponent(getToken() || '')}`}
-                            target="_blank"
-                            rel="noreferrer"
-                            className="text-blue-600 font-bold hover:underline"
+                      </TableCell>
+                      <TableCell className="text-right">
+                        <div className="inline-flex items-center gap-2">
+                          {c.file_key && (
+                            <Button type="button" variant="link" size="sm" className="h-auto p-0 text-xs" asChild>
+                              <a
+                                href={`/api/training/certifications/${c.id}/file?token=${encodeURIComponent(getToken() || '')}`}
+                                target="_blank"
+                                rel="noreferrer"
+                              >
+                                {tr('Berkas', 'File')}
+                              </a>
+                            </Button>
+                          )}
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            size="icon"
+                            className="h-8 w-8 text-destructive hover:bg-destructive/10"
+                            onClick={() => handleDeleteCert(c)}
                           >
-                            {tr('Berkas', 'File')}
-                          </a>
-                        )}
-                        <button
-                          type="button"
-                          onClick={async () => {
-                            await apiFetch(`/training/certifications/${c.id}`, { method: 'DELETE' });
-                            load();
-                          }}
-                          className="text-rose-600 hover:text-rose-800 cursor-pointer"
-                        >
-                          <Trash2 size={14} />
-                        </button>
-                      </td>
-                    </tr>
+                            <Trash2 size={14} />
+                          </Button>
+                        </div>
+                      </TableCell>
+                    </TableRow>
                   );
                 })}
                 {!certifications.length && (
-                  <tr>
-                    <td colSpan={5} className="py-10 text-center text-xs text-slate-400">
+                  <TableRow>
+                    <TableCell colSpan={5} className="py-10 text-center text-xs text-muted-foreground">
                       {tr('Belum ada data sertifikasi.', 'No certification records yet.')}
-                    </td>
-                  </tr>
+                    </TableCell>
+                  </TableRow>
                 )}
-              </tbody>
-            </table>
-          </div>
-        </div>
-      )}
+              </TableBody>
+            </Table>
+          </Card>
+        )}
 
-      {showTrnModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4" onClick={(e) => e.target === e.currentTarget && setShowTrnModal(false)}>
-          <div className="flex max-h-[90vh] w-full max-w-md flex-col overflow-hidden rounded-3xl bg-white shadow-2xl">
-            <div className="flex shrink-0 items-center justify-between border-b border-slate-100 px-6 py-4">
-              <h3 className="text-base font-black text-slate-900">{tr('Tambah Program Pelatihan', 'New Training Program')}</h3>
-              <button type="button" onClick={() => setShowTrnModal(false)}><X size={18} className="text-slate-400" /></button>
-            </div>
-            <form onSubmit={handleSaveTraining} className="min-h-0 flex-1 space-y-3 overflow-y-auto overscroll-contain p-6 text-xs">
-              <div>
-                <label className="block font-semibold text-slate-700 mb-1">{tr('Judul *', 'Title *')}</label>
-                <input required value={trnTitle} onChange={(e) => setTrnTitle(e.target.value)} className="w-full rounded-xl border border-slate-300 p-2.5" />
-              </div>
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <label className="block font-semibold text-slate-700 mb-1">{tr('Kategori', 'Category')}</label>
-                  <select value={trnCategory} onChange={(e) => setTrnCategory(e.target.value)} className="w-full rounded-xl border border-slate-300 p-2.5 bg-white">
-                    <option value="technical">Technical</option>
-                    <option value="safety">Safety / K3</option>
-                    <option value="compliance">Compliance</option>
-                    <option value="leadership">Leadership</option>
-                    <option value="soft_skills">Soft Skills</option>
-                  </select>
+        {/* New Training Dialog */}
+        <Dialog open={showTrnModal} onOpenChange={setShowTrnModal}>
+          <DialogContent className="max-w-md p-0">
+            <DialogHeader>
+              <DialogTitle>{tr('Tambah Program Pelatihan', 'New Training Program')}</DialogTitle>
+            </DialogHeader>
+            <form onSubmit={handleSaveTraining} className="flex min-h-0 flex-1 flex-col">
+              <div className="min-h-0 flex-1 space-y-3 overflow-y-auto overscroll-contain p-6 text-xs">
+                <div className="space-y-1">
+                  <Label>{tr('Judul *', 'Title *')}</Label>
+                  <Input required value={trnTitle} onChange={(e) => setTrnTitle(e.target.value)} />
                 </div>
-                <div>
-                  <label className="block font-semibold text-slate-700 mb-1">{tr('Penyelenggara', 'Provider')}</label>
-                  <input value={trnProvider} onChange={(e) => setTrnProvider(e.target.value)} className="w-full rounded-xl border border-slate-300 p-2.5" />
-                </div>
-              </div>
-              <div className="grid grid-cols-3 gap-2">
-                <div>
-                  <label className="block font-semibold text-slate-700 mb-1">{tr('Tanggal', 'Date')}</label>
-                  <input type="date" value={trnStart} onChange={(e) => setTrnStart(e.target.value)} className="w-full rounded-xl border border-slate-300 p-2" />
-                </div>
-                <div>
-                  <label className="block font-semibold text-slate-700 mb-1">{tr('Durasi (Jam)', 'Hours')}</label>
-                  <input type="number" value={trnHours} onChange={(e) => setTrnHours(e.target.value)} className="w-full rounded-xl border border-slate-300 p-2" />
-                </div>
-                <div>
-                  <label className="block font-semibold text-slate-700 mb-1">{tr('Lokasi', 'Location')}</label>
-                  <input value={trnLocation} onChange={(e) => setTrnLocation(e.target.value)} className="w-full rounded-xl border border-slate-300 p-2" />
-                </div>
-              </div>
-              {employees.length > 0 && (
-                <div>
-                  <label className="block font-semibold text-slate-700 mb-1">{tr('Pilih Peserta', 'Enroll Employees')}</label>
-                  <div className="max-h-36 overflow-y-auto rounded-xl border border-slate-200 p-2 space-y-1">
-                    {employees.map((e) => (
-                      <label key={e.id} className="flex items-center gap-2 text-[11px]">
-                        <input
-                          type="checkbox"
-                          checked={trnEmpIds.includes(e.id)}
-                          onChange={(ev) =>
-                            setTrnEmpIds((prev) =>
-                              ev.target.checked ? [...prev, e.id] : prev.filter((x) => x !== e.id)
-                            )
-                          }
-                        />
-                        <span>{e.full_name} ({e.nik})</span>
-                      </label>
-                    ))}
+                <div className="grid grid-cols-2 gap-3">
+                  <div className="space-y-1">
+                    <Label>{tr('Kategori', 'Category')}</Label>
+                    <Select value={trnCategory} onValueChange={setTrnCategory}>
+                      <SelectTrigger>
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="technical">Technical</SelectItem>
+                        <SelectItem value="safety">Safety / K3</SelectItem>
+                        <SelectItem value="compliance">Compliance</SelectItem>
+                        <SelectItem value="leadership">Leadership</SelectItem>
+                        <SelectItem value="soft_skills">Soft Skills</SelectItem>
+                      </SelectContent>
+                    </Select>
+                  </div>
+                  <div className="space-y-1">
+                    <Label>{tr('Penyelenggara', 'Provider')}</Label>
+                    <Input value={trnProvider} onChange={(e) => setTrnProvider(e.target.value)} />
                   </div>
                 </div>
-              )}
-              <div className="flex justify-end gap-2 pt-3 border-t border-slate-100">
-                <button type="button" onClick={() => setShowTrnModal(false)} className="rounded-xl border border-slate-200 px-4 py-2 font-bold text-slate-600">{tr('Batal', 'Cancel')}</button>
-                <button type="submit" className="rounded-xl bg-blue-600 px-5 py-2 font-bold text-white hover:bg-blue-700">{tr('Simpan', 'Save')}</button>
+                <div className="grid grid-cols-3 gap-2">
+                  <div className="space-y-1">
+                    <Label>{tr('Tanggal', 'Date')}</Label>
+                    <DatePicker value={trnStart} onChange={setTrnStart} />
+                  </div>
+                  <div className="space-y-1">
+                    <Label>{tr('Durasi (Jam)', 'Hours')}</Label>
+                    <Input type="number" value={trnHours} onChange={(e) => setTrnHours(e.target.value)} />
+                  </div>
+                  <div className="space-y-1">
+                    <Label>{tr('Lokasi', 'Location')}</Label>
+                    <Input value={trnLocation} onChange={(e) => setTrnLocation(e.target.value)} />
+                  </div>
+                </div>
+                {employees.length > 0 && (
+                  <div className="space-y-1">
+                    <Label>{tr('Pilih Peserta', 'Enroll Employees')}</Label>
+                    <div className="max-h-36 space-y-1.5 overflow-y-auto rounded-xl border border-border bg-muted/20 p-2.5">
+                      {employees.map((e) => {
+                        const checked = trnEmpIds.includes(e.id);
+                        return (
+                          <div key={e.id} className="flex items-center justify-between gap-2 text-[11px]">
+                            <span className="truncate text-foreground">{e.full_name} ({e.nik})</span>
+                            <Switch
+                              checked={checked}
+                              onCheckedChange={(val) =>
+                                setTrnEmpIds((prev) => (val ? [...prev, e.id] : prev.filter((x) => x !== e.id)))
+                              }
+                            />
+                          </div>
+                        );
+                      })}
+                    </div>
+                  </div>
+                )}
               </div>
+              <DialogFooter className="bg-muted/30">
+                <Button type="button" variant="outline" onClick={() => setShowTrnModal(false)}>
+                  {tr('Batal', 'Cancel')}
+                </Button>
+                <Button type="submit">{tr('Simpan', 'Save')}</Button>
+              </DialogFooter>
             </form>
-          </div>
-        </div>
-      )}
+          </DialogContent>
+        </Dialog>
 
-      {showCertModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4" onClick={(e) => e.target === e.currentTarget && setShowCertModal(false)}>
-          <div className="flex max-h-[90vh] w-full max-w-md flex-col overflow-hidden rounded-3xl bg-white shadow-2xl">
-            <div className="flex shrink-0 items-center justify-between border-b border-slate-100 px-6 py-4">
-              <h3 className="text-base font-black text-slate-900">{tr('Tambah Sertifikasi / Lisensi', 'Add Certification / License')}</h3>
-              <button type="button" onClick={() => setShowCertModal(false)}><X size={18} className="text-slate-400" /></button>
-            </div>
-            <form onSubmit={handleSaveCert} className="min-h-0 flex-1 space-y-3 overflow-y-auto overscroll-contain p-6 text-xs">
-              {canManage && employees.length > 0 && (
-                <div>
-                  <label className="block font-semibold text-slate-700 mb-1">{tr('Karyawan', 'Employee')}</label>
-                  <select value={certEmpId} onChange={(e) => setCertEmpId(e.target.value)} className="w-full rounded-xl border border-slate-300 p-2.5 bg-white">
-                    {employees.map((e) => <option key={e.id} value={e.id}>{e.full_name} ({e.nik})</option>)}
-                  </select>
+        {/* Add Certification Dialog */}
+        <Dialog open={showCertModal} onOpenChange={setShowCertModal}>
+          <DialogContent className="max-w-md p-0">
+            <DialogHeader>
+              <DialogTitle>{tr('Tambah Sertifikasi / Lisensi', 'Add Certification / License')}</DialogTitle>
+            </DialogHeader>
+            <form onSubmit={handleSaveCert} className="flex min-h-0 flex-1 flex-col">
+              <div className="min-h-0 flex-1 space-y-3 overflow-y-auto overscroll-contain p-6 text-xs">
+                {canManage && employees.length > 0 && (
+                  <div className="space-y-1">
+                    <Label>{tr('Karyawan', 'Employee')}</Label>
+                    <Select
+                      value={certEmpId || '__none__'}
+                      onValueChange={(v) => setCertEmpId(v === '__none__' ? '' : v)}
+                    >
+                      <SelectTrigger>
+                        <SelectValue placeholder={tr('Pilih karyawan', 'Select employee')} />
+                      </SelectTrigger>
+                      <SelectContent>
+                        {employees.map((e) => (
+                          <SelectItem key={e.id} value={e.id}>
+                            {e.full_name} ({e.nik})
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  </div>
+                )}
+                <div className="space-y-1">
+                  <Label>{tr('Nama Sertifikat / Lisensi *', 'Certificate / License Name *')}</Label>
+                  <Input
+                    required
+                    value={certName}
+                    onChange={(e) => setCertName(e.target.value)}
+                    placeholder="e.g. Ahli K3 Umum / Forklift SIO"
+                  />
                 </div>
-              )}
-              <div>
-                <label className="block font-semibold text-slate-700 mb-1">{tr('Nama Sertifikat / Lisensi *', 'Certificate / License Name *')}</label>
-                <input required value={certName} onChange={(e) => setCertName(e.target.value)} placeholder="e.g. Ahli K3 Umum / Forklift SIO" className="w-full rounded-xl border border-slate-300 p-2.5" />
-              </div>
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <label className="block font-semibold text-slate-700 mb-1">{tr('Lembaga Penerbit', 'Issuing Org')}</label>
-                  <input value={certOrg} onChange={(e) => setCertOrg(e.target.value)} placeholder="Kemnaker / BNSP" className="w-full rounded-xl border border-slate-300 p-2.5" />
+                <div className="grid grid-cols-2 gap-3">
+                  <div className="space-y-1">
+                    <Label>{tr('Lembaga Penerbit', 'Issuing Org')}</Label>
+                    <Input value={certOrg} onChange={(e) => setCertOrg(e.target.value)} placeholder="Kemnaker / BNSP" />
+                  </div>
+                  <div className="space-y-1">
+                    <Label>{tr('No. Sertifikat', 'Credential No.')}</Label>
+                    <Input value={certNumber} onChange={(e) => setCertNumber(e.target.value)} className="font-mono" />
+                  </div>
                 </div>
-                <div>
-                  <label className="block font-semibold text-slate-700 mb-1">{tr('No. Sertifikat', 'Credential No.')}</label>
-                  <input value={certNumber} onChange={(e) => setCertNumber(e.target.value)} className="w-full rounded-xl border border-slate-300 p-2.5 font-mono" />
+                <div className="grid grid-cols-2 gap-3">
+                  <div className="space-y-1">
+                    <Label>{tr('Tgl Terbit', 'Issued Date')}</Label>
+                    <DatePicker value={certIssued} onChange={setCertIssued} />
+                  </div>
+                  <div className="space-y-1">
+                    <Label>{tr('Tgl Kedaluwarsa', 'Expiry Date')}</Label>
+                    <DatePicker value={certExpires} onChange={setCertExpires} placeholder={tr('Opsional', 'Optional')} />
+                  </div>
+                </div>
+                <div className="space-y-1.5">
+                  <Label>{tr('Unggah Sertifikat (PDF/Foto)', 'Upload Certificate (PDF/Image)')}</Label>
+                  <div className="flex items-center gap-2">
+                    <Button type="button" variant="outline" size="sm" asChild>
+                      <label className="cursor-pointer">
+                        <Upload size={13} />
+                        <span>{certFileName ? tr('Ganti Berkas', 'Change File') : tr('Pilih Berkas', 'Choose File')}</span>
+                        <input
+                          type="file"
+                          className="hidden"
+                          accept="application/pdf,image/*"
+                          onChange={async (e) => {
+                            const f = e.target.files?.[0];
+                            if (f) {
+                              setCertFileName(f.name);
+                              setCertFileBase64(await fileToDownscaledDataUrl(f, 1200, 0.8));
+                            }
+                          }}
+                        />
+                      </label>
+                    </Button>
+                    {certFileName && (
+                      <span className="truncate text-[11px] text-muted-foreground">{certFileName}</span>
+                    )}
+                  </div>
                 </div>
               </div>
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <label className="block font-semibold text-slate-700 mb-1">{tr('Tgl Terbit', 'Issued Date')}</label>
-                  <input type="date" value={certIssued} onChange={(e) => setCertIssued(e.target.value)} className="w-full rounded-xl border border-slate-300 p-2" />
-                </div>
-                <div>
-                  <label className="block font-semibold text-slate-700 mb-1">{tr('Tgl Kedaluwarsa', 'Expiry Date')}</label>
-                  <input type="date" value={certExpires} onChange={(e) => setCertExpires(e.target.value)} className="w-full rounded-xl border border-slate-300 p-2" />
-                </div>
-              </div>
-              <div>
-                <label className="block font-semibold text-slate-700 mb-1">{tr('Unggah Sertifikat (PDF/Foto)', 'Upload Certificate (PDF/Image)')}</label>
-                <input
-                  type="file"
-                  accept="application/pdf,image/*"
-                  onChange={async (e) => {
-                    const f = e.target.files?.[0];
-                    if (f) setCertFileBase64(await fileToDownscaledDataUrl(f, 1200, 0.8));
-                  }}
-                  className="w-full text-[11px]"
-                />
-              </div>
-              <div className="flex justify-end gap-2 pt-3 border-t border-slate-100">
-                <button type="button" onClick={() => setShowCertModal(false)} className="rounded-xl border border-slate-200 px-4 py-2 font-bold text-slate-600">{tr('Batal', 'Cancel')}</button>
-                <button type="submit" className="rounded-xl bg-slate-900 px-5 py-2 font-bold text-white hover:bg-slate-800">{tr('Simpan', 'Save')}</button>
-              </div>
+              <DialogFooter className="bg-muted/30">
+                <Button type="button" variant="outline" onClick={() => setShowCertModal(false)}>
+                  {tr('Batal', 'Cancel')}
+                </Button>
+                <Button type="submit">{tr('Simpan', 'Save')}</Button>
+              </DialogFooter>
             </form>
-          </div>
-        </div>
-      )}
-    </div>
+          </DialogContent>
+        </Dialog>
+      </div>
     </EssSubpageShell>
   );
 };

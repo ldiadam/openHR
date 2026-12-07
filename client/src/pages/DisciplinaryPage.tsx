@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
-import { ShieldAlert, Plus, CheckCircle2, AlertCircle, Trash2, X, FileText } from 'lucide-react';
+import { toast } from 'sonner';
+import { ShieldAlert, Plus, Trash2, FileText, Upload } from 'lucide-react';
 import { apiFetch, getLocalDateString, getToken } from '../api';
 import { useAuth } from '../context/AuthContext';
 import { useLanguage } from '../context/LanguageContext';
@@ -9,7 +10,27 @@ import { fileToDownscaledDataUrl } from '../utils/image';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Card, CardContent } from '@/components/ui/card';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import { Textarea } from '@/components/ui/textarea';
+import { DatePicker } from '@/components/ui/date-picker';
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select';
+import {
+  Dialog,
+  DialogContent,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from '@/components/ui/dialog';
+import { Table } from '@/components/ui/table';
 import { DataTable } from '@/components/ui/data-table';
+import { confirmAction } from '@/components/ui/confirm-dialog';
 
 export const DisciplinaryPage: React.FC = () => {
   const { isOwnerAdmin: rawOwnerAdmin, isManager } = useAuth();
@@ -22,7 +43,13 @@ export const DisciplinaryPage: React.FC = () => {
   const [employees, setEmployees] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   const [showModal, setShowModal] = useState(false);
-  const [msg, setMsg] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
+
+  const setMsg = (next: { type: 'success' | 'error' | 'info' | 'warning'; text: string } | null) => {
+    if (!next) return;
+    if (next.type === 'success') toast.success(next.text);
+    else if (next.type === 'error') toast.error(next.text);
+    else toast(next.text);
+  };
 
   const [empId, setEmpId] = useState('');
   const [level, setLevel] = useState('sp1');
@@ -33,6 +60,7 @@ export const DisciplinaryPage: React.FC = () => {
   const [expiresAt, setExpiresAt] = useState('');
   const [description, setDescription] = useState('');
   const [attachmentBase64, setAttachmentBase64] = useState('');
+  const [attachmentName, setAttachmentName] = useState('');
   const [saving, setSaving] = useState(false);
 
   const load = async () => {
@@ -57,6 +85,10 @@ export const DisciplinaryPage: React.FC = () => {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (!empId) {
+      toast.error(tr('Pilih karyawan terlebih dahulu.', 'Please select an employee.'));
+      return;
+    }
     setSaving(true);
     try {
       const res = await apiFetch('/disciplinary', {
@@ -78,6 +110,7 @@ export const DisciplinaryPage: React.FC = () => {
       setTitle('');
       setDescription('');
       setAttachmentBase64('');
+      setAttachmentName('');
       load();
     } catch (err: any) {
       setMsg({ type: 'error', text: err.message });
@@ -100,7 +133,14 @@ export const DisciplinaryPage: React.FC = () => {
   };
 
   const handleDelete = async (id: string) => {
-    if (!window.confirm(tr('Hapus catatan disipliner ini?', 'Delete this disciplinary record?'))) return;
+    const ok = await confirmAction({
+      title: tr('Hapus Catatan Disipliner', 'Delete Disciplinary Record'),
+      description: tr('Hapus catatan disipliner ini?', 'Delete this disciplinary record?'),
+      confirmLabel: tr('Hapus', 'Delete'),
+      cancelLabel: tr('Batal', 'Cancel'),
+      destructive: true,
+    });
+    if (!ok) return;
     try {
       const res = await apiFetch(`/disciplinary/${id}`, { method: 'DELETE' });
       setMsg({ type: 'success', text: res.message });
@@ -110,17 +150,10 @@ export const DisciplinaryPage: React.FC = () => {
     }
   };
 
-  const levelBadge = (lv: string) => {
-    switch (lv) {
-      case 'sp3':
-        return 'bg-rose-100 text-rose-800 border-rose-200';
-      case 'sp2':
-        return 'bg-orange-100 text-orange-800 border-orange-200';
-      case 'sp1':
-        return 'bg-amber-100 text-amber-800 border-amber-200';
-      default:
-        return 'bg-slate-100 text-slate-700 border-slate-200';
-    }
+  const levelVariant = (lv: string): 'destructive' | 'warning' | 'secondary' => {
+    if (lv === 'sp3' || lv === 'sp2') return 'destructive';
+    if (lv === 'sp1') return 'warning';
+    return 'secondary';
   };
 
   return (
@@ -129,297 +162,323 @@ export const DisciplinaryPage: React.FC = () => {
       subtitle={tr('Catatan pembinaan & surat peringatan', 'Disciplinary records & notices')}
       backTo="/app/profile"
     >
-    <div className="space-y-6">
-      {!window.location.pathname.startsWith('/app/') && (
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
-        <div>
-          <h1 className="text-2xl font-black text-slate-900 tracking-tight flex items-center gap-2">
-            <ShieldAlert size={24} className="text-rose-600" />
-            <span>{tr('Disipliner & Surat Peringatan (SP1–SP3)', 'Disciplinary & Warning Letters (SP1–SP3)')}</span>
-          </h1>
-          <p className="text-xs text-slate-500 mt-1">
-            {tr('Catat teguran lisan, SP1, SP2, dan SP3 lengkap dengan masa berlaku & lampiran.', 'Track verbal warnings and SP1–SP3 warning letters with validity periods & evidence.')}
-          </p>
-        </div>
-        {canManage && (
-          <button
-            type="button"
-            onClick={() => {
-              if (!empId && employees[0]) setEmpId(employees[0].id);
-              setShowModal(true);
-            }}
-            className="inline-flex items-center gap-1.5 rounded-xl bg-slate-900 px-4 py-2.5 text-xs font-bold text-white shadow-md hover:bg-slate-800 cursor-pointer"
-          >
-            <Plus size={15} />
-            <span>{tr('Terbitkan SP / Teguran', 'Issue Warning')}</span>
-          </button>
+      <div className="space-y-6">
+        {!window.location.pathname.startsWith('/app/') && (
+          <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
+            <div>
+              <h1 className="text-2xl font-black text-foreground tracking-tight flex items-center gap-2">
+                <ShieldAlert size={24} className="text-destructive" />
+                <span>{tr('Disipliner & Surat Peringatan (SP1–SP3)', 'Disciplinary & Warning Letters (SP1–SP3)')}</span>
+              </h1>
+              <p className="text-xs text-muted-foreground mt-1">
+                {tr('Catat teguran lisan, SP1, SP2, dan SP3 lengkap dengan masa berlaku & lampiran.', 'Track verbal warnings and SP1–SP3 warning letters with validity periods & evidence.')}
+              </p>
+            </div>
+            {canManage && (
+              <Button
+                type="button"
+                onClick={() => {
+                  if (!empId && employees[0]) setEmpId(employees[0].id);
+                  setShowModal(true);
+                }}
+              >
+                <Plus size={15} />
+                <span>{tr('Terbitkan SP / Teguran', 'Issue Warning')}</span>
+              </Button>
+            )}
+          </div>
         )}
-      </div>
-      )}
 
-      {msg && (
-        <div className={`p-4 rounded-2xl text-xs flex items-center gap-2 ${msg.type === 'success' ? 'bg-emerald-50 text-emerald-800 border border-emerald-200' : 'bg-rose-50 text-rose-800 border border-rose-200'}`}>
-          {msg.type === 'success' ? <CheckCircle2 size={16} /> : <AlertCircle size={16} />}
-          <span className="flex-1 font-medium">{msg.text}</span>
-          <button type="button" onClick={() => setMsg(null)}>✕</button>
-        </div>
-      )}
-
-      {isEss ? (
-        <div className="space-y-2.5">
-          {loading ? (
-            <div className="space-y-2.5">
-              {[1, 2, 3].map((i) => (
-                <div key={i} className="animate-pulse rounded-2xl border border-slate-200 bg-white p-4 space-y-2">
-                  <div className="h-4 w-24 rounded-full bg-slate-200" />
-                  <div className="h-4 w-2/3 rounded bg-slate-200" />
-                  <div className="h-3 w-1/2 rounded bg-slate-100" />
-                </div>
-              ))}
-            </div>
-          ) : !warnings.length ? (
-            <div className="rounded-2xl border border-dashed border-slate-200 bg-white p-8 text-center text-xs text-slate-400">
-              {tr('Tidak ada catatan disipliner.', 'No disciplinary records.')}
-            </div>
-          ) : (
-            warnings.map((w) => (
-              <div key={w.id} className="rounded-2xl border border-slate-200 bg-white p-3.5 shadow-2xs space-y-2">
-                <div className="flex items-center justify-between gap-2">
-                  <span className={`inline-block rounded-full border px-2.5 py-0.5 text-[10px] font-black uppercase ${levelBadge(w.level)}`}>
-                    {w.level}
-                  </span>
-                  <span
-                    className={`rounded-full px-2 py-0.5 text-[10px] font-bold uppercase ${
-                      w.effective_status === 'active'
-                        ? 'bg-rose-50 text-rose-700'
-                        : w.effective_status === 'revoked'
-                          ? 'bg-slate-100 text-slate-500'
-                          : 'bg-amber-50 text-amber-700'
-                    }`}
-                  >
-                    {w.effective_status}
-                  </span>
-                </div>
-                <div>
-                  <div className="font-bold text-sm text-slate-900">{w.title}</div>
-                  <div className="text-xs text-slate-500 capitalize mt-0.5">
-                    {w.category}{w.description ? ` · ${w.description}` : ''}
-                  </div>
-                </div>
-                <div className="flex items-center justify-between pt-2 border-t border-slate-100 text-[11px] text-slate-500">
-                  <span>
-                    {formatDate(w.issued_date)}
-                    {w.expires_at ? ` · ${tr('s/d', 'until')} ${formatDate(w.expires_at)}` : ''}
-                  </span>
-                  {w.attachment_key && (
-                    <a
-                      href={`/api/disciplinary/${w.id}/attachment?token=${encodeURIComponent(getToken() || '')}`}
-                      target="_blank"
-                      rel="noreferrer"
-                      className="inline-flex items-center gap-1 text-blue-600 font-bold"
-                    >
-                      <FileText size={13} /> PDF
-                    </a>
-                  )}
-                </div>
+        {isEss ? (
+          <div className="space-y-2.5">
+            {loading ? (
+              <div className="space-y-2.5">
+                {[1, 2, 3].map((i) => (
+                  <Card key={i} className="animate-pulse">
+                    <CardContent className="p-4 space-y-2">
+                      <div className="h-4 w-24 rounded-full bg-muted" />
+                      <div className="h-4 w-2/3 rounded bg-muted" />
+                      <div className="h-3 w-1/2 rounded bg-muted/60" />
+                    </CardContent>
+                  </Card>
+                ))}
               </div>
-            ))
-          )}
-        </div>
-      ) : (
-      <Card>
-        <CardContent className="p-4 sm:p-5">
-          {loading ? (
-            <table className="w-full">
-              <TableSkeleton rows={6} columns={6} />
-            </table>
-          ) : (
-            <DataTable
-              data={warnings}
-              getRowKey={(w) => w.id}
-              searchPlaceholder={tr('Cari karyawan, pelanggaran, atau level...', 'Search employee, infraction, or level...')}
-              searchText={(w) => `${w.full_name || ''} ${w.nik || ''} ${w.title || ''} ${w.category || ''} ${w.level || ''}`}
-              emptyMessage={tr('Belum ada catatan disipliner.', 'No disciplinary records yet.')}
-              columns={[
-                {
-                  id: 'employee',
-                  header: tr('Karyawan', 'Employee'),
-                  sortValue: (w) => w.full_name || '',
-                  cell: (w) => (
+            ) : !warnings.length ? (
+              <Card className="border-dashed">
+                <CardContent className="p-8 text-center text-xs text-muted-foreground">
+                  {tr('Tidak ada catatan disipliner.', 'No disciplinary records.')}
+                </CardContent>
+              </Card>
+            ) : (
+              warnings.map((w) => (
+                <Card key={w.id}>
+                  <CardContent className="p-3.5 space-y-2">
+                    <div className="flex items-center justify-between gap-2">
+                      <Badge variant={levelVariant(w.level)} className="text-[10px] uppercase">
+                        {w.level}
+                      </Badge>
+                      <Badge
+                        variant={
+                          w.effective_status === 'active'
+                            ? 'destructive'
+                            : w.effective_status === 'revoked'
+                              ? 'secondary'
+                              : 'warning'
+                        }
+                        className="text-[10px] uppercase"
+                      >
+                        {w.effective_status}
+                      </Badge>
+                    </div>
                     <div>
-                      <div className="font-semibold text-zinc-900">{w.full_name}</div>
-                      <div className="text-[11px] text-zinc-400">{w.nik} · {w.department_name || '-'}</div>
+                      <div className="font-bold text-sm text-foreground">{w.title}</div>
+                      <div className="text-xs text-muted-foreground capitalize mt-0.5">
+                        {w.category}{w.description ? ` · ${w.description}` : ''}
+                      </div>
                     </div>
-                  ),
-                },
-                {
-                  id: 'level',
-                  header: tr('Level', 'Level'),
-                  sortValue: (w) => w.level || '',
-                  cell: (w) => (
-                    <Badge variant="destructive" className="uppercase text-[10px]">
-                      {w.level}
-                    </Badge>
-                  ),
-                },
-                {
-                  id: 'infraction',
-                  header: tr('Pelanggaran', 'Infraction'),
-                  cell: (w) => (
-                    <div className="max-w-xs">
-                      <div className="font-semibold text-zinc-800">{w.title}</div>
-                      <div className="text-[11px] text-zinc-500 capitalize">{w.category} · {w.description || ''}</div>
-                    </div>
-                  ),
-                },
-                {
-                  id: 'dates',
-                  header: tr('Tanggal Terbit & Berlaku', 'Issued & Valid Until'),
-                  sortValue: (w) => w.issued_date || '',
-                  cell: (w) => (
-                    <div>
-                      <div>{formatDate(w.issued_date)}</div>
-                      {w.expires_at && (
-                        <div className="text-[10px] text-zinc-400">{tr('s/d', 'until')} {formatDate(w.expires_at)}</div>
-                      )}
-                    </div>
-                  ),
-                },
-                {
-                  id: 'status',
-                  header: 'Status',
-                  sortValue: (w) => w.effective_status || '',
-                  cell: (w) => (
-                    <Badge variant={w.effective_status === 'active' ? 'destructive' : w.effective_status === 'revoked' ? 'secondary' : 'warning'} className="uppercase text-[10px]">
-                      {w.effective_status}
-                    </Badge>
-                  ),
-                },
-                {
-                  id: 'actions',
-                  header: tr('Aksi', 'Actions'),
-                  headerClassName: 'text-right',
-                  className: 'text-right',
-                  cell: (w) => (
-                    <div className="inline-flex items-center gap-1.5">
+                    <div className="flex items-center justify-between pt-2 border-t border-border text-[11px] text-muted-foreground">
+                      <span>
+                        {formatDate(w.issued_date)}
+                        {w.expires_at ? ` · ${tr('s/d', 'until')} ${formatDate(w.expires_at)}` : ''}
+                      </span>
                       {w.attachment_key && (
-                        <Button asChild size="sm" variant="outline" className="h-7 px-2 text-[11px]">
+                        <Button asChild size="sm" variant="link" className="h-auto p-0 text-xs">
                           <a
                             href={`/api/disciplinary/${w.id}/attachment?token=${encodeURIComponent(getToken() || '')}`}
                             target="_blank"
                             rel="noreferrer"
                           >
-                            <FileText size={12} /> PDF
+                            <FileText size={13} /> PDF
                           </a>
                         </Button>
                       )}
-                      {canManage && w.effective_status === 'active' && (
-                        <Button type="button" size="sm" variant="outline" className="h-7 px-2 text-[11px] text-amber-700" onClick={() => handleRevoke(w.id)}>
-                          {tr('Cabut', 'Revoke')}
-                        </Button>
-                      )}
-                      {isOwnerAdmin && (
-                        <Button type="button" size="sm" variant="ghost" className="h-7 w-7 p-0 text-rose-600 hover:bg-rose-50" onClick={() => handleDelete(w.id)}>
-                          <Trash2 size={14} />
-                        </Button>
-                      )}
                     </div>
-                  ),
-                },
-              ]}
-            />
-          )}
-        </CardContent>
-      </Card>
-      )}
-
-      {showModal && (
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4"
-          onClick={(e) => {
-            if (e.target === e.currentTarget) setShowModal(false);
-          }}
-        >
-          <div className="flex max-h-[90vh] w-full max-w-md flex-col overflow-hidden rounded-3xl bg-white shadow-2xl">
-            <div className="flex shrink-0 items-center justify-between border-b border-slate-100 px-6 py-4">
-              <h3 className="text-base font-black text-slate-900">{tr('Terbitkan Surat Peringatan', 'Issue Warning Letter')}</h3>
-              <button type="button" onClick={() => setShowModal(false)}><X size={18} className="text-slate-400" /></button>
-            </div>
-            <form onSubmit={handleSubmit} className="min-h-0 flex-1 space-y-3 overflow-y-auto overscroll-contain p-6 text-xs">
-              <div>
-                <label className="block font-semibold text-slate-700 mb-1">{tr('Karyawan *', 'Employee *')}</label>
-                <select required value={empId} onChange={(e) => setEmpId(e.target.value)} className="w-full rounded-xl border border-slate-300 p-2.5 bg-white">
-                  {employees.map((emp) => (
-                    <option key={emp.id} value={emp.id}>{emp.full_name} ({emp.nik})</option>
-                  ))}
-                </select>
-              </div>
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <label className="block font-semibold text-slate-700 mb-1">{tr('Tingkat Sanksi', 'Warning Level')}</label>
-                  <select value={level} onChange={(e) => setLevel(e.target.value)} className="w-full rounded-xl border border-slate-300 p-2.5 bg-white font-bold">
-                    <option value="verbal">{tr('Teguran Lisan', 'Verbal Warning')}</option>
-                    <option value="sp1">SP 1</option>
-                    <option value="sp2">SP 2</option>
-                    <option value="sp3">SP 3</option>
-                  </select>
-                </div>
-                <div>
-                  <label className="block font-semibold text-slate-700 mb-1">{tr('Kategori', 'Category')}</label>
-                  <select value={category} onChange={(e) => setCategory(e.target.value)} className="w-full rounded-xl border border-slate-300 p-2.5 bg-white">
-                    <option value="conduct">{tr('Perilaku / Disiplin', 'Conduct')}</option>
-                    <option value="attendance">{tr('Kehadiran / Absensi', 'Attendance')}</option>
-                    <option value="performance">{tr('Kinerja', 'Performance')}</option>
-                    <option value="policy">{tr('Pelanggaran SOP', 'Policy Breach')}</option>
-                    <option value="safety">{tr('Keselamatan Kerja (K3)', 'Safety')}</option>
-                  </select>
-                </div>
-              </div>
-              <div>
-                <label className="block font-semibold text-slate-700 mb-1">{tr('Judul / Ringkasan *', 'Title / Summary *')}</label>
-                <input required value={title} onChange={(e) => setTitle(e.target.value)} placeholder="e.g. Mangkir 3 hari berturut-turut" className="w-full rounded-xl border border-slate-300 p-2.5" />
-              </div>
-              <div className="grid grid-cols-3 gap-2">
-                <div>
-                  <label className="block font-semibold text-slate-700 mb-1">{tr('Tgl Kejadian', 'Incident')}</label>
-                  <input type="date" value={incidentDate} onChange={(e) => setIncidentDate(e.target.value)} className="w-full rounded-xl border border-slate-300 p-2" />
-                </div>
-                <div>
-                  <label className="block font-semibold text-slate-700 mb-1">{tr('Tgl Terbit', 'Issued')}</label>
-                  <input type="date" value={issuedDate} onChange={(e) => setIssuedDate(e.target.value)} className="w-full rounded-xl border border-slate-300 p-2" />
-                </div>
-                <div>
-                  <label className="block font-semibold text-slate-700 mb-1">{tr('Berlaku s/d', 'Expires')}</label>
-                  <input type="date" value={expiresAt} onChange={(e) => setExpiresAt(e.target.value)} className="w-full rounded-xl border border-slate-300 p-2" />
-                </div>
-              </div>
-              <div>
-                <label className="block font-semibold text-slate-700 mb-1">{tr('Kronologi & Keterangan', 'Details & Notes')}</label>
-                <textarea rows={3} value={description} onChange={(e) => setDescription(e.target.value)} className="w-full rounded-xl border border-slate-300 p-2.5" />
-              </div>
-              <div>
-                <label className="block font-semibold text-slate-700 mb-1">{tr('Lampiran Surat / Bukti (Opsional)', 'Signed Letter / Evidence (Optional)')}</label>
-                <input
-                  type="file"
-                  accept="application/pdf,image/*"
-                  onChange={async (e) => {
-                    const f = e.target.files?.[0];
-                    if (f) setAttachmentBase64(await fileToDownscaledDataUrl(f, 1200, 0.8));
-                  }}
-                  className="w-full text-[11px]"
-                />
-              </div>
-              <div className="flex justify-end gap-2 pt-3 border-t border-slate-100">
-                <button type="button" onClick={() => setShowModal(false)} className="rounded-xl border border-slate-200 px-4 py-2 font-bold text-slate-600">{tr('Batal', 'Cancel')}</button>
-                <button type="submit" disabled={saving} className="rounded-xl bg-rose-600 px-5 py-2 font-bold text-white hover:bg-rose-700 disabled:opacity-50">
-                  {saving ? '...' : tr('Simpan SP', 'Issue Warning')}
-                </button>
-              </div>
-            </form>
+                  </CardContent>
+                </Card>
+              ))
+            )}
           </div>
-        </div>
-      )}
-    </div>
+        ) : (
+          <Card>
+            <CardContent className="p-4 sm:p-5">
+              {loading ? (
+                <Table>
+                  <TableSkeleton rows={6} columns={6} />
+                </Table>
+              ) : (
+                <DataTable
+                  data={warnings}
+                  getRowKey={(w) => w.id}
+                  searchPlaceholder={tr('Cari karyawan, pelanggaran, atau level...', 'Search employee, infraction, or level...')}
+                  searchText={(w) => `${w.full_name || ''} ${w.nik || ''} ${w.title || ''} ${w.category || ''} ${w.level || ''}`}
+                  emptyMessage={tr('Belum ada catatan disipliner.', 'No disciplinary records yet.')}
+                  columns={[
+                    {
+                      id: 'employee',
+                      header: tr('Karyawan', 'Employee'),
+                      sortValue: (w) => w.full_name || '',
+                      cell: (w) => (
+                        <div>
+                          <div className="font-semibold text-foreground">{w.full_name}</div>
+                          <div className="text-[11px] text-muted-foreground">{w.nik} · {w.department_name || '-'}</div>
+                        </div>
+                      ),
+                    },
+                    {
+                      id: 'level',
+                      header: tr('Level', 'Level'),
+                      sortValue: (w) => w.level || '',
+                      cell: (w) => (
+                        <Badge variant={levelVariant(w.level)} className="uppercase text-[10px]">
+                          {w.level}
+                        </Badge>
+                      ),
+                    },
+                    {
+                      id: 'infraction',
+                      header: tr('Pelanggaran', 'Infraction'),
+                      cell: (w) => (
+                        <div className="max-w-xs">
+                          <div className="font-semibold text-foreground">{w.title}</div>
+                          <div className="text-[11px] text-muted-foreground capitalize">{w.category} · {w.description || ''}</div>
+                        </div>
+                      ),
+                    },
+                    {
+                      id: 'dates',
+                      header: tr('Tanggal Terbit & Berlaku', 'Issued & Valid Until'),
+                      sortValue: (w) => w.issued_date || '',
+                      cell: (w) => (
+                        <div>
+                          <div>{formatDate(w.issued_date)}</div>
+                          {w.expires_at && (
+                            <div className="text-[10px] text-muted-foreground">{tr('s/d', 'until')} {formatDate(w.expires_at)}</div>
+                          )}
+                        </div>
+                      ),
+                    },
+                    {
+                      id: 'status',
+                      header: 'Status',
+                      sortValue: (w) => w.effective_status || '',
+                      cell: (w) => (
+                        <Badge variant={w.effective_status === 'active' ? 'destructive' : w.effective_status === 'revoked' ? 'secondary' : 'warning'} className="uppercase text-[10px]">
+                          {w.effective_status}
+                        </Badge>
+                      ),
+                    },
+                    {
+                      id: 'actions',
+                      header: tr('Aksi', 'Actions'),
+                      headerClassName: 'text-right',
+                      className: 'text-right',
+                      cell: (w) => (
+                        <div className="inline-flex items-center gap-1.5">
+                          {w.attachment_key && (
+                            <Button asChild size="sm" variant="outline" className="h-7 px-2 text-[11px]">
+                              <a
+                                href={`/api/disciplinary/${w.id}/attachment?token=${encodeURIComponent(getToken() || '')}`}
+                                target="_blank"
+                                rel="noreferrer"
+                              >
+                                <FileText size={12} /> PDF
+                              </a>
+                            </Button>
+                          )}
+                          {canManage && w.effective_status === 'active' && (
+                            <Button type="button" size="sm" variant="outline" className="h-7 px-2 text-[11px] text-amber-600" onClick={() => handleRevoke(w.id)}>
+                              {tr('Cabut', 'Revoke')}
+                            </Button>
+                          )}
+                          {isOwnerAdmin && (
+                            <Button type="button" size="sm" variant="ghost" className="h-7 w-7 p-0 text-destructive hover:bg-destructive/10" onClick={() => handleDelete(w.id)}>
+                              <Trash2 size={14} />
+                            </Button>
+                          )}
+                        </div>
+                      ),
+                    },
+                  ]}
+                />
+              )}
+            </CardContent>
+          </Card>
+        )}
+
+        <Dialog open={showModal} onOpenChange={setShowModal}>
+          <DialogContent className="max-w-md">
+            <DialogHeader>
+              <DialogTitle>{tr('Terbitkan Surat Peringatan', 'Issue Warning Letter')}</DialogTitle>
+            </DialogHeader>
+            <form onSubmit={handleSubmit} className="flex min-h-0 flex-1 flex-col">
+              <div className="min-h-0 flex-1 space-y-3 overflow-y-auto px-6 py-4 text-xs">
+                <div className="space-y-1">
+                  <Label>{tr('Karyawan *', 'Employee *')}</Label>
+                  <Select value={empId || '__none__'} onValueChange={(v) => setEmpId(v === '__none__' ? '' : v)}>
+                    <SelectTrigger>
+                      <SelectValue placeholder={tr('Pilih karyawan...', 'Select employee...')} />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {employees.length === 0 && <SelectItem value="__none__">-</SelectItem>}
+                      {employees.map((emp) => (
+                        <SelectItem key={emp.id} value={emp.id}>
+                          {emp.full_name} ({emp.nik})
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </div>
+                <div className="grid grid-cols-2 gap-3">
+                  <div className="space-y-1">
+                    <Label>{tr('Tingkat Sanksi', 'Warning Level')}</Label>
+                    <Select value={level} onValueChange={setLevel}>
+                      <SelectTrigger className="font-semibold">
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="verbal">{tr('Teguran Lisan', 'Verbal Warning')}</SelectItem>
+                        <SelectItem value="sp1">SP 1</SelectItem>
+                        <SelectItem value="sp2">SP 2</SelectItem>
+                        <SelectItem value="sp3">SP 3</SelectItem>
+                      </SelectContent>
+                    </Select>
+                  </div>
+                  <div className="space-y-1">
+                    <Label>{tr('Kategori', 'Category')}</Label>
+                    <Select value={category} onValueChange={setCategory}>
+                      <SelectTrigger>
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="conduct">{tr('Perilaku / Disiplin', 'Conduct')}</SelectItem>
+                        <SelectItem value="attendance">{tr('Kehadiran / Absensi', 'Attendance')}</SelectItem>
+                        <SelectItem value="performance">{tr('Kinerja', 'Performance')}</SelectItem>
+                        <SelectItem value="policy">{tr('Pelanggaran SOP', 'Policy Breach')}</SelectItem>
+                        <SelectItem value="safety">{tr('Keselamatan Kerja (K3)', 'Safety')}</SelectItem>
+                      </SelectContent>
+                    </Select>
+                  </div>
+                </div>
+                <div className="space-y-1">
+                  <Label>{tr('Judul / Ringkasan *', 'Title / Summary *')}</Label>
+                  <Input required value={title} onChange={(e) => setTitle(e.target.value)} placeholder="e.g. Mangkir 3 hari berturut-turut" />
+                </div>
+                <div className="grid grid-cols-3 gap-2">
+                  <div className="space-y-1">
+                    <Label>{tr('Tgl Kejadian', 'Incident')}</Label>
+                    <DatePicker value={incidentDate} onChange={setIncidentDate} />
+                  </div>
+                  <div className="space-y-1">
+                    <Label>{tr('Tgl Terbit', 'Issued')}</Label>
+                    <DatePicker value={issuedDate} onChange={setIssuedDate} />
+                  </div>
+                  <div className="space-y-1">
+                    <Label>{tr('Berlaku s/d', 'Expires')}</Label>
+                    <DatePicker value={expiresAt} onChange={setExpiresAt} placeholder="-" />
+                  </div>
+                </div>
+                <div className="space-y-1">
+                  <Label>{tr('Kronologi & Keterangan', 'Details & Notes')}</Label>
+                  <Textarea rows={3} value={description} onChange={(e) => setDescription(e.target.value)} />
+                </div>
+                <div className="space-y-1">
+                  <Label>{tr('Lampiran Surat / Bukti (Opsional)', 'Signed Letter / Evidence (Optional)')}</Label>
+                  <div className="flex items-center gap-2">
+                    <Button asChild type="button" variant="outline" size="sm">
+                      <label className="cursor-pointer">
+                        <Upload size={13} /> {tr('Pilih File', 'Choose File')}
+                        <input
+                          type="file"
+                          accept="application/pdf,image/*"
+                          className="hidden"
+                          onChange={async (e) => {
+                            const f = e.target.files?.[0];
+                            if (f) {
+                              setAttachmentName(f.name);
+                              setAttachmentBase64(await fileToDownscaledDataUrl(f, 1200, 0.8));
+                            }
+                          }}
+                        />
+                      </label>
+                    </Button>
+                    {attachmentName && (
+                      <span className="truncate text-[11px] text-muted-foreground">{attachmentName}</span>
+                    )}
+                  </div>
+                </div>
+              </div>
+              <DialogFooter>
+                <Button type="button" variant="outline" onClick={() => setShowModal(false)}>
+                  {tr('Batal', 'Cancel')}
+                </Button>
+                <Button type="submit" variant="destructive" disabled={saving}>
+                  {saving ? '...' : tr('Simpan SP', 'Issue Warning')}
+                </Button>
+              </DialogFooter>
+            </form>
+          </DialogContent>
+        </Dialog>
+      </div>
     </EssSubpageShell>
   );
 };

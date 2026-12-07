@@ -1,6 +1,9 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Check, Eraser, ImageUp } from 'lucide-react';
 import { useLanguage } from '../context/LanguageContext';
+import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
+import { Label } from '@/components/ui/label';
 
 /**
  * Draw-or-upload signature pad.
@@ -155,40 +158,49 @@ export const SignaturePad: React.FC<SignaturePadProps> = ({
   return (
     <div className="space-y-1.5">
       <div className="flex items-center justify-between gap-2">
-        <label className="text-[11px] font-semibold text-slate-700">
+        <Label className="text-[11px] font-semibold text-foreground">
           {label || tr('Tanda tangan', 'Signature')}
-        </label>
+        </Label>
         <div className="flex items-center gap-1">
           {hasInk && (
-            <span className="inline-flex items-center gap-1 rounded bg-emerald-50 px-1.5 py-0.5 text-[9px] font-bold text-emerald-700">
+            <Badge variant="success" className="gap-1 px-1.5 py-0.5 text-[9px]">
               <Check size={9} /> {tr('terisi', 'signed')}
-            </span>
+            </Badge>
           )}
-          <label className="cursor-pointer rounded-lg border border-slate-300 bg-white px-2 py-1 text-[10px] font-semibold text-slate-600 transition hover:bg-slate-50">
-            <ImageUp size={11} className="mr-1 inline" />
-            {tr('Unggah', 'Upload')}
-            <input
-              type="file"
-              accept="image/*"
-              className="hidden"
-              disabled={disabled}
-              onChange={(event) => upload(event.target.files?.[0] || null)}
-            />
-          </label>
-          <button
+          <Button
+            asChild
+            variant="outline"
+            size="sm"
+            className={`h-7 px-2 text-[10px] ${disabled ? 'pointer-events-none opacity-50' : ''}`}
+          >
+            <label className="cursor-pointer">
+              <ImageUp size={11} />
+              {tr('Unggah', 'Upload')}
+              <input
+                type="file"
+                accept="image/*"
+                className="hidden"
+                disabled={disabled}
+                onChange={(event) => upload(event.target.files?.[0] || null)}
+              />
+            </label>
+          </Button>
+          <Button
             type="button"
+            variant="outline"
+            size="sm"
             onClick={clear}
             disabled={disabled || !hasInk}
-            className="inline-flex items-center gap-1 rounded-lg border border-slate-300 bg-white px-2 py-1 text-[10px] font-semibold text-slate-600 transition hover:bg-slate-50 disabled:opacity-40"
+            className="h-7 gap-1 px-2 text-[10px]"
           >
             <Eraser size={11} /> {tr('Hapus', 'Clear')}
-          </button>
+          </Button>
         </div>
       </div>
 
       <div
         className={`relative overflow-hidden rounded-xl border-2 border-dashed bg-white ${
-          disabled ? 'border-slate-200 opacity-60' : 'border-slate-300'
+          disabled ? 'border-border/60 opacity-60' : 'border-input'
         }`}
         style={{ height }}
       >
@@ -202,12 +214,12 @@ export const SignaturePad: React.FC<SignaturePadProps> = ({
           onPointerCancel={endStroke}
         />
         {!hasInk && (
-          <span className="pointer-events-none absolute inset-0 flex items-center justify-center px-4 text-center text-[10px] text-slate-300">
+          <span className="pointer-events-none absolute inset-0 flex items-center justify-center px-4 text-center text-[10px] text-slate-400">
             {hint || tr('Tanda tangan di sini', 'Sign here')}
           </span>
         )}
       </div>
-      <p className="text-[9px] text-slate-400">
+      <p className="text-[9px] text-muted-foreground">
         {tr(
           'Gambar tanda tangan dengan mouse/sentuhan, atau unggah gambar.',
           'Draw the signature with a mouse or finger, or upload an image.'

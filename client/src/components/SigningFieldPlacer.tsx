@@ -1,6 +1,16 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Loader2, Trash2, AlertTriangle, Check, CheckCircle2, Clock, Plus } from 'lucide-react';
 import { useLanguage } from '../context/LanguageContext';
+import { Button } from '@/components/ui/button';
+import { Label } from '@/components/ui/label';
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select';
+import { Switch } from '@/components/ui/switch';
 
 /**
  * Drag-to-place signing fields on a PDF/DOCX page.
@@ -287,66 +297,70 @@ export const SigningFieldPlacer: React.FC<SigningFieldPlacerProps> = ({ file, fi
   return (
     <div className="space-y-3">
       {/* Step 1 — who signs here. Role is chosen with taps, never typed. */}
-      <div className="rounded-xl border border-slate-200 bg-slate-50 p-2.5 text-[11px]">
-        <div className="mb-1.5 font-bold uppercase tracking-wide text-slate-500">
+      <div className="rounded-xl border border-border bg-muted/30 p-2.5 text-[11px]">
+        <div className="mb-1.5 font-bold uppercase tracking-wide text-muted-foreground">
           {tr('Buat field untuk', 'Place a field for')}
         </div>
         <div className="flex flex-wrap gap-1.5">
           {availableRoles.map((role) => {
             const active = draftRole === role;
             return (
-              <button
+              <Button
                 key={role}
                 type="button"
+                size="sm"
+                variant={active ? 'default' : 'outline'}
                 onClick={() => setDraftRole(role)}
                 aria-pressed={active}
-                className={`inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1.5 font-bold transition ${
-                  active
-                    ? 'border-slate-900 bg-slate-900 text-white shadow-sm'
-                    : `border-slate-200 bg-white hover:border-slate-400 ${roleStyle(role).chip}`
+                className={`h-7 gap-1.5 px-2.5 text-[11px] font-bold ${
+                  active ? '' : roleStyle(role).chip
                 }`}
               >
                 {active && <Check size={11} />}
                 {role}
-              </button>
+              </Button>
             );
           })}
         </div>
 
-        <div className="mt-2 flex flex-wrap items-center gap-2 border-t border-slate-200 pt-2">
-          <label className="font-semibold text-slate-500">{tr('Jenis', 'Type')}</label>
-          <select
+        <div className="mt-2 flex flex-wrap items-center gap-2 border-t border-border pt-2">
+          <Label className="text-[11px] font-semibold text-muted-foreground">{tr('Jenis', 'Type')}</Label>
+          <Select
             value={draftType}
-            onChange={(e) => setDraftType(e.target.value as PlacementFieldType)}
-            className="rounded-lg border border-slate-300 bg-white px-2 py-1 font-semibold text-slate-700"
+            onValueChange={(v) => setDraftType(v as PlacementFieldType)}
           >
-            {PLACEMENT_FIELD_TYPES.map((type) => (
-              <option key={type} value={type}>
-                {type}
-              </option>
-            ))}
-          </select>
-          <span className="ml-auto text-[10px] text-slate-400">
+            <SelectTrigger className="h-7 w-[130px] text-[11px] font-semibold">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              {PLACEMENT_FIELD_TYPES.map((type) => (
+                <SelectItem key={type} value={type}>
+                  {type}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+          <span className="ml-auto text-[10px] text-muted-foreground">
             {tr('Klik dokumen untuk menaruh', 'Click the document to place')}
           </span>
         </div>
       </div>
 
       {!file && (
-        <p className="rounded-xl border border-dashed border-slate-300 p-6 text-center text-[11px] text-slate-400">
+        <p className="rounded-xl border border-dashed border-border p-6 text-center text-[11px] text-muted-foreground">
           {tr('Pilih file PDF terlebih dahulu untuk menempatkan field.', 'Choose a PDF file first to place fields.')}
         </p>
       )}
 
       {file && loading && (
-        <div className="flex items-center justify-center gap-2 rounded-xl border border-slate-200 p-10 text-[11px] text-slate-500">
+        <div className="flex items-center justify-center gap-2 rounded-xl border border-border p-10 text-[11px] text-muted-foreground">
           <Loader2 size={16} className="animate-spin" />
           {tr('Memuat pratinjau...', 'Loading preview...')}
         </div>
       )}
 
       {error && (
-        <div className="flex items-start gap-2 rounded-xl border border-amber-200 bg-amber-50 p-3 text-[11px] text-amber-800">
+        <div className="flex items-start gap-2 rounded-xl border border-amber-500/30 bg-amber-500/10 p-3 text-[11px] text-amber-700 dark:text-amber-300">
           <AlertTriangle size={14} className="mt-0.5 shrink-0" />
           <span>{error}</span>
         </div>
@@ -356,34 +370,38 @@ export const SigningFieldPlacer: React.FC<SigningFieldPlacerProps> = ({ file, fi
         <>
           <div className="flex items-center justify-between gap-2 text-[11px]">
             <div className="flex items-center gap-1.5">
-              <button
+              <Button
                 type="button"
+                variant="outline"
+                size="sm"
                 disabled={page <= 1}
                 onClick={() => setPage((p) => Math.max(1, p - 1))}
-                className="rounded-lg border border-slate-300 px-2 py-1 font-bold disabled:opacity-40"
+                className="h-7 px-2 font-bold"
               >
                 ‹
-              </button>
-              <span className="font-semibold text-slate-600">
+              </Button>
+              <span className="font-semibold text-foreground">
                 {tr('Halaman', 'Page')} {page} / {pageCount}
               </span>
-              <button
+              <Button
                 type="button"
+                variant="outline"
+                size="sm"
                 disabled={page >= pageCount}
                 onClick={() => setPage((p) => Math.min(pageCount, p + 1))}
-                className="rounded-lg border border-slate-300 px-2 py-1 font-bold disabled:opacity-40"
+                className="h-7 px-2 font-bold"
               >
                 ›
-              </button>
+              </Button>
             </div>
-            <span className="text-slate-400">
+            <span className="text-muted-foreground">
               {fields.length} {tr('field ditempatkan', 'fields placed')}
             </span>
           </div>
 
           <div
             ref={pageWrapRef}
-            className="relative mx-auto w-full max-w-[720px] select-none overflow-hidden rounded-lg border border-slate-300 bg-white"
+            className="relative mx-auto w-full max-w-[720px] select-none overflow-hidden rounded-lg border border-border bg-white"
             onPointerMove={onPointerMove}
             onPointerUp={endDrag}
             onPointerLeave={endDrag}
@@ -426,48 +444,57 @@ export const SigningFieldPlacer: React.FC<SigningFieldPlacerProps> = ({ file, fi
           </div>
 
           {selected && (
-            <div className="flex flex-wrap items-center gap-2 rounded-xl border border-slate-900/15 bg-slate-50 p-2.5 text-[11px]">
-              <span className="font-bold text-slate-700">{tr('Field terpilih:', 'Selected field:')}</span>
-              <select
+            <div className="flex flex-wrap items-center gap-2 rounded-xl border border-border bg-muted/30 p-2.5 text-[11px]">
+              <span className="font-bold text-foreground">{tr('Field terpilih:', 'Selected field:')}</span>
+              <Select
                 value={selected.role}
-                onChange={(e) => updateField(selected.id, { role: e.target.value })}
-                className="rounded-lg border border-slate-300 px-2 py-1 font-semibold"
+                onValueChange={(v) => updateField(selected.id, { role: v })}
               >
-                {availableRoles.map((role) => (
-                  <option key={role} value={role}>
-                    {role}
-                  </option>
-                ))}
-                {!availableRoles.includes(selected.role) && (
-                  <option value={selected.role}>{selected.role}</option>
-                )}
-              </select>
-              <select
+                <SelectTrigger className="h-7 w-[125px] text-[11px] font-semibold">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  {availableRoles.map((role) => (
+                    <SelectItem key={role} value={role}>
+                      {role}
+                    </SelectItem>
+                  ))}
+                  {!availableRoles.includes(selected.role) && (
+                    <SelectItem value={selected.role}>{selected.role}</SelectItem>
+                  )}
+                </SelectContent>
+              </Select>
+              <Select
                 value={selected.type}
-                onChange={(e) => updateField(selected.id, { type: e.target.value as PlacementFieldType })}
-                className="rounded-lg border border-slate-300 px-2 py-1 font-semibold"
+                onValueChange={(v) => updateField(selected.id, { type: v as PlacementFieldType })}
               >
-                {PLACEMENT_FIELD_TYPES.map((type) => (
-                  <option key={type} value={type}>
-                    {type}
-                  </option>
-                ))}
-              </select>
-              <label className="flex items-center gap-1 font-medium text-slate-600">
-                <input
-                  type="checkbox"
+                <SelectTrigger className="h-7 w-[115px] text-[11px] font-semibold">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  {PLACEMENT_FIELD_TYPES.map((type) => (
+                    <SelectItem key={type} value={type}>
+                      {type}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+              <div className="flex items-center gap-1.5 font-medium text-foreground">
+                <Switch
                   checked={selected.required}
-                  onChange={(e) => updateField(selected.id, { required: e.target.checked })}
+                  onCheckedChange={(checked) => updateField(selected.id, { required: checked })}
                 />
-                {tr('Wajib', 'Required')}
-              </label>
-              <button
+                <span>{tr('Wajib', 'Required')}</span>
+              </div>
+              <Button
                 type="button"
+                variant="outline"
+                size="sm"
                 onClick={() => removeField(selected.id)}
-                className="ml-auto inline-flex items-center gap-1 rounded-lg bg-rose-50 px-2 py-1 font-bold text-rose-700 hover:bg-rose-100"
+                className="ml-auto h-7 gap-1 border-destructive/30 px-2 text-[11px] text-destructive hover:bg-destructive/10 hover:text-destructive"
               >
                 <Trash2 size={11} /> {tr('Hapus', 'Remove')}
-              </button>
+              </Button>
             </div>
           )}
         </>
@@ -475,8 +502,8 @@ export const SigningFieldPlacer: React.FC<SigningFieldPlacerProps> = ({ file, fi
 
       {/* Step 2 — per-signer status, so nobody has to count boxes. */}
       {roles && roles.length > 0 && (
-        <div className="rounded-xl border border-slate-200 bg-white p-2.5">
-          <div className="mb-1.5 flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-wide text-slate-500">
+        <div className="rounded-xl border border-border bg-card p-2.5">
+          <div className="mb-1.5 flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-wide text-muted-foreground">
             {missingRoles.length === 0 ? (
               <CheckCircle2 size={12} className="text-emerald-600" />
             ) : (
@@ -493,9 +520,11 @@ export const SigningFieldPlacer: React.FC<SigningFieldPlacerProps> = ({ file, fi
             {roles.map((role) => {
               const count = fields.filter((field) => field.role === role).length;
               return (
-                <button
+                <Button
                   key={role}
                   type="button"
+                  variant="ghost"
+                  size="sm"
                   onClick={() => {
                     const first = fields.find((field) => field.role === role);
                     if (first) {
@@ -505,16 +534,16 @@ export const SigningFieldPlacer: React.FC<SigningFieldPlacerProps> = ({ file, fi
                       setDraftRole(role);
                     }
                   }}
-                  className={`inline-flex items-center gap-1 rounded-md px-1.5 py-1 text-[10px] font-bold transition ${
+                  className={`h-6 gap-1 rounded-md px-1.5 py-0.5 text-[10px] font-bold ${
                     count > 0
-                      ? 'bg-emerald-50 text-emerald-700 hover:bg-emerald-100'
-                      : 'bg-amber-50 text-amber-700 hover:bg-amber-100'
+                      ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 hover:bg-emerald-500/25'
+                      : 'bg-amber-500/15 text-amber-700 dark:text-amber-300 hover:bg-amber-500/25'
                   }`}
                 >
                   {count > 0 ? <Check size={11} /> : <Plus size={11} />}
                   {role}
                   <span className="opacity-60">{count > 0 ? count : tr('0', '0')}</span>
-                </button>
+                </Button>
               );
             })}
           </div>

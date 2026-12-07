@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
+import { toast } from 'sonner';
 import QRCode from 'qrcode';
 import {
-  X,
   Download,
   RotateCw,
   ShieldCheck,
@@ -23,6 +23,24 @@ import {
   EmployeeCardLink,
   IdCardEmployee,
 } from '../utils/idCardPdf';
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from '@/components/ui/dialog';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select';
 
 interface Props {
   isOpen: boolean;
@@ -144,73 +162,60 @@ export const EmployeeIdCardModal: React.FC<Props> = ({
       setBio(res.card_bio || '');
       onLinksUpdated?.(res.card_bio || null, res.card_links || []);
       setSavedNotice(true);
+      toast.success(tr('Tautan kartu berhasil disimpan.', 'Card links saved successfully.'));
       setTimeout(() => {
         setSavedNotice(false);
         setEditingLinks(false);
       }, 650);
     } catch (err: any) {
-      alert(err.message || tr('Gagal menyimpan tautan.', 'Failed to save links.'));
+      toast.error(err.message || tr('Gagal menyimpan tautan.', 'Failed to save links.'));
     } finally {
       setSavingLinks(false);
     }
   };
 
   return (
-    <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/65 p-4 backdrop-blur-xs"
-      onClick={(e) => {
-        if (e.target === e.currentTarget) onClose();
-      }}
-    >
-      <div className="flex max-h-[92vh] w-full max-w-sm flex-col overflow-hidden rounded-3xl bg-white shadow-2xl">
-        <div className="flex shrink-0 items-center justify-between border-b border-slate-100 px-5 py-3.5">
-          <div>
-            <h3 className="text-sm font-black text-slate-900">
-              {editingLinks
-                ? tr('Tautan Kartu (Linktree)', 'Card Links (Linktree)')
-                : tr('Kartu Identitas Karyawan', 'Employee ID Card')}
-            </h3>
-            <p className="text-[11px] text-slate-500">
-              {editingLinks
-                ? tr('Atur kontak & link saat QR dipindai', 'Customize contacts & links shown when QR is scanned')
-                : `${side === 'front' ? tr('Tampak Depan', 'Front Side') : tr('Tampak Belakang', 'Back Side')} · ${employee.nik}`}
-            </p>
-          </div>
-          <button
-            type="button"
-            onClick={onClose}
-            className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-100 hover:text-slate-700 cursor-pointer"
-          >
-            <X size={18} />
-          </button>
-        </div>
+    <Dialog open={isOpen} onOpenChange={(next) => !next && onClose()}>
+      <DialogContent className="max-h-[92vh] max-w-sm rounded-3xl p-0">
+        <DialogHeader className="px-5 py-3.5 pr-10">
+          <DialogTitle className="text-sm font-black">
+            {editingLinks
+              ? tr('Tautan Kartu (Linktree)', 'Card Links (Linktree)')
+              : tr('Kartu Identitas Karyawan', 'Employee ID Card')}
+          </DialogTitle>
+          <DialogDescription className="text-[11px]">
+            {editingLinks
+              ? tr('Atur kontak & link saat QR dipindai', 'Customize contacts & links shown when QR is scanned')
+              : `${side === 'front' ? tr('Tampak Depan', 'Front Side') : tr('Tampak Belakang', 'Back Side')} · ${employee.nik}`}
+          </DialogDescription>
+        </DialogHeader>
 
-        <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain bg-slate-100/80 p-5">
+        <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain bg-muted/30 p-5">
           {editingLinks ? (
             <form id="card-links-form" onSubmit={handleSaveLinks} className="space-y-3.5 text-xs">
-              <div className="rounded-2xl border border-slate-200 bg-white p-3.5 space-y-2">
-                <label className="block font-bold text-slate-700">
+              <div className="rounded-2xl border border-border bg-card p-3.5 space-y-2">
+                <Label className="block font-bold text-foreground">
                   {tr('Bio / Headline Singkat', 'Short Bio / Headline')}
-                </label>
-                <input
+                </Label>
+                <Input
                   type="text"
                   maxLength={200}
                   value={bio}
                   onChange={(e) => setBio(e.target.value)}
                   placeholder={tr('Contoh: Siap membantu untuk kerja sama & proyek', 'e.g. Reach out for partnerships & projects')}
-                  className="w-full rounded-xl border border-slate-300 px-3 py-2 text-xs"
+                  className="text-xs"
                 />
               </div>
 
-              <div className="rounded-2xl border border-slate-200 bg-white p-3.5 space-y-2.5">
+              <div className="rounded-2xl border border-border bg-card p-3.5 space-y-2.5">
                 <div className="flex items-center justify-between">
-                  <span className="font-bold text-slate-700">{tr('Tambah Cepat', 'Quick Add')}</span>
+                  <span className="font-bold text-foreground">{tr('Tambah Cepat', 'Quick Add')}</span>
                   {badgeUrl && (
                     <a
                       href={badgeUrl}
                       target="_blank"
                       rel="noreferrer"
-                      className="inline-flex items-center gap-1 text-[11px] font-bold text-blue-600 hover:underline"
+                      className="inline-flex items-center gap-1 text-[11px] font-bold text-primary hover:underline"
                     >
                       <ExternalLink size={11} />
                       {tr('Pratinjau', 'Preview')}
@@ -219,34 +224,35 @@ export const EmployeeIdCardModal: React.FC<Props> = ({
                 </div>
                 <div className="flex flex-wrap gap-1.5">
                   {LINK_PRESETS.map((preset) => (
-                    <button
+                    <Button
                       key={preset.type}
                       type="button"
+                      variant="outline"
+                      size="sm"
                       onClick={() => addPresetLink(preset)}
-                      className="inline-flex items-center gap-1 rounded-full border border-slate-200 bg-slate-50 px-2.5 py-1 text-[11px] font-semibold text-slate-700 hover:bg-slate-100 cursor-pointer"
+                      className="h-7 rounded-full px-2.5 text-[11px]"
                     >
                       <Plus size={11} />
                       {preset.label}
-                    </button>
+                    </Button>
                   ))}
                 </div>
               </div>
 
               <div className="space-y-2">
                 {links.length === 0 ? (
-                  <div className="rounded-2xl border border-dashed border-slate-300 bg-white/70 p-4 text-center text-[11px] text-slate-400">
+                  <div className="rounded-2xl border border-dashed border-border bg-card/70 p-4 text-center text-[11px] text-muted-foreground">
                     {tr('Belum ada tautan ditambahkan. Klik tombol di atas untuk menambah.', 'No links added yet. Tap a preset above to add.')}
                   </div>
                 ) : (
                   links.map((item, idx) => {
                     const preset = LINK_PRESETS.find((p) => p.type === item.type);
                     return (
-                      <div key={idx} className="rounded-2xl border border-slate-200 bg-white p-3 space-y-2">
+                      <div key={idx} className="rounded-2xl border border-border bg-card p-3 space-y-2">
                         <div className="flex items-center justify-between gap-2">
-                          <select
-                            value={item.type}
-                            onChange={(e) => {
-                              const nextType = e.target.value;
+                          <Select
+                            value={item.type || 'custom'}
+                            onValueChange={(nextType) => {
                               const p = LINK_PRESETS.find((x) => x.type === nextType);
                               setLinks((prev) =>
                                 prev.map((row, i) =>
@@ -254,37 +260,45 @@ export const EmployeeIdCardModal: React.FC<Props> = ({
                                 )
                               );
                             }}
-                            className="rounded-lg border border-slate-200 bg-slate-50 px-2 py-1 text-[11px] font-bold text-slate-700"
                           >
-                            {LINK_PRESETS.map((p) => (
-                              <option key={p.type} value={p.type}>{p.label}</option>
-                            ))}
-                          </select>
-                          <input
+                            <SelectTrigger className="h-8 w-[112px] text-[11px] font-bold">
+                              <SelectValue />
+                            </SelectTrigger>
+                            <SelectContent>
+                              {LINK_PRESETS.map((p) => (
+                                <SelectItem key={p.type} value={p.type}>
+                                  {p.label}
+                                </SelectItem>
+                              ))}
+                            </SelectContent>
+                          </Select>
+                          <Input
                             type="text"
                             value={item.label}
                             onChange={(e) =>
                               setLinks((prev) => prev.map((row, i) => (i === idx ? { ...row, label: e.target.value } : row)))
                             }
                             placeholder={tr('Label tombol', 'Button label')}
-                            className="min-w-0 flex-1 rounded-lg border border-slate-200 px-2.5 py-1 text-[11px] font-semibold"
+                            className="h-8 min-w-0 flex-1 text-[11px] font-semibold"
                           />
-                          <button
+                          <Button
                             type="button"
+                            variant="ghost"
+                            size="icon"
                             onClick={() => setLinks((prev) => prev.filter((_, i) => i !== idx))}
-                            className="rounded-lg p-1 text-rose-500 hover:bg-rose-50 cursor-pointer"
+                            className="h-8 w-8 text-destructive hover:bg-destructive/10 hover:text-destructive"
                           >
                             <Trash2 size={14} />
-                          </button>
+                          </Button>
                         </div>
-                        <input
+                        <Input
                           type="text"
                           value={item.value}
                           onChange={(e) =>
                             setLinks((prev) => prev.map((row, i) => (i === idx ? { ...row, value: e.target.value } : row)))
                           }
                           placeholder={preset?.placeholder || 'https://...'}
-                          className="w-full rounded-xl border border-slate-200 px-2.5 py-1.5 font-mono text-[11px]"
+                          className="h-8 font-mono text-[11px]"
                         />
                       </div>
                     );
@@ -466,22 +480,23 @@ export const EmployeeIdCardModal: React.FC<Props> = ({
           )}
         </div>
 
-        <div className="flex shrink-0 items-center justify-between gap-2 border-t border-slate-100 bg-white px-4 py-3">
+        <DialogFooter className="shrink-0 justify-between bg-card px-4 py-3 sm:justify-between">
           {editingLinks ? (
             <>
-              <button
+              <Button
                 type="button"
+                variant="outline"
+                size="sm"
                 onClick={() => setEditingLinks(false)}
-                className="rounded-xl border border-slate-200 px-3.5 py-2 text-xs font-bold text-slate-700 hover:bg-slate-50 cursor-pointer"
               >
                 {tr('Kembali', 'Back')}
-              </button>
-              <button
+              </Button>
+              <Button
                 type="submit"
                 form="card-links-form"
+                size="sm"
                 disabled={savingLinks}
                 style={{ backgroundColor: palette.primary, color: palette.onPrimary }}
-                className="inline-flex items-center gap-1.5 rounded-xl px-4 py-2 text-xs font-bold shadow-sm hover:opacity-95 disabled:opacity-50 cursor-pointer"
               >
                 {savedNotice && <Check size={14} />}
                 <span>
@@ -491,44 +506,46 @@ export const EmployeeIdCardModal: React.FC<Props> = ({
                       ? tr('Tersimpan', 'Saved')
                       : tr('Simpan Tautan', 'Save Links')}
                 </span>
-              </button>
+              </Button>
             </>
           ) : (
             <>
               <div className="flex items-center gap-1.5">
-                <button
+                <Button
                   type="button"
+                  variant="outline"
+                  size="sm"
                   onClick={() => setSide(side === 'front' ? 'back' : 'front')}
-                  className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 px-3 py-2 text-xs font-bold text-slate-700 hover:bg-slate-50 cursor-pointer"
                 >
                   <RotateCw size={14} />
                   <span>{tr('Balik', 'Flip')}</span>
-                </button>
+                </Button>
                 {canEdit && (
-                  <button
+                  <Button
                     type="button"
+                    variant="outline"
+                    size="sm"
                     onClick={() => setEditingLinks(true)}
-                    className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 px-3 py-2 text-xs font-bold text-slate-700 hover:bg-slate-50 cursor-pointer"
                   >
                     <Link2 size={14} />
                     <span>{tr('Tautan QR', 'QR Links')}</span>
-                  </button>
+                  </Button>
                 )}
               </div>
-              <button
+              <Button
                 type="button"
+                size="sm"
                 disabled={downloading}
                 onClick={handleDownloadPdf}
                 style={{ backgroundColor: palette.primary, color: palette.onPrimary }}
-                className="inline-flex items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-bold shadow-sm hover:opacity-95 disabled:opacity-50 cursor-pointer"
               >
                 <Download size={14} />
                 <span>{downloading ? '...' : 'PDF'}</span>
-              </button>
+              </Button>
             </>
           )}
-        </div>
-      </div>
-    </div>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
   );
 };

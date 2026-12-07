@@ -1,12 +1,10 @@
 import React, { useEffect, useRef, useState } from 'react';
 import {
   UserPlus,
-  Briefcase,
   Plus,
   CheckCircle2,
   Pencil,
   Trash2,
-  X,
   LayoutGrid,
   Table2,
   Upload,
@@ -23,13 +21,36 @@ import {
   Clock,
 } from 'lucide-react';
 import { API_BASE, apiFetch, getToken } from '../api';
+import { toast } from 'sonner';
+import { confirmAction } from '@/components/ui/confirm-dialog';
 import { useLanguage } from '../context/LanguageContext';
 import { useCompany } from '../context/CompanyContext';
 import { buildOfferLetterPdf } from '../utils/offerLetterPdf';
+import { PageSkeleton } from '../components/Skeleton';
 import { Button } from '@/components/ui/button';
-import { Badge } from '@/components/ui/badge';
-import { Card, CardContent } from '@/components/ui/card';
+import { Badge, type BadgeProps } from '@/components/ui/badge';
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { Input } from '@/components/ui/input';
+import { DatePicker } from '@/components/ui/date-picker';
+import { Label } from '@/components/ui/label';
+import { Switch } from '@/components/ui/switch';
+import { Textarea } from '@/components/ui/textarea';
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select';
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from '@/components/ui/dialog';
 import {
   Table,
   TableBody,
@@ -41,13 +62,21 @@ import {
 
 const STAGES = ['applied', 'screening', 'interview', 'offer', 'hired', 'rejected'] as const;
 
-const STAGE_STYLES: Record<string, string> = {
-  applied: 'bg-slate-100 text-slate-700 border-slate-200',
-  screening: 'bg-sky-50 text-sky-700 border-sky-200',
-  interview: 'bg-amber-50 text-amber-700 border-amber-200',
-  offer: 'bg-purple-50 text-purple-700 border-purple-200',
-  hired: 'bg-emerald-50 text-emerald-700 border-emerald-200',
-  rejected: 'bg-rose-50 text-rose-700 border-rose-200',
+const stageBadgeVariant = (stage: string): BadgeProps['variant'] => {
+  switch (stage) {
+    case 'screening':
+      return 'info';
+    case 'interview':
+      return 'warning';
+    case 'offer':
+      return 'default';
+    case 'hired':
+      return 'success';
+    case 'rejected':
+      return 'destructive';
+    default:
+      return 'secondary';
+  }
 };
 
 export const RecruitmentPage: React.FC = () => {
@@ -62,7 +91,6 @@ export const RecruitmentPage: React.FC = () => {
   const [branches, setBranches] = useState<any[]>([]);
   const [hires, setHires] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
-  const [notice, setNotice] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
 
   const [search, setSearch] = useState('');
   const [jobFilter, setJobFilter] = useState('all');
@@ -124,8 +152,11 @@ export const RecruitmentPage: React.FC = () => {
   const [offerSendEmail, setOfferSendEmail] = useState(true);
 
   const flash = (type: 'ok' | 'err', text: string) => {
-    setNotice({ type, text });
-    setTimeout(() => setNotice(null), 4000);
+    if (type === 'ok') {
+      toast.success(text);
+    } else {
+      toast.error(text);
+    }
   };
 
   const load = async () => {
@@ -256,7 +287,14 @@ export const RecruitmentPage: React.FC = () => {
   };
 
   const handleDeleteJob = async (j: any) => {
-    if (!window.confirm(tr(`Hapus lowongan "${j.title}" beserta kandidatnya?`, `Delete job "${j.title}" and its candidates?`))) return;
+    const ok = await confirmAction({
+      title: tr('Hapus Lowongan?', 'Delete Job Opening?'),
+      description: tr(`Hapus lowongan "${j.title}" beserta kandidatnya?`, `Delete job "${j.title}" and its candidates?`),
+      confirmLabel: tr('Hapus', 'Delete'),
+      cancelLabel: tr('Batal', 'Cancel'),
+      destructive: true,
+    });
+    if (!ok) return;
     try {
       await apiFetch(`/recruitment/jobs/${j.id}`, { method: 'DELETE' });
       flash('ok', tr('Lowongan dihapus.', 'Job opening deleted.'));
@@ -324,7 +362,14 @@ export const RecruitmentPage: React.FC = () => {
   };
 
   const handleDeleteCandidate = async (c: any) => {
-    if (!window.confirm(tr(`Hapus kandidat "${c.full_name}"?`, `Delete candidate "${c.full_name}"?`))) return;
+    const ok = await confirmAction({
+      title: tr('Hapus Kandidat?', 'Delete Candidate?'),
+      description: tr(`Hapus kandidat "${c.full_name}"?`, `Delete candidate "${c.full_name}"?`),
+      confirmLabel: tr('Hapus', 'Delete'),
+      cancelLabel: tr('Batal', 'Cancel'),
+      destructive: true,
+    });
+    if (!ok) return;
     try {
       await apiFetch(`/recruitment/candidates/${c.id}`, { method: 'DELETE' });
       flash('ok', tr('Kandidat dihapus.', 'Candidate deleted.'));
@@ -395,7 +440,7 @@ export const RecruitmentPage: React.FC = () => {
       .split(/\r?\n/)
       .map((s) => s.replace(/^\s*(?:[-*•]+|\d+[.)])\s*/, '').trim())
       .filter(Boolean);
-    const doc = buildOfferLetterPdf({
+    return buildOfferLetterPdf({
       companyName: company?.name || 'Company',
       agreementNo: offerAgreementNo.trim() || 'OFF-001',
       offerDate: new Date().toISOString().slice(0, 10),
@@ -409,7 +454,6 @@ export const RecruitmentPage: React.FC = () => {
       jobScope: scope,
       extraNotes: offerNotes.trim() || undefined,
     });
-    return doc;
   };
 
   const viewOfferLetter = async (c: any) => {
@@ -504,7 +548,7 @@ export const RecruitmentPage: React.FC = () => {
   const startPointerDrag = (e: React.PointerEvent, cand: any) => {
     if (cand.stage === 'hired' || e.button !== 0) return;
     const targetEl = e.target as HTMLElement;
-    if (targetEl.closest('button, select, input, a, textarea')) return;
+    if (targetEl.closest('button, select, input, a, textarea, [role="combobox"]')) return;
 
     e.preventDefault();
     const startX = e.clientX;
@@ -566,7 +610,16 @@ export const RecruitmentPage: React.FC = () => {
   };
 
   const hireCandidate = async (c: any) => {
-    if (!window.confirm(tr(`Rekrut ${c.full_name} menjadi karyawan dan buat checklist onboarding?`, `Hire ${c.full_name} into Employees and generate onboarding checklist?`))) return;
+    const ok = await confirmAction({
+      title: tr('Rekrut Kandidat?', 'Hire Candidate?'),
+      description: tr(
+        `Rekrut ${c.full_name} menjadi karyawan dan buat checklist onboarding?`,
+        `Hire ${c.full_name} into Employees and generate onboarding checklist?`
+      ),
+      confirmLabel: tr('Ya, Rekrut', 'Yes, Hire'),
+      cancelLabel: tr('Batal', 'Cancel'),
+    });
+    if (!ok) return;
     try {
       const res = await apiFetch(`/recruitment/candidates/${c.id}/hire`, { method: 'POST', body: JSON.stringify({}) });
       flash('ok', tr(`${c.full_name} resmi direkrut (NIK: ${res.nik}).`, `${c.full_name} hired (NIK: ${res.nik}).`));
@@ -577,7 +630,17 @@ export const RecruitmentPage: React.FC = () => {
   };
 
   const cancelHire = async (c: any) => {
-    if (!window.confirm(tr(`Batalkan status rekrut untuk ${c.full_name}? Data karyawan & checklist onboarding baru akan dihapus dan kandidat dikembalikan ke tahap Offer.`, `Cancel hire for ${c.full_name}? This will remove the new employee & onboarding record and move them back to Offer.`))) return;
+    const ok = await confirmAction({
+      title: tr('Batalkan Rekrutmen?', 'Cancel Hire?'),
+      description: tr(
+        `Batalkan status rekrut untuk ${c.full_name}? Data karyawan & checklist onboarding baru akan dihapus dan kandidat dikembalikan ke tahap Offer.`,
+        `Cancel hire for ${c.full_name}? This will remove the new employee & onboarding record and move them back to Offer.`
+      ),
+      confirmLabel: tr('Batalkan Rekrut', 'Cancel Hire'),
+      cancelLabel: tr('Tutup', 'Close'),
+      destructive: true,
+    });
+    if (!ok) return;
     try {
       await apiFetch(`/recruitment/candidates/${c.id}/cancel-hire`, { method: 'POST', body: JSON.stringify({}) });
       flash('ok', tr(`Rekrutmen ${c.full_name} dibatalkan.`, `Hire cancelled for ${c.full_name}.`));
@@ -607,95 +670,115 @@ export const RecruitmentPage: React.FC = () => {
   const interviewOfferCount = candidates.filter((c) => c.stage === 'interview' || c.stage === 'offer').length;
   const hiredCount = candidates.filter((c) => c.stage === 'hired').length;
 
+  if (loading) return <PageSkeleton cards={4} rows={6} />;
+
   return (
-    <div className="mx-auto max-w-7xl space-y-4">
+    <div className="space-y-5">
+      {/* Header */}
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div>
-          <h1 className="flex items-center gap-2 text-lg font-black text-slate-900">
-            <Briefcase size={20} className="text-blue-600" />
+          <h1 className="text-2xl font-bold tracking-tight text-foreground">
             {tr('Rekrutmen & Onboarding', 'Recruitment & Onboarding')}
           </h1>
-          <p className="text-xs text-slate-500">
-            {tr('Lowongan kerja, papan Kanban kandidat, unggah CV, dan tracker onboarding karyawan baru.', 'Job openings, Kanban candidate pipeline, CV storage, and new-hire onboarding tracker.')}
+          <p className="text-xs text-muted-foreground">
+            {tr(
+              'Lowongan kerja, papan Kanban kandidat, unggah CV, dan tracker onboarding karyawan baru.',
+              'Job openings, Kanban candidate pipeline, CV storage, and new-hire onboarding tracker.'
+            )}
           </p>
         </div>
-        <div className="flex flex-wrap gap-2">
-          <a
-            href="/careers"
-            target="_blank"
-            rel="noreferrer"
-            className="inline-flex items-center gap-1 rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-bold text-slate-700 hover:bg-slate-50"
-          >
-            <ExternalLink size={14} /> {tr('Halaman Karir', 'Careers Page')}
-          </a>
-          <a
-            href={`${API_BASE}/public/careers/feed.xml`}
-            target="_blank"
-            rel="noreferrer"
-            className="inline-flex items-center gap-1 rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-bold text-slate-700 hover:bg-slate-50"
-            title={tr('Feed XML standar Job Portal (Indeed/Glints/Aggregator)', 'Standard Job Portal XML Feed')}
-          >
-            <ExternalLink size={14} /> XML Feed
-          </a>
-          <a
-            href={`${API_BASE}/public/careers/feed.json`}
-            target="_blank"
-            rel="noreferrer"
-            className="inline-flex items-center gap-1 rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-bold text-slate-700 hover:bg-slate-50"
-            title={tr('Feed JSON Lowongan Kerja Publik', 'Public JSON Job Feed')}
-          >
-            <ExternalLink size={14} /> JSON Feed
-          </a>
-          <button
+
+        <div className="flex flex-wrap items-center gap-2">
+          <Button variant="outline" size="sm" asChild>
+            <a href="/careers" target="_blank" rel="noreferrer">
+              <ExternalLink size={14} />
+              <span>{tr('Halaman Karir', 'Careers Page')}</span>
+            </a>
+          </Button>
+          <Button variant="outline" size="sm" asChild>
+            <a
+              href={`${API_BASE}/public/careers/feed.xml`}
+              target="_blank"
+              rel="noreferrer"
+              title={tr('Feed XML standar Job Portal', 'Standard Job Portal XML Feed')}
+            >
+              <ExternalLink size={14} />
+              <span>XML Feed</span>
+            </a>
+          </Button>
+          <Button variant="outline" size="sm" asChild>
+            <a
+              href={`${API_BASE}/public/careers/feed.json`}
+              target="_blank"
+              rel="noreferrer"
+              title={tr('Feed JSON Lowongan Kerja Publik', 'Public JSON Job Feed')}
+            >
+              <ExternalLink size={14} />
+              <span>JSON Feed</span>
+            </a>
+          </Button>
+          <Button
             type="button"
+            variant="outline"
+            size="icon"
+            className="h-8 w-8"
             onClick={() => {
               navigator.clipboard?.writeText(`${window.location.origin}/careers`);
               flash('ok', tr('Tautan halaman karir disalin.', 'Careers page link copied.'));
             }}
-            className="inline-flex items-center gap-1 rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-bold text-slate-700 hover:bg-slate-50"
             title={tr('Salin Tautan Karir', 'Copy Careers Link')}
           >
             <Copy size={14} />
-          </button>
+          </Button>
           {jobs.length > 0 && (
-            <button type="button" onClick={openNewCand} className="inline-flex items-center gap-1 rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-xs font-bold text-slate-700 hover:bg-slate-50">
-              <UserPlus size={14} /> {tr('Tambah Kandidat', 'Add Candidate')}
-            </button>
+            <Button type="button" variant="outline" size="sm" onClick={openNewCand}>
+              <UserPlus size={14} />
+              <span>{tr('Tambah Kandidat', 'Add Candidate')}</span>
+            </Button>
           )}
-          <button type="button" onClick={openNewJob} className="inline-flex items-center gap-1 rounded-xl bg-slate-900 px-4 py-2 text-xs font-bold text-white hover:bg-slate-800">
-            <Plus size={14} /> {tr('Lowongan Baru', 'New Job')}
-          </button>
+          <Button type="button" size="sm" onClick={openNewJob}>
+            <Plus size={14} />
+            <span>{tr('Lowongan Baru', 'New Job')}</span>
+          </Button>
         </div>
       </div>
 
       {/* KPI Strip */}
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-        <div className="rounded-2xl border border-slate-200 bg-white p-3.5">
-          <div className="text-[11px] font-semibold text-slate-500">{tr('Lowongan Aktif', 'Open Positions')}</div>
-          <div className="mt-1 text-xl font-black text-slate-900">{openJobsCount} <span className="text-xs font-semibold text-slate-400">/ {jobs.length}</span></div>
-        </div>
-        <div className="rounded-2xl border border-slate-200 bg-white p-3.5">
-          <div className="text-[11px] font-semibold text-slate-500">{tr('Total Kandidat', 'Total Candidates')}</div>
-          <div className="mt-1 text-xl font-black text-blue-600">{candidates.length}</div>
-        </div>
-        <div className="rounded-2xl border border-slate-200 bg-white p-3.5">
-          <div className="text-[11px] font-semibold text-slate-500">{tr('Interview / Offer', 'Interview / Offer')}</div>
-          <div className="mt-1 text-xl font-black text-amber-600">{interviewOfferCount}</div>
-        </div>
-        <div className="rounded-2xl border border-slate-200 bg-white p-3.5">
-          <div className="text-[11px] font-semibold text-slate-500">{tr('Direkrut / Onboarding', 'Hired / Onboarding')}</div>
-          <div className="mt-1 text-xl font-black text-emerald-600">{hiredCount} <span className="text-xs font-semibold text-slate-400">({hires.length} tracked)</span></div>
-        </div>
+        <Card>
+          <CardContent className="p-4">
+            <div className="text-[11px] font-medium text-muted-foreground">{tr('Lowongan Aktif', 'Open Positions')}</div>
+            <div className="mt-1 text-xl font-bold tabular-nums text-foreground">
+              {openJobsCount}{' '}
+              <span className="text-xs font-medium text-muted-foreground">/ {jobs.length}</span>
+            </div>
+          </CardContent>
+        </Card>
+        <Card>
+          <CardContent className="p-4">
+            <div className="text-[11px] font-medium text-muted-foreground">{tr('Total Kandidat', 'Total Candidates')}</div>
+            <div className="mt-1 text-xl font-bold tabular-nums text-foreground">{candidates.length}</div>
+          </CardContent>
+        </Card>
+        <Card>
+          <CardContent className="p-4">
+            <div className="text-[11px] font-medium text-muted-foreground">{tr('Interview / Offer', 'Interview / Offer')}</div>
+            <div className="mt-1 text-xl font-bold tabular-nums text-amber-600 dark:text-amber-400">{interviewOfferCount}</div>
+          </CardContent>
+        </Card>
+        <Card>
+          <CardContent className="p-4">
+            <div className="text-[11px] font-medium text-muted-foreground">{tr('Direkrut / Onboarding', 'Hired / Onboarding')}</div>
+            <div className="mt-1 text-xl font-bold tabular-nums text-emerald-600 dark:text-emerald-400">
+              {hiredCount}{' '}
+              <span className="text-xs font-medium text-muted-foreground">({hires.length} tracked)</span>
+            </div>
+          </CardContent>
+        </Card>
       </div>
 
-      {notice && (
-        <div className={`rounded-xl border px-3.5 py-2.5 text-xs font-semibold ${notice.type === 'ok' ? 'border-emerald-200 bg-emerald-50 text-emerald-800' : 'border-rose-200 bg-rose-50 text-rose-800'}`}>
-          {notice.text}
-        </div>
-      )}
-
-      {/* Main Tabs */}
-      <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+      {/* Main Tabs & Filters */}
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <Tabs value={tab} onValueChange={(v) => setTab(v as any)}>
           <TabsList className="flex-wrap h-auto">
             <TabsTrigger value="pipeline">
@@ -712,27 +795,40 @@ export const RecruitmentPage: React.FC = () => {
 
         {tab === 'pipeline' && (
           <div className="flex flex-wrap items-center gap-2">
-            <div className="relative">
-              <Search size={13} className="absolute left-3 top-2.5 text-slate-400" />
-              <input
+            <div className="relative w-full sm:w-52">
+              <Search size={14} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" />
+              <Input
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
                 placeholder={tr('Cari kandidat...', 'Search candidate...')}
-                className="rounded-xl border border-slate-200 bg-white py-1.5 pl-8 pr-3 text-xs"
+                className="pl-9 h-9 text-xs"
               />
             </div>
-            <select value={jobFilter} onChange={(e) => setJobFilter(e.target.value)} className="rounded-xl border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-700">
-              <option value="all">{tr('Semua Lowongan', 'All Jobs')}</option>
-              {jobs.map((j) => <option key={j.id} value={j.id}>{j.title}</option>)}
-            </select>
-            <div className="flex rounded-xl border border-slate-200 bg-white p-0.5 text-xs">
-              <button type="button" onClick={() => setViewMode('board')} className={`inline-flex items-center gap-1 rounded-lg px-2.5 py-1 font-bold ${viewMode === 'board' ? 'bg-slate-900 text-white' : 'text-slate-600'}`}>
-                <LayoutGrid size={12} /> Board
-              </button>
-              <button type="button" onClick={() => setViewMode('table')} className={`inline-flex items-center gap-1 rounded-lg px-2.5 py-1 font-bold ${viewMode === 'table' ? 'bg-slate-900 text-white' : 'text-slate-600'}`}>
-                <Table2 size={12} /> Table
-              </button>
-            </div>
+
+            <Select value={jobFilter} onValueChange={setJobFilter}>
+              <SelectTrigger className="w-[180px] h-9 text-xs">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="all">{tr('Semua Lowongan', 'All Jobs')}</SelectItem>
+                {jobs.map((j) => (
+                  <SelectItem key={j.id} value={j.id}>
+                    {j.title}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+
+            <Tabs value={viewMode} onValueChange={(v) => setViewMode(v as 'board' | 'table')}>
+              <TabsList className="h-9">
+                <TabsTrigger value="board" className="gap-1 px-2.5 text-xs">
+                  <LayoutGrid size={12} /> Board
+                </TabsTrigger>
+                <TabsTrigger value="table" className="gap-1 px-2.5 text-xs">
+                  <Table2 size={12} /> Table
+                </TabsTrigger>
+              </TabsList>
+            </Tabs>
           </div>
         )}
       </div>
@@ -740,36 +836,56 @@ export const RecruitmentPage: React.FC = () => {
       {tab === 'pipeline' ? (
         <>
           {/* Active Jobs */}
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-            {jobs.map((j) => (
-              <div key={j.id} className="rounded-2xl border border-slate-200 bg-white p-4 space-y-2">
-                <div className="flex items-center justify-between gap-2">
-                  <div className="flex items-center gap-1.5">
-                    <span className="rounded-full bg-blue-50 px-2 py-0.5 text-[10px] font-bold text-blue-700">{j.employment_type}</span>
-                    <span className={`rounded-full px-2 py-0.5 text-[10px] font-bold uppercase ${j.status === 'open' ? 'bg-emerald-50 text-emerald-700' : 'bg-slate-100 text-slate-600'}`}>{j.status}</span>
-                  </div>
-                  <div className="flex items-center gap-1">
-                    <button type="button" onClick={() => openEditJob(j)} className="rounded-lg p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-700" title={tr('Ubah', 'Edit')}>
-                      <Pencil size={13} />
-                    </button>
-                    <button type="button" onClick={() => handleDeleteJob(j)} className="rounded-lg p-1 text-slate-400 hover:bg-rose-50 hover:text-rose-600" title={tr('Hapus', 'Delete')}>
-                      <Trash2 size={13} />
-                    </button>
-                  </div>
-                </div>
-                <div>
-                  <h3 className="text-sm font-bold text-slate-900">{j.title}</h3>
-                  <p className="text-xs text-slate-500">
-                    {j.department_name || 'General'} · {j.headcount || 1} {tr('posisi', 'open')} · {j.candidate_count} {tr('kandidat', 'candidates')}
-                  </p>
-                </div>
-              </div>
-            ))}
-          </div>
+          {jobs.length > 0 && (
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+              {jobs.map((j) => (
+                <Card key={j.id}>
+                  <CardContent className="p-4 space-y-2.5">
+                    <div className="flex items-center justify-between gap-2">
+                      <div className="flex items-center gap-1.5">
+                        <Badge variant="secondary" className="text-[10px]">
+                          {j.employment_type}
+                        </Badge>
+                        <Badge variant={j.status === 'open' ? 'success' : 'outline'} className="text-[10px] uppercase">
+                          {j.status}
+                        </Badge>
+                      </div>
+                      <div className="flex items-center gap-0.5">
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="icon"
+                          className="h-7 w-7"
+                          onClick={() => openEditJob(j)}
+                          title={tr('Ubah', 'Edit')}
+                        >
+                          <Pencil size={13} />
+                        </Button>
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="icon"
+                          className="h-7 w-7 text-destructive hover:text-destructive"
+                          onClick={() => handleDeleteJob(j)}
+                          title={tr('Hapus', 'Delete')}
+                        >
+                          <Trash2 size={13} />
+                        </Button>
+                      </div>
+                    </div>
+                    <div>
+                      <h3 className="text-sm font-semibold text-foreground">{j.title}</h3>
+                      <p className="text-xs text-muted-foreground">
+                        {j.department_name || 'General'} · {j.headcount || 1} {tr('posisi', 'open')} · {j.candidate_count} {tr('kandidat', 'candidates')}
+                      </p>
+                    </div>
+                  </CardContent>
+                </Card>
+              ))}
+            </div>
+          )}
 
-          {loading ? (
-            <div className="rounded-2xl border border-slate-200 bg-white p-8 text-center text-xs text-slate-400">Loading...</div>
-          ) : viewMode === 'board' ? (
+          {viewMode === 'board' ? (
             <div className={`grid grid-cols-1 gap-3 md:grid-cols-3 xl:grid-cols-6 ${draggedCandId ? 'select-none' : ''}`}>
               {STAGES.map((stage) => {
                 const items = filteredCandidates.filter((c) => c.stage === stage);
@@ -778,104 +894,157 @@ export const RecruitmentPage: React.FC = () => {
                   <div
                     key={stage}
                     data-stage-col={stage}
-                    className={`rounded-2xl border p-2.5 space-y-2 transition ${
+                    className={`rounded-xl border p-2.5 space-y-2.5 transition-colors ${
                       isDropTarget
-                        ? 'border-blue-400 bg-blue-50/70 ring-2 ring-blue-300'
-                        : 'border-slate-200 bg-slate-50/70'
+                        ? 'border-primary bg-primary/5 ring-2 ring-primary/20'
+                        : 'border-border bg-muted/30'
                     }`}
                   >
                     <div className="flex items-center justify-between px-1">
-                      <span className={`rounded-full border px-2 py-0.5 text-[10px] font-black uppercase ${STAGE_STYLES[stage]}`}>{stage}</span>
-                      <span className="text-[11px] font-bold text-slate-500">{items.length}</span>
+                      <Badge variant={stageBadgeVariant(stage)} className="text-[10px] uppercase">
+                        {stage}
+                      </Badge>
+                      <span className="font-mono text-[11px] font-semibold text-muted-foreground">{items.length}</span>
                     </div>
-                    <div className="space-y-2 min-h-[60px]">
+
+                    <div className="space-y-2 min-h-[72px]">
                       {items.length === 0 ? (
-                        <div className="rounded-xl border border-dashed border-slate-200 p-3 text-center text-[11px] text-slate-400">
+                        <div className="rounded-lg border border-dashed border-border p-3 text-center text-[11px] text-muted-foreground">
                           {isDropTarget ? tr('Lepas di sini', 'Drop here') : '-'}
                         </div>
                       ) : (
                         items.map((c) => (
-                          <div
+                          <Card
                             key={c.id}
                             onPointerDown={(e) => startPointerDrag(e, c)}
-                            className={`select-none rounded-xl border border-slate-200 bg-white p-2.5 shadow-sm space-y-1.5 text-xs transition ${
-                              c.stage !== 'hired' ? 'cursor-grab active:cursor-grabbing hover:border-blue-300' : ''
-                            } ${draggedCandId === c.id ? 'opacity-40 ring-2 ring-blue-300' : ''}`}
+                            className={`select-none transition-colors ${
+                              c.stage !== 'hired' ? 'cursor-grab active:cursor-grabbing hover:border-foreground/30' : ''
+                            } ${draggedCandId === c.id ? 'opacity-40 ring-2 ring-primary/30' : ''}`}
                           >
-                            <div className="flex items-start justify-between gap-1">
-                              <div className="font-bold text-slate-900 leading-tight">{c.full_name}</div>
-                              <div className="flex items-center gap-0.5 shrink-0">
-                                <button type="button" onClick={() => openEditCand(c)} className="rounded p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-700">
-                                  <Pencil size={11} />
-                                </button>
-                                <button type="button" onClick={() => handleDeleteCandidate(c)} className="rounded p-1 text-slate-400 hover:bg-rose-50 hover:text-rose-600">
-                                  <Trash2 size={11} />
-                                </button>
+                            <CardContent className="p-3 space-y-2 text-xs">
+                              <div className="flex items-start justify-between gap-1">
+                                <div className="font-semibold text-foreground leading-tight">{c.full_name}</div>
+                                <div className="flex items-center gap-0.5 shrink-0">
+                                  <Button
+                                    type="button"
+                                    variant="ghost"
+                                    size="icon"
+                                    className="h-6 w-6"
+                                    onClick={() => openEditCand(c)}
+                                  >
+                                    <Pencil size={11} />
+                                  </Button>
+                                  <Button
+                                    type="button"
+                                    variant="ghost"
+                                    size="icon"
+                                    className="h-6 w-6 text-destructive hover:text-destructive"
+                                    onClick={() => handleDeleteCandidate(c)}
+                                  >
+                                    <Trash2 size={11} />
+                                  </Button>
+                                </div>
                               </div>
-                            </div>
-                            <div className="text-[11px] text-slate-500 truncate">{c.job_title}</div>
-                            {c.interview_at && (
-                              <button
-                                type="button"
-                                onClick={() => openInterviewModal(c)}
-                                className="inline-flex items-center gap-1 rounded-md bg-amber-50 px-1.5 py-0.5 text-[10px] font-bold text-amber-800 hover:bg-amber-100"
-                              >
-                                <Clock size={10} /> {String(c.interview_at).replace('T', ' ')}
-                              </button>
-                            )}
-                            {Number(c.offered_salary || 0) > 0 && (c.stage === 'offer' || c.stage === 'hired') && (
-                              <button
-                                type="button"
-                                onClick={() => openOfferModal(c)}
-                                className="inline-flex items-center gap-1 rounded-md bg-purple-50 px-1.5 py-0.5 text-[10px] font-bold text-purple-800 hover:bg-purple-100"
-                              >
-                                Offer: Rp {Number(c.offered_salary).toLocaleString('id-ID')}
-                              </button>
-                            )}
-                            <div className="flex items-center justify-between text-[10px] text-slate-500">
-                              <span className="inline-flex items-center gap-0.5">
-                                <Star size={10} className="text-amber-500" /> {c.rating || '-'}/5
-                              </span>
-                              {c.resume_name && (
-                                <button type="button" onClick={() => viewResume(c)} className="inline-flex items-center gap-0.5 font-semibold text-blue-600 hover:underline">
-                                  <FileText size={10} /> CV
-                                </button>
-                              )}
-                              {c.offer_letter_name && (
-                                <button type="button" onClick={() => viewOfferLetter(c)} className="inline-flex items-center gap-0.5 font-semibold text-purple-600 hover:underline">
-                                  <FileText size={10} /> Offer PDF
-                                </button>
-                              )}
-                            </div>
-                            <div className="pt-1 flex items-center justify-between gap-1">
-                              <select
-                                disabled={c.stage === 'hired'}
-                                value={c.stage}
-                                onChange={(e) => moveStage(c.id, e.target.value)}
-                                className="w-full rounded-lg border border-slate-200 bg-white px-1.5 py-1 text-[10px] font-bold uppercase"
-                              >
-                                {STAGES.map((s) => <option key={s} value={s}>{s}</option>)}
-                              </select>
-                              {c.stage !== 'hired' && c.stage !== 'rejected' ? (
-                                <button
+
+                              <div className="text-[11px] text-muted-foreground truncate">{c.job_title}</div>
+
+                              {c.interview_at && (
+                                <Button
                                   type="button"
-                                  onClick={() => hireCandidate(c)}
-                                  className="shrink-0 rounded-lg bg-emerald-600 px-2 py-1 text-[10px] font-bold text-white hover:bg-emerald-700"
+                                  variant="secondary"
+                                  size="sm"
+                                  onClick={() => openInterviewModal(c)}
+                                  className="h-6 px-2 text-[10px] w-full justify-start"
                                 >
-                                  Hire
-                                </button>
-                              ) : c.stage === 'hired' ? (
-                                <button
+                                  <Clock size={10} />
+                                  <span className="truncate font-mono">{String(c.interview_at).replace('T', ' ')}</span>
+                                </Button>
+                              )}
+
+                              {Number(c.offered_salary || 0) > 0 && (c.stage === 'offer' || c.stage === 'hired') && (
+                                <Button
                                   type="button"
-                                  onClick={() => cancelHire(c)}
-                                  className="inline-flex shrink-0 items-center gap-1 rounded-lg border border-rose-200 bg-rose-50 px-2 py-1 text-[10px] font-bold text-rose-700 hover:bg-rose-100"
-                                  title={tr('Batalkan Rekrut', 'Cancel Hire')}
+                                  variant="secondary"
+                                  size="sm"
+                                  onClick={() => openOfferModal(c)}
+                                  className="h-6 px-2 text-[10px] w-full justify-start font-mono"
                                 >
-                                  <RotateCcw size={10} /> {tr('Batal', 'Cancel')}
-                                </button>
-                              ) : null}
-                            </div>
-                          </div>
+                                  Offer: Rp {Number(c.offered_salary).toLocaleString('id-ID')}
+                                </Button>
+                              )}
+
+                              <div className="flex items-center justify-between text-[10px] text-muted-foreground">
+                                <span className="inline-flex items-center gap-0.5">
+                                  <Star size={10} className="text-amber-500" /> {c.rating || '-'}/5
+                                </span>
+                                <div className="flex items-center gap-1.5">
+                                  {c.resume_name && (
+                                    <Button
+                                      type="button"
+                                      variant="link"
+                                      size="sm"
+                                      onClick={() => viewResume(c)}
+                                      className="h-auto p-0 text-[10px]"
+                                    >
+                                      <FileText size={10} /> CV
+                                    </Button>
+                                  )}
+                                  {c.offer_letter_name && (
+                                    <Button
+                                      type="button"
+                                      variant="link"
+                                      size="sm"
+                                      onClick={() => viewOfferLetter(c)}
+                                      className="h-auto p-0 text-[10px]"
+                                    >
+                                      <FileText size={10} /> Offer
+                                    </Button>
+                                  )}
+                                </div>
+                              </div>
+
+                              <div className="pt-1 flex items-center gap-1.5">
+                                <Select
+                                  disabled={c.stage === 'hired'}
+                                  value={c.stage}
+                                  onValueChange={(v) => moveStage(c.id, v)}
+                                >
+                                  <SelectTrigger className="h-7 px-2 text-[10px] uppercase font-semibold">
+                                    <SelectValue />
+                                  </SelectTrigger>
+                                  <SelectContent>
+                                    {STAGES.map((s) => (
+                                      <SelectItem key={s} value={s} className="text-xs uppercase">
+                                        {s}
+                                      </SelectItem>
+                                    ))}
+                                  </SelectContent>
+                                </Select>
+
+                                {c.stage !== 'hired' && c.stage !== 'rejected' ? (
+                                  <Button
+                                    type="button"
+                                    size="sm"
+                                    onClick={() => hireCandidate(c)}
+                                    className="h-7 px-2.5 text-[10px] shrink-0"
+                                  >
+                                    Hire
+                                  </Button>
+                                ) : c.stage === 'hired' ? (
+                                  <Button
+                                    type="button"
+                                    variant="destructive"
+                                    size="sm"
+                                    onClick={() => cancelHire(c)}
+                                    className="h-7 px-2 text-[10px] shrink-0"
+                                    title={tr('Batalkan Rekrut', 'Cancel Hire')}
+                                  >
+                                    <RotateCcw size={10} />
+                                  </Button>
+                                ) : null}
+                              </div>
+                            </CardContent>
+                          </Card>
                         ))
                       )}
                     </div>
@@ -900,61 +1069,89 @@ export const RecruitmentPage: React.FC = () => {
                   </TableHeader>
                   <TableBody>
                     {filteredCandidates.length === 0 ? (
-                      <TableRow><TableCell colSpan={6} className="p-8 text-center text-zinc-400">{tr('Belum ada kandidat.', 'No candidates yet.')}</TableCell></TableRow>
+                      <TableRow>
+                        <TableCell colSpan={6} className="p-8 text-center text-muted-foreground">
+                          {tr('Belum ada kandidat.', 'No candidates yet.')}
+                        </TableCell>
+                      </TableRow>
                     ) : (
                       filteredCandidates.map((c) => (
                         <TableRow key={c.id}>
                           <TableCell className="px-4">
-                            <div className="font-semibold text-zinc-900">{c.full_name}</div>
-                            {c.interview_notes && <div className="line-clamp-1 text-[11px] text-zinc-400">{c.interview_notes}</div>}
+                            <div className="font-semibold text-foreground">{c.full_name}</div>
+                            {c.interview_notes && (
+                              <div className="line-clamp-1 text-[11px] text-muted-foreground">{c.interview_notes}</div>
+                            )}
                           </TableCell>
-                          <TableCell className="px-4 text-zinc-600">{c.job_title}</TableCell>
-                          <TableCell className="px-4 text-zinc-500">{[c.email, c.phone].filter(Boolean).join(' · ') || '-'}</TableCell>
+                          <TableCell className="px-4 text-foreground/85">{c.job_title}</TableCell>
+                          <TableCell className="px-4 text-muted-foreground">
+                            {[c.email, c.phone].filter(Boolean).join(' · ') || '-'}
+                          </TableCell>
                           <TableCell className="px-4">
                             {c.resume_name ? (
-                              <Button type="button" size="sm" variant="outline" className="h-7 px-2 text-[11px] text-blue-700" onClick={() => viewResume(c)}>
-                                <FileText size={11} /> {c.resume_name}
+                              <Button type="button" size="sm" variant="outline" className="h-7 px-2 text-[11px]" onClick={() => viewResume(c)}>
+                                <FileText size={11} />
+                                <span className="max-w-[140px] truncate">{c.resume_name}</span>
                               </Button>
                             ) : (
-                              <span className="text-zinc-400">-</span>
+                              <span className="text-muted-foreground">-</span>
                             )}
                           </TableCell>
                           <TableCell className="px-4">
-                            <select
+                            <Select
                               disabled={c.stage === 'hired'}
                               value={c.stage}
-                              onChange={(e) => moveStage(c.id, e.target.value)}
-                              className="rounded-md border border-zinc-200 bg-white px-2 py-1 text-[11px] font-semibold uppercase"
+                              onValueChange={(v) => moveStage(c.id, v)}
                             >
-                              {STAGES.map((s) => <option key={s} value={s}>{s}</option>)}
-                            </select>
+                              <SelectTrigger className="w-[130px] h-8 text-xs uppercase font-semibold">
+                                <SelectValue />
+                              </SelectTrigger>
+                              <SelectContent>
+                                {STAGES.map((s) => (
+                                  <SelectItem key={s} value={s} className="text-xs uppercase">
+                                    {s}
+                                  </SelectItem>
+                                ))}
+                              </SelectContent>
+                            </Select>
                           </TableCell>
                           <TableCell className="px-4 text-right">
                             <div className="inline-flex items-center gap-1.5">
-                              <Button type="button" size="sm" variant="outline" className="h-7 w-7 p-0" onClick={() => openEditCand(c)} title={tr('Ubah', 'Edit')}>
+                              <Button
+                                type="button"
+                                size="icon"
+                                variant="outline"
+                                className="h-7 w-7"
+                                onClick={() => openEditCand(c)}
+                                title={tr('Ubah', 'Edit')}
+                              >
                                 <Pencil size={12} />
                               </Button>
-                              <Button type="button" size="sm" variant="outline" className="h-7 w-7 p-0 text-rose-600 hover:bg-rose-50" onClick={() => handleDeleteCandidate(c)} title={tr('Hapus', 'Delete')}>
+                              <Button
+                                type="button"
+                                size="icon"
+                                variant="outline"
+                                className="h-7 w-7 text-destructive hover:text-destructive"
+                                onClick={() => handleDeleteCandidate(c)}
+                                title={tr('Hapus', 'Delete')}
+                              >
                                 <Trash2 size={12} />
                               </Button>
                               {c.stage !== 'hired' && c.stage !== 'rejected' ? (
-                                <Button
-                                  type="button"
-                                  size="sm"
-                                  className="h-7 px-2.5 text-[11px] bg-emerald-600 hover:bg-emerald-700"
-                                  onClick={() => hireCandidate(c)}
-                                >
-                                  <CheckCircle2 size={12} /> {tr('Rekrut', 'Hire')}
+                                <Button type="button" size="sm" className="h-7 px-2.5 text-[11px]" onClick={() => hireCandidate(c)}>
+                                  <CheckCircle2 size={12} />
+                                  <span>{tr('Rekrut', 'Hire')}</span>
                                 </Button>
                               ) : c.stage === 'hired' ? (
                                 <Button
                                   type="button"
                                   size="sm"
-                                  variant="outline"
-                                  className="h-7 px-2.5 text-[11px] text-rose-700 border-rose-200 bg-rose-50 hover:bg-rose-100"
+                                  variant="destructive"
+                                  className="h-7 px-2.5 text-[11px]"
                                   onClick={() => cancelHire(c)}
                                 >
-                                  <RotateCcw size={11} /> {tr('Batalkan Rekrut', 'Cancel Hire')}
+                                  <RotateCcw size={11} />
+                                  <span>{tr('Batalkan Rekrut', 'Cancel Hire')}</span>
                                 </Button>
                               ) : null}
                             </div>
@@ -993,78 +1190,123 @@ export const RecruitmentPage: React.FC = () => {
 
           return (
             <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
-              <div className="lg:col-span-8 rounded-2xl border border-slate-200 bg-white p-4 space-y-3">
-                <div className="flex items-center justify-between">
-                  <h2 className="text-sm font-black text-slate-900">{monthLabel}</h2>
+              <Card className="lg:col-span-8">
+                <CardHeader className="flex-row items-center justify-between space-y-0 pb-3">
+                  <CardTitle className="text-sm font-semibold">{monthLabel}</CardTitle>
                   <div className="flex items-center gap-1">
-                    <button type="button" onClick={() => shiftMonth(-1)} className="rounded-lg border border-slate-200 p-1.5 hover:bg-slate-50"><ChevronLeft size={14} /></button>
-                    <button type="button" onClick={() => setCalendarMonth(new Date().toISOString().slice(0, 7))} className="rounded-lg border border-slate-200 px-2.5 py-1 text-xs font-bold hover:bg-slate-50">{tr('Hari Ini', 'Today')}</button>
-                    <button type="button" onClick={() => shiftMonth(1)} className="rounded-lg border border-slate-200 p-1.5 hover:bg-slate-50"><ChevronRight size={14} /></button>
+                    <Button type="button" variant="outline" size="icon" className="h-8 w-8" onClick={() => shiftMonth(-1)}>
+                      <ChevronLeft size={14} />
+                    </Button>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      className="h-8"
+                      onClick={() => setCalendarMonth(new Date().toISOString().slice(0, 7))}
+                    >
+                      {tr('Hari Ini', 'Today')}
+                    </Button>
+                    <Button type="button" variant="outline" size="icon" className="h-8 w-8" onClick={() => shiftMonth(1)}>
+                      <ChevronRight size={14} />
+                    </Button>
                   </div>
-                </div>
-                <div className="grid grid-cols-7 gap-1 text-center text-[10px] font-bold uppercase text-slate-400">
-                  {['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].map((d) => <div key={d} className="py-1">{d}</div>)}
-                </div>
-                <div className="grid grid-cols-7 gap-1">
-                  {cells.map((day, idx) => {
-                    if (!day) return <div key={`empty-${idx}`} className="min-h-[76px] rounded-xl bg-slate-50/50" />;
-                    const dateStr = `${calendarMonth}-${String(day).padStart(2, '0')}`;
-                    const dayItems = scheduled.filter((c) => String(c.interview_at).startsWith(dateStr));
-                    const isToday = dateStr === new Date().toISOString().slice(0, 10);
-                    return (
-                      <div key={dateStr} className={`min-h-[76px] rounded-xl border p-1.5 text-left ${isToday ? 'border-blue-400 bg-blue-50/40' : 'border-slate-200 bg-white'}`}>
-                        <div className={`text-[11px] font-bold ${isToday ? 'text-blue-700' : 'text-slate-500'}`}>{day}</div>
-                        <div className="mt-1 space-y-1">
-                          {dayItems.map((c) => (
-                            <button
-                              key={c.id}
-                              type="button"
-                              onClick={() => openInterviewModal(c)}
-                              className="w-full truncate rounded-md bg-amber-100 px-1.5 py-0.5 text-left text-[10px] font-bold text-amber-900 hover:bg-amber-200"
-                              title={`${String(c.interview_at).slice(11, 16)} · ${c.full_name} (${c.job_title})`}
-                            >
-                              {String(c.interview_at).slice(11, 16)} {c.full_name}
-                            </button>
-                          ))}
-                        </div>
-                      </div>
-                    );
-                  })}
-                </div>
-              </div>
-
-              <div className="lg:col-span-4 rounded-2xl border border-slate-200 bg-white p-4 space-y-3">
-                <h3 className="text-xs font-black uppercase tracking-wide text-slate-700">
-                  {tr('Agenda Interview', 'Scheduled Interviews')} ({scheduled.length})
-                </h3>
-                {scheduled.length === 0 ? (
-                  <p className="py-8 text-center text-xs text-slate-400">
-                    {tr('Pindahkan kandidat ke tahap "interview" untuk menjadwalkan.', 'Move any candidate to "interview" to schedule.')}
-                  </p>
-                ) : (
-                  <div className="space-y-2 max-h-[460px] overflow-y-auto">
-                    {scheduled.map((c) => (
-                      <div key={c.id} className="rounded-xl border border-slate-200 p-3 text-xs space-y-1">
-                        <div className="flex items-center justify-between gap-2">
-                          <span className="font-bold text-slate-900">{c.full_name}</span>
-                          <span className="rounded-full bg-amber-50 px-2 py-0.5 text-[10px] font-bold uppercase text-amber-700">
-                            {c.interview_type || 'online'}
-                          </span>
-                        </div>
-                        <div className="text-[11px] text-slate-500">{c.job_title}</div>
-                        <div className="font-semibold text-blue-700">{String(c.interview_at).replace('T', ' ')}</div>
-                        {c.interview_location && <div className="text-[11px] text-slate-600 truncate">{c.interview_location}</div>}
-                        {c.interviewer_name && <div className="text-[11px] text-slate-400">Interviewer: {c.interviewer_name}</div>}
-                        <div className="pt-1 flex justify-end">
-                          <button type="button" onClick={() => openInterviewModal(c)} className="text-[11px] font-bold text-blue-600 hover:underline">
-                            {tr('Ubah Jadwal', 'Reschedule')}
-                          </button>
-                        </div>
+                </CardHeader>
+                <CardContent className="space-y-2">
+                  <div className="grid grid-cols-7 gap-1 text-center text-[10px] font-semibold uppercase text-muted-foreground">
+                    {['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].map((d) => (
+                      <div key={d} className="py-1">
+                        {d}
                       </div>
                     ))}
                   </div>
-                )}
-              </div>
+                  <div className="grid grid-cols-7 gap-1">
+                    {cells.map((day, idx) => {
+                      if (!day) return <div key={`empty-${idx}`} className="min-h-[76px] rounded-lg bg-muted/30" />;
+                      const dateStr = `${calendarMonth}-${String(day).padStart(2, '0')}`;
+                      const dayItems = scheduled.filter((c) => String(c.interview_at).startsWith(dateStr));
+                      const isToday = dateStr === new Date().toISOString().slice(0, 10);
+                      return (
+                        <div
+                          key={dateStr}
+                          className={`min-h-[76px] rounded-lg border p-1.5 text-left ${
+                            isToday ? 'border-primary bg-primary/5' : 'border-border bg-card'
+                          }`}
+                        >
+                          <div className={`text-[11px] font-semibold ${isToday ? 'text-primary' : 'text-muted-foreground'}`}>
+                            {day}
+                          </div>
+                          <div className="mt-1 space-y-1">
+                            {dayItems.map((c) => (
+                              <Button
+                                key={c.id}
+                                type="button"
+                                variant="secondary"
+                                size="sm"
+                                onClick={() => openInterviewModal(c)}
+                                className="h-auto w-full justify-start truncate px-1.5 py-0.5 text-[10px]"
+                                title={`${String(c.interview_at).slice(11, 16)} · ${c.full_name} (${c.job_title})`}
+                              >
+                                <span className="truncate">
+                                  {String(c.interview_at).slice(11, 16)} {c.full_name}
+                                </span>
+                              </Button>
+                            ))}
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                </CardContent>
+              </Card>
+
+              <Card className="lg:col-span-4">
+                <CardHeader className="pb-3">
+                  <CardTitle className="text-xs uppercase tracking-wider text-muted-foreground">
+                    {tr('Agenda Interview', 'Scheduled Interviews')} ({scheduled.length})
+                  </CardTitle>
+                </CardHeader>
+                <CardContent>
+                  {scheduled.length === 0 ? (
+                    <p className="py-8 text-center text-xs text-muted-foreground">
+                      {tr('Pindahkan kandidat ke tahap "interview" untuk menjadwalkan.', 'Move any candidate to "interview" to schedule.')}
+                    </p>
+                  ) : (
+                    <div className="space-y-2.5 max-h-[460px] overflow-y-auto">
+                      {scheduled.map((c) => (
+                        <div key={c.id} className="rounded-xl border border-border bg-muted/20 p-3 text-xs space-y-1">
+                          <div className="flex items-center justify-between gap-2">
+                            <span className="font-semibold text-foreground">{c.full_name}</span>
+                            <Badge variant="warning" className="text-[10px] uppercase">
+                              {c.interview_type || 'online'}
+                            </Badge>
+                          </div>
+                          <div className="text-[11px] text-muted-foreground">{c.job_title}</div>
+                          <div className="font-mono font-semibold text-foreground">
+                            {String(c.interview_at).replace('T', ' ')}
+                          </div>
+                          {c.interview_location && (
+                            <div className="text-[11px] text-muted-foreground truncate">{c.interview_location}</div>
+                          )}
+                          {c.interviewer_name && (
+                            <div className="text-[11px] text-muted-foreground">Interviewer: {c.interviewer_name}</div>
+                          )}
+                          <div className="pt-1 flex justify-end">
+                            <Button
+                              type="button"
+                              variant="link"
+                              size="sm"
+                              className="h-auto p-0 text-[11px]"
+                              onClick={() => openInterviewModal(c)}
+                            >
+                              {tr('Ubah Jadwal', 'Reschedule')}
+                            </Button>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </CardContent>
+              </Card>
             </div>
           );
         })()
@@ -1072,406 +1314,663 @@ export const RecruitmentPage: React.FC = () => {
         /* Onboarding Tracker Tab */
         <div className="space-y-3">
           {hires.length === 0 ? (
-            <div className="rounded-2xl border border-dashed border-slate-300 bg-white p-10 text-center text-xs text-slate-500">
-              {tr('Belum ada karyawan baru dalam tracker onboarding. Klik "Hire" pada kandidat untuk memulai onboarding.', 'No new hires in onboarding tracker yet. Click "Hire" on a candidate to start.')}
-            </div>
+            <Card className="border-dashed">
+              <CardContent className="p-10 text-center text-xs text-muted-foreground">
+                {tr(
+                  'Belum ada karyawan baru dalam tracker onboarding. Klik "Hire" pada kandidat untuk memulai onboarding.',
+                  'No new hires in onboarding tracker yet. Click "Hire" on a candidate to start.'
+                )}
+              </CardContent>
+            </Card>
           ) : (
             hires.map((h) => {
               const doneCount = h.tasks.filter((t: any) => t.is_completed).length;
               const pct = h.tasks.length > 0 ? Math.round((doneCount / h.tasks.length) * 100) : 0;
               return (
-                <div key={h.employee_id} className="rounded-2xl border border-slate-200 bg-white p-4 space-y-3">
-                  <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
-                    <div>
-                      <div className="flex items-center gap-2">
-                        <span className="text-sm font-bold text-slate-900">{h.employee_name}</span>
-                        <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-bold text-slate-600">{h.nik}</span>
+                <Card key={h.employee_id}>
+                  <CardContent className="p-5 space-y-4">
+                    <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+                      <div>
+                        <div className="flex items-center gap-2">
+                          <span className="text-sm font-semibold text-foreground">{h.employee_name}</span>
+                          <Badge variant="secondary" className="font-mono text-[10px]">
+                            {h.nik}
+                          </Badge>
+                        </div>
+                        <div className="text-xs text-muted-foreground">
+                          {h.job_title} · Join Date: {h.join_date}
+                        </div>
                       </div>
-                      <div className="text-xs text-slate-500">{h.job_title} · Join Date: {h.join_date}</div>
-                    </div>
-                    <div className="flex items-center gap-2 text-xs">
-                      <div className="h-2 w-28 overflow-hidden rounded-full bg-slate-100">
-                        <div className="h-full bg-emerald-500 transition-all" style={{ width: `${pct}%` }} />
-                      </div>
-                      <span className="font-bold text-slate-700">{doneCount}/{h.tasks.length} ({pct}%)</span>
-                    </div>
-                  </div>
-                  <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-                    {h.tasks.map((t: any) => (
-                      <label
-                        key={t.id}
-                        className={`flex cursor-pointer items-center justify-between gap-2 rounded-xl border px-3 py-2 text-xs transition ${
-                          t.is_completed ? 'border-emerald-200 bg-emerald-50/50 text-slate-500 line-through' : 'border-slate-200 bg-white text-slate-800 hover:bg-slate-50'
-                        }`}
-                      >
-                        <span className="flex items-center gap-2">
-                          <input
-                            type="checkbox"
-                            checked={Boolean(t.is_completed)}
-                            onChange={() => toggleOnboardingTask(t.id)}
-                            className="h-4 w-4 rounded border-slate-300 text-emerald-600"
-                          />
-                          {t.title}
+                      <div className="flex items-center gap-2 text-xs">
+                        <div className="h-2 w-28 overflow-hidden rounded-full bg-muted">
+                          <div className="h-full bg-primary transition-all" style={{ width: `${pct}%` }} />
+                        </div>
+                        <span className="font-mono font-semibold text-foreground">
+                          {doneCount}/{h.tasks.length} ({pct}%)
                         </span>
-                        <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-bold text-slate-600">{t.owner_role}</span>
-                      </label>
-                    ))}
-                  </div>
-                </div>
+                      </div>
+                    </div>
+
+                    <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                      {h.tasks.map((t: any) => (
+                        <div
+                          key={t.id}
+                          className={`flex items-center justify-between gap-3 rounded-lg border px-3 py-2.5 text-xs transition-colors ${
+                            t.is_completed
+                              ? 'border-emerald-500/30 bg-emerald-500/10 text-muted-foreground'
+                              : 'border-border bg-card text-foreground'
+                          }`}
+                        >
+                          <div className="flex items-center gap-2.5 min-w-0">
+                            <Switch
+                              id={`onb-${t.id}`}
+                              checked={Boolean(t.is_completed)}
+                              onCheckedChange={() => toggleOnboardingTask(t.id)}
+                            />
+                            <Label
+                              htmlFor={`onb-${t.id}`}
+                              className={`cursor-pointer truncate ${t.is_completed ? 'line-through text-muted-foreground' : ''}`}
+                            >
+                              {t.title}
+                            </Label>
+                          </div>
+                          <Badge variant="outline" className="shrink-0 text-[10px]">
+                            {t.owner_role}
+                          </Badge>
+                        </div>
+                      ))}
+                    </div>
+                  </CardContent>
+                </Card>
               );
             })
           )}
         </div>
       )}
 
-      {showJob && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4">
-          <div className="flex max-h-[90vh] w-full max-w-2xl flex-col overflow-hidden rounded-3xl bg-white shadow-xl">
-            <div className="flex shrink-0 items-center justify-between border-b border-slate-100 px-6 py-4">
-              <div>
-                <h2 className="text-base font-black text-slate-900">
-                  {editingJobId ? tr('Ubah Lowongan Kerja', 'Edit Job Opening') : tr('Buat Lowongan Kerja Baru', 'Create Job Opening')}
-                </h2>
-                <p className="text-[11px] text-slate-500">
-                  {tr('Lowongan berstatus Open akan tampil otomatis di halaman karir publik (/careers).', 'Open positions are automatically published on the public careers portal (/careers).')}
-                </p>
-              </div>
-              <button type="button" onClick={() => setShowJob(false)}><X size={18} className="text-slate-400" /></button>
-            </div>
+      {/* 1. Job Create / Edit Dialog */}
+      <Dialog open={showJob} onOpenChange={setShowJob}>
+        <DialogContent className="max-w-4xl max-h-[90vh] p-0">
+          <DialogHeader>
+            <DialogTitle>
+              {editingJobId ? tr('Ubah Lowongan Kerja', 'Edit Job Opening') : tr('Buat Lowongan Kerja Baru', 'Create Job Opening')}
+            </DialogTitle>
+            <DialogDescription>
+              {tr(
+                'Lowongan berstatus Open akan tampil otomatis di halaman karir publik (/careers).',
+                'Open positions are automatically published on the public careers portal (/careers).'
+              )}
+            </DialogDescription>
+          </DialogHeader>
 
-            <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain p-6">
-
-            <form onSubmit={handleSaveJob} className="space-y-4 text-xs">
+          <form onSubmit={handleSaveJob} className="flex flex-col flex-1 overflow-hidden">
+            <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain p-6 space-y-5">
               {/* Section 1: Role & Placement */}
-              <div className="space-y-3 rounded-2xl border border-slate-200 bg-slate-50/60 p-3.5">
-                <div className="text-[11px] font-black uppercase tracking-wide text-slate-500">
+              <div className="space-y-3.5 rounded-xl border border-border bg-muted/30 p-4">
+                <div className="text-xs font-semibold text-foreground border-b border-border pb-2">
                   {tr('1. Posisi & Penempatan', '1. Role & Location')}
                 </div>
-                <div>
-                  <label className="mb-1 block font-semibold text-slate-700">{tr('Judul Posisi *', 'Job Title *')}</label>
-                  <input required value={jobTitle} onChange={(e) => setJobTitle(e.target.value)} placeholder="e.g. Senior Field Engineer, HR Generalist" className="w-full rounded-xl border border-slate-300 bg-white p-2.5" />
+                <div className="grid gap-1.5">
+                  <Label>{tr('Judul Posisi *', 'Job Title *')}</Label>
+                  <Input
+                    required
+                    value={jobTitle}
+                    onChange={(e) => setJobTitle(e.target.value)}
+                    placeholder="e.g. Senior Field Engineer, HR Generalist"
+                  />
                 </div>
-                <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-3">
-                  <div>
-                    <label className="mb-1 block font-semibold text-slate-700">{tr('Departemen', 'Department')}</label>
-                    <select value={jobDept} onChange={(e) => setJobDept(e.target.value)} className="w-full rounded-xl border border-slate-300 bg-white p-2.5">
-                      <option value="">{tr('Semua Departemen', 'Any Department')}</option>
-                      {departments.map((d) => <option key={d.id} value={d.id}>{d.name}</option>)}
-                    </select>
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+                  <div className="grid gap-1.5">
+                    <Label>{tr('Departemen', 'Department')}</Label>
+                    <Select
+                      value={jobDept || '__any__'}
+                      onValueChange={(v) => setJobDept(v === '__any__' ? '' : v)}
+                    >
+                      <SelectTrigger><SelectValue /></SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="__any__">{tr('Semua Departemen', 'Any Department')}</SelectItem>
+                        {departments.map((d) => (
+                          <SelectItem key={d.id} value={d.id}>{d.name}</SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
                   </div>
-                  <div>
-                    <label className="mb-1 block font-semibold text-slate-700">{tr('Lokasi / Cabang', 'Office / Branch')}</label>
-                    <select value={jobBranch} onChange={(e) => setJobBranch(e.target.value)} className="w-full rounded-xl border border-slate-300 bg-white p-2.5">
-                      <option value="">{tr('Semua Cabang', 'Any Branch')}</option>
-                      {branches.map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}
-                    </select>
+                  <div className="grid gap-1.5">
+                    <Label>{tr('Lokasi / Cabang', 'Office / Branch')}</Label>
+                    <Select
+                      value={jobBranch || '__any__'}
+                      onValueChange={(v) => setJobBranch(v === '__any__' ? '' : v)}
+                    >
+                      <SelectTrigger><SelectValue /></SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="__any__">{tr('Semua Cabang', 'Any Branch')}</SelectItem>
+                        {branches.map((b) => (
+                          <SelectItem key={b.id} value={b.id}>{b.name}</SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
                   </div>
-                  <div>
-                    <label className="mb-1 block font-semibold text-slate-700">{tr('Sistem Kerja', 'Work Arrangement')}</label>
-                    <select value={jobWorkMode} onChange={(e) => setJobWorkMode(e.target.value)} className="w-full rounded-xl border border-slate-300 bg-white p-2.5">
-                      <option value="onsite">{tr('On-site (Kantor)', 'On-site')}</option>
-                      <option value="hybrid">Hybrid</option>
-                      <option value="remote">Remote</option>
-                    </select>
+                  <div className="grid gap-1.5">
+                    <Label>{tr('Sistem Kerja', 'Work Arrangement')}</Label>
+                    <Select value={jobWorkMode} onValueChange={setJobWorkMode}>
+                      <SelectTrigger><SelectValue /></SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="onsite">{tr('On-site (Kantor)', 'On-site')}</SelectItem>
+                        <SelectItem value="hybrid">Hybrid</SelectItem>
+                        <SelectItem value="remote">Remote</SelectItem>
+                      </SelectContent>
+                    </Select>
                   </div>
                 </div>
               </div>
 
               {/* Section 2: Employment & Hiring Terms */}
-              <div className="space-y-3 rounded-2xl border border-slate-200 bg-slate-50/60 p-3.5">
-                <div className="text-[11px] font-black uppercase tracking-wide text-slate-500">
+              <div className="space-y-3.5 rounded-xl border border-border bg-muted/30 p-4">
+                <div className="text-xs font-semibold text-foreground border-b border-border pb-2">
                   {tr('2. Kontrak, Level & Kuota', '2. Employment & Hiring Terms')}
                 </div>
-                <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
-                  <div>
-                    <label className="mb-1 block font-semibold text-slate-700">{tr('Tipe Kontrak', 'Employment Type')}</label>
-                    <select value={jobType} onChange={(e) => setJobType(e.target.value)} className="w-full rounded-xl border border-slate-300 bg-white p-2.5">
-                      <option value="PKWTT">PKWTT (Permanent)</option>
-                      <option value="PKWT">PKWT (Contract)</option>
-                      <option value="probation">Probation</option>
-                      <option value="intern">Internship</option>
-                    </select>
+                <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+                  <div className="grid gap-1.5">
+                    <Label>{tr('Tipe Kontrak', 'Employment Type')}</Label>
+                    <Select value={jobType} onValueChange={setJobType}>
+                      <SelectTrigger><SelectValue /></SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="PKWTT">PKWTT (Permanent)</SelectItem>
+                        <SelectItem value="PKWT">PKWT (Contract)</SelectItem>
+                        <SelectItem value="probation">Probation</SelectItem>
+                        <SelectItem value="intern">Internship</SelectItem>
+                      </SelectContent>
+                    </Select>
                   </div>
-                  <div>
-                    <label className="mb-1 block font-semibold text-slate-700">{tr('Level Pengalaman', 'Experience Level')}</label>
-                    <select value={jobExpLevel} onChange={(e) => setJobExpLevel(e.target.value)} className="w-full rounded-xl border border-slate-300 bg-white p-2.5">
-                      <option value="entry">Entry / Fresh Grad</option>
-                      <option value="junior">Junior (1-2 yrs)</option>
-                      <option value="mid">Mid-Level (3-5 yrs)</option>
-                      <option value="senior">Senior (5+ yrs)</option>
-                      <option value="lead">Lead / Manager</option>
-                    </select>
+                  <div className="grid gap-1.5">
+                    <Label>{tr('Level Pengalaman', 'Experience Level')}</Label>
+                    <Select value={jobExpLevel} onValueChange={setJobExpLevel}>
+                      <SelectTrigger><SelectValue /></SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="entry">Entry / Fresh Grad</SelectItem>
+                        <SelectItem value="junior">Junior (1-2 yrs)</SelectItem>
+                        <SelectItem value="mid">Mid-Level (3-5 yrs)</SelectItem>
+                        <SelectItem value="senior">Senior (5+ yrs)</SelectItem>
+                        <SelectItem value="lead">Lead / Manager</SelectItem>
+                      </SelectContent>
+                    </Select>
                   </div>
-                  <div>
-                    <label className="mb-1 block font-semibold text-slate-700">{tr('Kebutuhan (Orang)', 'Headcount')}</label>
-                    <input type="number" min={1} value={jobHeadcount} onChange={(e) => setJobHeadcount(e.target.value)} className="w-full rounded-xl border border-slate-300 bg-white p-2.5" />
+                  <div className="grid gap-1.5">
+                    <Label>{tr('Kebutuhan (Orang)', 'Headcount')}</Label>
+                    <Input type="number" min={1} value={jobHeadcount} onChange={(e) => setJobHeadcount(e.target.value)} />
                   </div>
-                  <div>
-                    <label className="mb-1 block font-semibold text-slate-700">{tr('Status Lowongan', 'Status')}</label>
-                    <select value={jobStatus} onChange={(e) => setJobStatus(e.target.value)} className="w-full rounded-xl border border-slate-300 bg-white p-2.5">
-                      <option value="open">Open (Published)</option>
-                      <option value="paused">Paused (Hidden)</option>
-                      <option value="closed">Closed</option>
-                    </select>
-                  </div>
-                </div>
-                <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-3">
-                  <div>
-                    <label className="mb-1 block font-semibold text-slate-700">{tr('Gaji Minimum (IDR/bln)', 'Min Salary (IDR/mo)')}</label>
-                    <input type="number" min={0} step={100000} value={jobSalaryMin} onChange={(e) => setJobSalaryMin(e.target.value)} placeholder="e.g. 7000000" className="w-full rounded-xl border border-slate-300 bg-white p-2.5" />
-                  </div>
-                  <div>
-                    <label className="mb-1 block font-semibold text-slate-700">{tr('Gaji Maksimum (IDR/bln)', 'Max Salary (IDR/mo)')}</label>
-                    <input type="number" min={0} step={100000} value={jobSalaryMax} onChange={(e) => setJobSalaryMax(e.target.value)} placeholder="e.g. 12000000" className="w-full rounded-xl border border-slate-300 bg-white p-2.5" />
-                  </div>
-                  <div>
-                    <label className="mb-1 block font-semibold text-slate-700">{tr('Batas Lamaran', 'Closing Date')}</label>
-                    <input type="date" value={jobClosingDate} onChange={(e) => setJobClosingDate(e.target.value)} className="w-full rounded-xl border border-slate-300 bg-white p-2.5" />
+                  <div className="grid gap-1.5">
+                    <Label>{tr('Status Lowongan', 'Status')}</Label>
+                    <Select value={jobStatus} onValueChange={setJobStatus}>
+                      <SelectTrigger><SelectValue /></SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="open">Open (Published)</SelectItem>
+                        <SelectItem value="paused">Paused (Hidden)</SelectItem>
+                        <SelectItem value="closed">Closed</SelectItem>
+                      </SelectContent>
+                    </Select>
                   </div>
                 </div>
-                <label className="flex items-center gap-2 text-slate-700">
-                  <input type="checkbox" checked={jobShowSalary} onChange={(e) => setJobShowSalary(e.target.checked)} className="h-4 w-4 rounded border-slate-300" />
-                  {tr('Tampilkan kisaran gaji di halaman karir publik', 'Display salary range on Public Careers page')}
-                </label>
+
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+                  <div className="grid gap-1.5">
+                    <Label>{tr('Gaji Minimum (IDR/bln)', 'Min Salary (IDR/mo)')}</Label>
+                    <Input
+                      type="number"
+                      min={0}
+                      step={100000}
+                      value={jobSalaryMin}
+                      onChange={(e) => setJobSalaryMin(e.target.value)}
+                      placeholder="e.g. 7000000"
+                      className="font-mono"
+                    />
+                  </div>
+                  <div className="grid gap-1.5">
+                    <Label>{tr('Gaji Maksimum (IDR/bln)', 'Max Salary (IDR/mo)')}</Label>
+                    <Input
+                      type="number"
+                      min={0}
+                      step={100000}
+                      value={jobSalaryMax}
+                      onChange={(e) => setJobSalaryMax(e.target.value)}
+                      placeholder="e.g. 12000000"
+                      className="font-mono"
+                    />
+                  </div>
+                  <div className="grid gap-1.5">
+                    <Label>{tr('Batas Lamaran', 'Closing Date')}</Label>
+                    <DatePicker
+                      value={jobClosingDate}
+                      onChange={setJobClosingDate}
+                      placeholder={tr('Pilih tanggal', 'Pick date')}
+                    />
+                  </div>
+                </div>
+
+                <div className="flex items-center justify-between gap-3 pt-1">
+                  <Label htmlFor="job-show-salary" className="cursor-pointer">
+                    {tr('Tampilkan kisaran gaji di halaman karir publik', 'Display salary range on Public Careers page')}
+                  </Label>
+                  <Switch
+                    id="job-show-salary"
+                    checked={jobShowSalary}
+                    onCheckedChange={setJobShowSalary}
+                  />
+                </div>
               </div>
 
               {/* Section 3: Description & Requirements */}
-              <div className="space-y-3">
-                <div>
-                  <label className="mb-1 block font-semibold text-slate-700">
-                    {tr('Deskripsi Pekerjaan & Tanggung Jawab (1 poin per baris)', 'Job Description & Responsibilities (one bullet per line)')}
-                  </label>
-                  <textarea
-                    rows={4}
+              <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+                <div className="grid gap-1.5">
+                  <Label>
+                    {tr(
+                      'Deskripsi Pekerjaan & Tanggung Jawab (1 poin per baris)',
+                      'Job Description & Responsibilities (one bullet per line)'
+                    )}
+                  </Label>
+                  <Textarea
+                    rows={5}
                     value={jobDesc}
                     onChange={(e) => setJobDesc(e.target.value)}
-                    placeholder={tr('- Mengelola operasional harian tim\n- Menyusun laporan mingguan ke manajer', '- Manage daily team operations\n- Prepare weekly reports for management')}
-                    className="w-full rounded-xl border border-slate-300 p-2.5"
+                    placeholder={tr(
+                      '- Mengelola operasional harian tim\n- Menyusun laporan mingguan ke manajer',
+                      '- Manage daily team operations\n- Prepare weekly reports for management'
+                    )}
                   />
                 </div>
-                <div>
-                  <label className="mb-1 block font-semibold text-slate-700">
+                <div className="grid gap-1.5">
+                  <Label>
                     {tr('Kualifikasi & Persyaratan (1 poin per baris)', 'Qualifications & Requirements (one bullet per line)')}
-                  </label>
-                  <textarea
-                    rows={4}
+                  </Label>
+                  <Textarea
+                    rows={5}
                     value={jobRequirements}
                     onChange={(e) => setJobRequirements(e.target.value)}
-                    placeholder={tr('- Pendidikan min. S1 jurusan terkait\n- Pengalaman minimal 2 tahun', '- Bachelor degree in relevant field\n- Minimum 2 years of experience')}
-                    className="w-full rounded-xl border border-slate-300 p-2.5"
+                    placeholder={tr(
+                      '- Pendidikan min. S1 jurusan terkait\n- Pengalaman minimal 2 tahun',
+                      '- Bachelor degree in relevant field\n- Minimum 2 years of experience'
+                    )}
                   />
                 </div>
               </div>
-
-              <div className="flex justify-end gap-2 border-t border-slate-100 pt-3">
-                <button type="button" onClick={() => setShowJob(false)} className="rounded-xl border border-slate-200 px-4 py-2 font-bold text-slate-600">{tr('Batal', 'Cancel')}</button>
-                <button type="submit" className="rounded-xl bg-slate-900 px-5 py-2 font-bold text-white hover:bg-slate-800">{tr('Simpan Lowongan', 'Save Job Opening')}</button>
-              </div>
-            </form>
             </div>
-          </div>
-        </div>
-      )}
 
-      {showCand && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4">
-          <div className="w-full max-w-md rounded-3xl bg-white p-5 shadow-xl">
-            <div className="mb-3 flex items-center justify-between border-b border-slate-100 pb-3">
-              <h2 className="text-base font-black text-slate-900">
-                {editingCandId ? tr('Ubah Kandidat', 'Edit Candidate') : tr('Tambah Kandidat', 'Add Candidate')}
-              </h2>
-              <button type="button" onClick={() => setShowCand(false)}><X size={18} className="text-slate-400" /></button>
-            </div>
-            <form onSubmit={handleSaveCandidate} className="space-y-3 text-xs">
+            <DialogFooter className="bg-muted/30 shrink-0">
+              <Button type="button" variant="outline" onClick={() => setShowJob(false)}>
+                {tr('Batal', 'Cancel')}
+              </Button>
+              <Button type="submit">{tr('Simpan Lowongan', 'Save Job Opening')}</Button>
+            </DialogFooter>
+          </form>
+        </DialogContent>
+      </Dialog>
+
+      {/* 2. Candidate Create / Edit Dialog */}
+      <Dialog open={showCand} onOpenChange={setShowCand}>
+        <DialogContent className="max-w-md p-0">
+          <DialogHeader>
+            <DialogTitle>
+              {editingCandId ? tr('Ubah Kandidat', 'Edit Candidate') : tr('Tambah Kandidat', 'Add Candidate')}
+            </DialogTitle>
+          </DialogHeader>
+
+          <form onSubmit={handleSaveCandidate} className="flex flex-col flex-1 overflow-hidden">
+            <div className="p-6 space-y-3.5 overflow-y-auto">
               {!editingCandId && (
-                <select value={candJob} onChange={(e) => setCandJob(e.target.value)} className="w-full rounded-xl border border-slate-300 bg-white p-2.5">
-                  {jobs.map((j) => <option key={j.id} value={j.id}>{j.title}</option>)}
-                </select>
+                <div className="grid gap-1.5">
+                  <Label>{tr('Posisi Lowongan', 'Job Opening')}</Label>
+                  <Select value={candJob} onValueChange={setCandJob}>
+                    <SelectTrigger><SelectValue /></SelectTrigger>
+                    <SelectContent>
+                      {jobs.map((j) => (
+                        <SelectItem key={j.id} value={j.id}>{j.title}</SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </div>
               )}
-              <input required value={candName} onChange={(e) => setCandName(e.target.value)} placeholder={tr('Nama Lengkap', 'Full Name')} className="w-full rounded-xl border border-slate-300 p-2.5" />
-              <div className="grid grid-cols-2 gap-2">
-                <input type="email" value={candEmail} onChange={(e) => setCandEmail(e.target.value)} placeholder="Email" className="rounded-xl border border-slate-300 p-2.5" />
-                <input value={candPhone} onChange={(e) => setCandPhone(e.target.value)} placeholder="Phone" className="rounded-xl border border-slate-300 p-2.5" />
-              </div>
-              <div className="grid grid-cols-2 gap-2">
-                <input type="number" value={candSalary} onChange={(e) => setCandSalary(e.target.value)} placeholder="Offered Salary" className="rounded-xl border border-slate-300 p-2.5" />
-                <select value={candRating} onChange={(e) => setCandRating(e.target.value)} className="rounded-xl border border-slate-300 bg-white p-2.5">
-                  <option value="0">Rating: -</option>
-                  <option value="1">Rating: 1/5</option>
-                  <option value="2">Rating: 2/5</option>
-                  <option value="3">Rating: 3/5</option>
-                  <option value="4">Rating: 4/5</option>
-                  <option value="5">Rating: 5/5</option>
-                </select>
-              </div>
-              <textarea rows={3} value={candNotes} onChange={(e) => setCandNotes(e.target.value)} placeholder={tr('Catatan wawancara...', 'Interview notes...')} className="w-full rounded-xl border border-slate-300 p-2.5" />
-              <label className="flex cursor-pointer items-center justify-between rounded-xl border border-dashed border-slate-300 px-3 py-2.5 text-slate-600 hover:bg-slate-50">
-                <span className="flex items-center gap-2">
-                  <Upload size={14} className="text-slate-400" />
-                  {candResumeFile ? candResumeFile.name : tr('Unggah CV / Resume (PDF/DOC)', 'Upload CV / Resume (PDF/DOC)')}
-                </span>
-                <input
-                  type="file"
-                  accept=".pdf,.doc,.docx,image/*"
-                  className="hidden"
-                  onChange={(e) => setCandResumeFile(e.target.files?.[0] || null)}
+
+              <div className="grid gap-1.5">
+                <Label>{tr('Nama Lengkap *', 'Full Name *')}</Label>
+                <Input
+                  required
+                  value={candName}
+                  onChange={(e) => setCandName(e.target.value)}
+                  placeholder={tr('Nama Lengkap', 'Full Name')}
                 />
-              </label>
-              <div className="flex justify-end gap-2 pt-2">
-                <button type="button" onClick={() => setShowCand(false)} className="rounded-xl border border-slate-200 px-4 py-2 font-bold text-slate-600">{tr('Batal', 'Cancel')}</button>
-                <button type="submit" className="rounded-xl bg-slate-900 px-5 py-2 font-bold text-white">{tr('Simpan', 'Save')}</button>
               </div>
-            </form>
-          </div>
-        </div>
-      )}
-      {interviewCand && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4">
-          <div className="w-full max-w-md rounded-3xl bg-white p-5 shadow-xl">
-            <div className="mb-3 flex items-center justify-between border-b border-slate-100 pb-3">
-              <div>
-                <h2 className="text-base font-black text-slate-900">{tr('Jadwalkan Interview', 'Schedule Interview')}</h2>
-                <p className="text-xs font-semibold text-blue-600">{interviewCand.full_name} · {interviewCand.job_title}</p>
-              </div>
-              <button type="button" onClick={() => setInterviewCand(null)}><X size={18} className="text-slate-400" /></button>
-            </div>
-            <form onSubmit={handleSaveInterview} className="space-y-3 text-xs">
-              <div className="grid grid-cols-2 gap-2">
-                <div>
-                  <label className="mb-1 block font-semibold text-slate-700">{tr('Tanggal & Jam *', 'Date & Time *')}</label>
-                  <input required type="datetime-local" value={intDateTime} onChange={(e) => setIntDateTime(e.target.value)} className="w-full rounded-xl border border-slate-300 p-2.5" />
-                </div>
-                <div>
-                  <label className="mb-1 block font-semibold text-slate-700">{tr('Format', 'Format')}</label>
-                  <select value={intType} onChange={(e) => setIntType(e.target.value)} className="w-full rounded-xl border border-slate-300 bg-white p-2.5">
-                    <option value="online">Online / Video Call</option>
-                    <option value="onsite">On-site (Office)</option>
-                  </select>
-                </div>
-              </div>
-              <div>
-                <label className="mb-1 block font-semibold text-slate-700">{tr('Link Meeting / Lokasi Kantor', 'Meeting Link / Office Location')}</label>
-                <input value={intLocation} onChange={(e) => setIntLocation(e.target.value)} placeholder={intType === 'online' ? 'https://meet.google.com/...' : 'Batam Office - Meeting Room 1'} className="w-full rounded-xl border border-slate-300 p-2.5" />
-              </div>
-              <div>
-                <label className="mb-1 block font-semibold text-slate-700">{tr('Pewawancara (Interviewer)', 'Interviewer')}</label>
-                <input value={intInterviewer} onChange={(e) => setIntInterviewer(e.target.value)} placeholder="e.g. Siti Rahmawati (HR) & Tech Lead" className="w-full rounded-xl border border-slate-300 p-2.5" />
-              </div>
-              <div>
-                <label className="mb-1 block font-semibold text-slate-700">{tr('Catatan', 'Notes')}</label>
-                <textarea rows={2} value={intNotes} onChange={(e) => setIntNotes(e.target.value)} placeholder={tr('Topik wawancara atau catatan...', 'Interview topics or notes...')} className="w-full rounded-xl border border-slate-300 p-2.5" />
-              </div>
-              <label className="flex items-center gap-2 text-slate-700">
-                <input type="checkbox" checked={intSendEmail} disabled={!interviewCand.email} onChange={(e) => setIntSendEmail(e.target.checked)} className="h-4 w-4 rounded border-slate-300" />
-                {interviewCand.email
-                  ? tr(`Kirim undangan email ke ${interviewCand.email}`, `Send email invitation to ${interviewCand.email}`)
-                  : tr('Kandidat tidak memiliki alamat email', 'Candidate has no email address')}
-              </label>
-              <div className="flex justify-end gap-2 pt-2">
-                <button type="button" onClick={() => setInterviewCand(null)} className="rounded-xl border border-slate-200 px-4 py-2 font-bold text-slate-600">{tr('Batal', 'Cancel')}</button>
-                <button type="submit" className="rounded-xl bg-blue-600 px-5 py-2 font-bold text-white hover:bg-blue-700">{tr('Simpan & Kirim', 'Save & Notify')}</button>
-              </div>
-            </form>
-          </div>
-        </div>
-      )}
 
-      {offerCand && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4">
-          <div className="flex max-h-[92vh] w-full max-w-lg flex-col overflow-hidden rounded-3xl bg-white shadow-xl">
-            <div className="flex shrink-0 items-center justify-between border-b border-slate-100 px-5 py-4">
-              <div>
-                <h2 className="text-base font-black text-slate-900">{tr('Buat & Kirim Offer Letter', 'Create & Send Offer Letter')}</h2>
-                <p className="text-xs font-semibold text-purple-600">{offerCand.full_name} · {offerCand.job_title}</p>
-              </div>
-              <button type="button" onClick={() => setOfferCand(null)}><X size={18} className="text-slate-400" /></button>
-            </div>
-            <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain p-5">
-            <form onSubmit={handleSaveOffer} className="space-y-3 text-xs">
-              <div className="grid grid-cols-2 gap-2">
-                <div>
-                  <label className="mb-1 block font-semibold text-slate-700">{tr('No. Perjanjian *', 'Agreement No. *')}</label>
-                  <input required value={offerAgreementNo} onChange={(e) => setOfferAgreementNo(e.target.value)} className="w-full rounded-xl border border-slate-300 p-2.5 font-mono" />
+              <div className="grid grid-cols-2 gap-3">
+                <div className="grid gap-1.5">
+                  <Label>Email</Label>
+                  <Input type="email" value={candEmail} onChange={(e) => setCandEmail(e.target.value)} placeholder="Email" />
                 </div>
-                <div>
-                  <label className="mb-1 block font-semibold text-slate-700">{tr('No. KTP / Paspor / IC', 'IC / Passport / KTP No.')}</label>
-                  <input value={offerIcNumber} onChange={(e) => setOfferIcNumber(e.target.value)} placeholder="e.g. E0747602" className="w-full rounded-xl border border-slate-300 p-2.5" />
+                <div className="grid gap-1.5">
+                  <Label>{tr('No. HP', 'Phone')}</Label>
+                  <Input value={candPhone} onChange={(e) => setCandPhone(e.target.value)} placeholder="Phone" />
                 </div>
               </div>
-              <div>
-                <label className="mb-1 block font-semibold text-slate-700">{tr('Alamat Kandidat', 'Candidate Address')}</label>
-                <input value={offerAddress} onChange={(e) => setOfferAddress(e.target.value)} placeholder="e.g. Batam Center, Batam" className="w-full rounded-xl border border-slate-300 p-2.5" />
+
+              <div className="grid grid-cols-2 gap-3">
+                <div className="grid gap-1.5">
+                  <Label>{tr('Gaji Ditawarkan', 'Offered Salary')}</Label>
+                  <Input
+                    type="number"
+                    value={candSalary}
+                    onChange={(e) => setCandSalary(e.target.value)}
+                    placeholder="0"
+                    className="font-mono"
+                  />
+                </div>
+                <div className="grid gap-1.5">
+                  <Label>Rating</Label>
+                  <Select value={candRating} onValueChange={setCandRating}>
+                    <SelectTrigger><SelectValue /></SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="0">Rating: -</SelectItem>
+                      <SelectItem value="1">Rating: 1/5</SelectItem>
+                      <SelectItem value="2">Rating: 2/5</SelectItem>
+                      <SelectItem value="3">Rating: 3/5</SelectItem>
+                      <SelectItem value="4">Rating: 4/5</SelectItem>
+                      <SelectItem value="5">Rating: 5/5</SelectItem>
+                    </SelectContent>
+                  </Select>
+                </div>
               </div>
-              <div className="grid grid-cols-2 gap-2">
-                <div>
-                  <label className="mb-1 block font-semibold text-slate-700">{tr('Gaji Bulanan (IDR) *', 'Monthly Salary (IDR) *')}</label>
-                  <input required type="number" min={0} step={100000} value={offerSalary} onChange={(e) => setOfferSalary(e.target.value)} placeholder="e.g. 6000000" className="w-full rounded-xl border border-slate-300 p-2.5" />
-                </div>
-                <div>
-                  <label className="mb-1 block font-semibold text-slate-700">{tr('Tanggal Mulai Kerja *', 'Start Date *')}</label>
-                  <input required type="date" value={offerStartDate} onChange={(e) => setOfferStartDate(e.target.value)} className="w-full rounded-xl border border-slate-300 p-2.5" />
-                </div>
+
+              <div className="grid gap-1.5">
+                <Label>{tr('Catatan Wawancara', 'Interview Notes')}</Label>
+                <Textarea
+                  rows={3}
+                  value={candNotes}
+                  onChange={(e) => setCandNotes(e.target.value)}
+                  placeholder={tr('Catatan wawancara...', 'Interview notes...')}
+                />
               </div>
-              <div className="grid grid-cols-2 gap-2">
-                <div>
-                  <label className="mb-1 block font-semibold text-slate-700">{tr('Jam Kerja Resmi', 'Official Working Hours')}</label>
-                  <input value={offerWorkingHours} onChange={(e) => setOfferWorkingHours(e.target.value)} className="w-full rounded-xl border border-slate-300 p-2.5" />
-                </div>
-                <div>
-                  <label className="mb-1 block font-semibold text-slate-700">{tr('Berlaku Hingga', 'Offer Valid Until')}</label>
-                  <input type="date" value={offerExpiresAt} onChange={(e) => setOfferExpiresAt(e.target.value)} className="w-full rounded-xl border border-slate-300 p-2.5" />
-                </div>
-              </div>
-              <div>
-                <label className="mb-1 block font-semibold text-slate-700">{tr('Tunjangan / Catatan Tambahan', 'Additional Benefits / Notes')}</label>
-                <textarea rows={2} value={offerNotes} onChange={(e) => setOfferNotes(e.target.value)} placeholder={tr('Opsional: tunjangan khusus atau catatan...', 'Optional: special allowances or notes...')} className="w-full rounded-xl border border-slate-300 p-2.5" />
-              </div>
-              <div className="rounded-2xl border border-slate-200 bg-slate-50 p-3 space-y-2">
-                <div className="flex items-center justify-between">
-                  <span className="font-bold text-slate-700">{tr('Lampiran Surat Offer Letter (PDF)', 'Offer Letter PDF Attachment')}</span>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      const doc = generateOfferPdfBlob(offerCand);
-                      window.open(doc.output('bloburl'), '_blank');
-                    }}
-                    className="inline-flex items-center gap-1 rounded-lg border border-purple-200 bg-white px-2.5 py-1 text-[11px] font-bold text-purple-700 hover:bg-purple-50"
-                  >
-                    <FileText size={11} /> {tr('Pratinjau PDF', 'Preview PDF')}
-                  </button>
-                </div>
-                <label className="flex cursor-pointer items-center justify-between rounded-xl border border-dashed border-slate-300 bg-white px-3 py-2 text-slate-600 hover:bg-slate-50">
-                  <span className="flex items-center gap-2 truncate">
-                    <Upload size={13} className="shrink-0 text-slate-400" />
+
+              <div className="grid gap-1.5">
+                <Label>{tr('CV / Resume', 'CV / Resume')}</Label>
+                <Button variant="outline" asChild className="w-full justify-start border-dashed font-normal text-muted-foreground">
+                  <label className="cursor-pointer">
+                    <Upload size={14} />
                     <span className="truncate">
-                      {offerCustomFile
-                        ? offerCustomFile.name
-                        : tr('Otomatis dibuat dari template (atau klik untuk unggah PDF sendiri)', 'Auto-generated from template (or click to upload custom PDF)')}
+                      {candResumeFile ? candResumeFile.name : tr('Unggah CV / Resume (PDF/DOC)', 'Upload CV / Resume (PDF/DOC)')}
                     </span>
-                  </span>
-                  <input type="file" accept=".pdf" className="hidden" onChange={(e) => setOfferCustomFile(e.target.files?.[0] || null)} />
-                </label>
+                    <input
+                      type="file"
+                      accept=".pdf,.doc,.docx,image/*"
+                      className="hidden"
+                      onChange={(e) => setCandResumeFile(e.target.files?.[0] || null)}
+                    />
+                  </label>
+                </Button>
               </div>
-              <label className="flex items-center gap-2 text-slate-700">
-                <input type="checkbox" checked={offerSendEmail} disabled={!offerCand.email} onChange={(e) => setOfferSendEmail(e.target.checked)} className="h-4 w-4 rounded border-slate-300" />
-                {offerCand.email
-                  ? tr(`Kirim Offer Letter ke ${offerCand.email}`, `Send Offer Letter to ${offerCand.email}`)
-                  : tr('Kandidat tidak memiliki alamat email', 'Candidate has no email address')}
-              </label>
-              <div className="flex justify-end gap-2 pt-2">
-                <button type="button" onClick={() => setOfferCand(null)} className="rounded-xl border border-slate-200 px-4 py-2 font-bold text-slate-600">{tr('Batal', 'Cancel')}</button>
-                <button type="submit" className="rounded-xl bg-purple-600 px-5 py-2 font-bold text-white hover:bg-purple-700">{tr('Simpan & Kirim', 'Save & Send Offer')}</button>
-              </div>
-            </form>
             </div>
-          </div>
-        </div>
-      )}
 
+            <DialogFooter className="bg-muted/30">
+              <Button type="button" variant="outline" onClick={() => setShowCand(false)}>
+                {tr('Batal', 'Cancel')}
+              </Button>
+              <Button type="submit">{tr('Simpan', 'Save')}</Button>
+            </DialogFooter>
+          </form>
+        </DialogContent>
+      </Dialog>
+
+      {/* 3. Interview Schedule Dialog */}
+      <Dialog open={Boolean(interviewCand)} onOpenChange={(open) => !open && setInterviewCand(null)}>
+        <DialogContent className="max-w-md p-0">
+          {interviewCand && (
+            <>
+              <DialogHeader>
+                <DialogTitle>{tr('Jadwalkan Interview', 'Schedule Interview')}</DialogTitle>
+                <DialogDescription>
+                  {interviewCand.full_name} · {interviewCand.job_title}
+                </DialogDescription>
+              </DialogHeader>
+
+              <form onSubmit={handleSaveInterview} className="flex flex-col flex-1 overflow-hidden">
+                <div className="p-6 space-y-3.5 overflow-y-auto">
+                  <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                    <div className="grid gap-1.5">
+                      <Label>{tr('Tanggal & Jam *', 'Date & Time *')}</Label>
+                      <Input
+                        required
+                        type="datetime-local"
+                        value={intDateTime}
+                        onChange={(e) => setIntDateTime(e.target.value)}
+                      />
+                    </div>
+                    <div className="grid gap-1.5">
+                      <Label>{tr('Format', 'Format')}</Label>
+                      <Select value={intType} onValueChange={setIntType}>
+                        <SelectTrigger><SelectValue /></SelectTrigger>
+                        <SelectContent>
+                          <SelectItem value="online">Online / Video Call</SelectItem>
+                          <SelectItem value="onsite">On-site (Office)</SelectItem>
+                        </SelectContent>
+                      </Select>
+                    </div>
+                  </div>
+
+                  <div className="grid gap-1.5">
+                    <Label>{tr('Link Meeting / Lokasi Kantor', 'Meeting Link / Office Location')}</Label>
+                    <Input
+                      value={intLocation}
+                      onChange={(e) => setIntLocation(e.target.value)}
+                      placeholder={intType === 'online' ? 'https://meet.google.com/...' : 'Batam Office - Meeting Room 1'}
+                    />
+                  </div>
+
+                  <div className="grid gap-1.5">
+                    <Label>{tr('Pewawancara (Interviewer)', 'Interviewer')}</Label>
+                    <Input
+                      value={intInterviewer}
+                      onChange={(e) => setIntInterviewer(e.target.value)}
+                      placeholder="e.g. Siti Rahmawati (HR) & Tech Lead"
+                    />
+                  </div>
+
+                  <div className="grid gap-1.5">
+                    <Label>{tr('Catatan', 'Notes')}</Label>
+                    <Textarea
+                      rows={2}
+                      value={intNotes}
+                      onChange={(e) => setIntNotes(e.target.value)}
+                      placeholder={tr('Topik wawancara atau catatan...', 'Interview topics or notes...')}
+                    />
+                  </div>
+
+                  <div className="flex items-center justify-between gap-3 pt-1">
+                    <Label htmlFor="int-send-email" className="cursor-pointer text-xs leading-snug">
+                      {interviewCand.email
+                        ? tr(`Kirim undangan email ke ${interviewCand.email}`, `Send email invitation to ${interviewCand.email}`)
+                        : tr('Kandidat tidak memiliki alamat email', 'Candidate has no email address')}
+                    </Label>
+                    <Switch
+                      id="int-send-email"
+                      checked={intSendEmail}
+                      disabled={!interviewCand.email}
+                      onCheckedChange={setIntSendEmail}
+                    />
+                  </div>
+                </div>
+
+                <DialogFooter className="bg-muted/30">
+                  <Button type="button" variant="outline" onClick={() => setInterviewCand(null)}>
+                    {tr('Batal', 'Cancel')}
+                  </Button>
+                  <Button type="submit">{tr('Simpan & Kirim', 'Save & Notify')}</Button>
+                </DialogFooter>
+              </form>
+            </>
+          )}
+        </DialogContent>
+      </Dialog>
+
+      {/* 4. Job Offer Dialog */}
+      <Dialog open={Boolean(offerCand)} onOpenChange={(open) => !open && setOfferCand(null)}>
+        <DialogContent className="max-w-lg max-h-[92vh] p-0">
+          {offerCand && (
+            <>
+              <DialogHeader>
+                <DialogTitle>{tr('Buat & Kirim Offer Letter', 'Create & Send Offer Letter')}</DialogTitle>
+                <DialogDescription>
+                  {offerCand.full_name} · {offerCand.job_title}
+                </DialogDescription>
+              </DialogHeader>
+
+              <form onSubmit={handleSaveOffer} className="flex flex-col flex-1 overflow-hidden">
+                <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain p-6 space-y-3.5">
+                  <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                    <div className="grid gap-1.5">
+                      <Label>{tr('No. Perjanjian *', 'Agreement No. *')}</Label>
+                      <Input
+                        required
+                        value={offerAgreementNo}
+                        onChange={(e) => setOfferAgreementNo(e.target.value)}
+                        className="font-mono"
+                      />
+                    </div>
+                    <div className="grid gap-1.5">
+                      <Label>{tr('No. KTP / Paspor / IC', 'IC / Passport / KTP No.')}</Label>
+                      <Input
+                        value={offerIcNumber}
+                        onChange={(e) => setOfferIcNumber(e.target.value)}
+                        placeholder="e.g. E0747602"
+                      />
+                    </div>
+                  </div>
+
+                  <div className="grid gap-1.5">
+                    <Label>{tr('Alamat Kandidat', 'Candidate Address')}</Label>
+                    <Input
+                      value={offerAddress}
+                      onChange={(e) => setOfferAddress(e.target.value)}
+                      placeholder="e.g. Batam Center, Batam"
+                    />
+                  </div>
+
+                  <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                    <div className="grid gap-1.5">
+                      <Label>{tr('Gaji Bulanan (IDR) *', 'Monthly Salary (IDR) *')}</Label>
+                      <Input
+                        required
+                        type="number"
+                        min={0}
+                        step={100000}
+                        value={offerSalary}
+                        onChange={(e) => setOfferSalary(e.target.value)}
+                        placeholder="e.g. 6000000"
+                        className="font-mono"
+                      />
+                    </div>
+                    <div className="grid gap-1.5">
+                      <Label>{tr('Tanggal Mulai Kerja *', 'Start Date *')}</Label>
+                      <DatePicker
+                        required
+                        value={offerStartDate}
+                        onChange={setOfferStartDate}
+                        placeholder={tr('Pilih tanggal mulai', 'Pick start date')}
+                      />
+                    </div>
+                  </div>
+
+                  <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                    <div className="grid gap-1.5">
+                      <Label>{tr('Jam Kerja Resmi', 'Official Working Hours')}</Label>
+                      <Input value={offerWorkingHours} onChange={(e) => setOfferWorkingHours(e.target.value)} />
+                    </div>
+                    <div className="grid gap-1.5">
+                      <Label>{tr('Berlaku Hingga', 'Offer Valid Until')}</Label>
+                      <DatePicker
+                        value={offerExpiresAt}
+                        onChange={setOfferExpiresAt}
+                        placeholder={tr('Pilih tanggal', 'Pick date')}
+                      />
+                    </div>
+                  </div>
+
+                  <div className="grid gap-1.5">
+                    <Label>{tr('Tunjangan / Catatan Tambahan', 'Additional Benefits / Notes')}</Label>
+                    <Textarea
+                      rows={2}
+                      value={offerNotes}
+                      onChange={(e) => setOfferNotes(e.target.value)}
+                      placeholder={tr('Opsional: tunjangan khusus atau catatan...', 'Optional: special allowances or notes...')}
+                    />
+                  </div>
+
+                  <div className="rounded-xl border border-border bg-muted/30 p-3.5 space-y-2.5">
+                    <div className="flex items-center justify-between gap-2">
+                      <Label>{tr('Lampiran Surat Offer Letter (PDF)', 'Offer Letter PDF Attachment')}</Label>
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        className="h-7 px-2.5 text-[11px]"
+                        onClick={() => {
+                          const doc = generateOfferPdfBlob(offerCand);
+                          window.open(doc.output('bloburl'), '_blank');
+                        }}
+                      >
+                        <FileText size={11} />
+                        <span>{tr('Pratinjau PDF', 'Preview PDF')}</span>
+                      </Button>
+                    </div>
+                    <Button variant="outline" asChild className="w-full justify-start border-dashed font-normal text-muted-foreground">
+                      <label className="cursor-pointer">
+                        <Upload size={13} className="shrink-0" />
+                        <span className="truncate">
+                          {offerCustomFile
+                            ? offerCustomFile.name
+                            : tr(
+                                'Otomatis dibuat dari template (atau klik unggah PDF sendiri)',
+                                'Auto-generated from template (or click to upload custom PDF)'
+                              )}
+                        </span>
+                        <input
+                          type="file"
+                          accept=".pdf"
+                          className="hidden"
+                          onChange={(e) => setOfferCustomFile(e.target.files?.[0] || null)}
+                        />
+                      </label>
+                    </Button>
+                  </div>
+
+                  <div className="flex items-center justify-between gap-3 pt-1">
+                    <Label htmlFor="offer-send-email" className="cursor-pointer text-xs leading-snug">
+                      {offerCand.email
+                        ? tr(`Kirim Offer Letter ke ${offerCand.email}`, `Send Offer Letter to ${offerCand.email}`)
+                        : tr('Kandidat tidak memiliki alamat email', 'Candidate has no email address')}
+                    </Label>
+                    <Switch
+                      id="offer-send-email"
+                      checked={offerSendEmail}
+                      disabled={!offerCand.email}
+                      onCheckedChange={setOfferSendEmail}
+                    />
+                  </div>
+                </div>
+
+                <DialogFooter className="bg-muted/30 shrink-0">
+                  <Button type="button" variant="outline" onClick={() => setOfferCand(null)}>
+                    {tr('Batal', 'Cancel')}
+                  </Button>
+                  <Button type="submit">{tr('Simpan & Kirim', 'Save & Send Offer')}</Button>
+                </DialogFooter>
+              </form>
+            </>
+          )}
+        </DialogContent>
+      </Dialog>
+
+      {/* Drag Ghost */}
       {draggedCandId && dragPos && (
         <div
           style={{ left: dragPos.x + 12, top: dragPos.y + 12 }}
-          className="pointer-events-none fixed z-50 rounded-xl border border-blue-400 bg-white/95 px-3 py-2 text-xs font-bold text-slate-900 shadow-xl"
+          className="pointer-events-none fixed z-50 rounded-lg border border-primary bg-card px-3 py-2 text-xs font-semibold text-foreground shadow-lg"
         >
           {candidates.find((c) => c.id === draggedCandId)?.full_name}
         </div>

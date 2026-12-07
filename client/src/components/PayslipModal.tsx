@@ -1,10 +1,16 @@
 import React from 'react';
-import { Download, FileText, X } from 'lucide-react';
+import { Download, FileText } from 'lucide-react';
 import { formatRupiah, formatDateIndo } from '../api';
 import { downloadPayslipPdf } from '../utils/payslipPdf';
 import { useLanguage } from '../context/LanguageContext';
 import { useCompany } from '../context/CompanyContext';
-import { useLockBodyScroll } from '../hooks/useLockBodyScroll';
+import { Button } from '@/components/ui/button';
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogTitle,
+} from '@/components/ui/dialog';
 
 interface PayslipModalProps {
   isOpen: boolean;
@@ -33,9 +39,14 @@ const MoneyRow = ({ label, amount }: { label: string; amount: number }) => (
 export const PayslipModal: React.FC<PayslipModalProps> = ({ isOpen, onClose, payslip }) => {
   const { tr } = useLanguage();
   const { logoUrl, palette } = useCompany();
-  useLockBodyScroll(isOpen);
 
-  if (!isOpen || !payslip) return null;
+  if (!payslip) {
+    return (
+      <Dialog open={false} onOpenChange={(open) => !open && onClose()}>
+        <DialogContent className="max-w-2xl p-0" />
+      </Dialog>
+    );
+  }
   const activeLogoUrl = payslip.company_logo_url || logoUrl;
 
   const prorationDelta = comp(payslip.prorated_salary) - comp(payslip.base_salary);
@@ -155,46 +166,37 @@ export const PayslipModal: React.FC<PayslipModalProps> = ({ isOpen, onClose, pay
   const paymentDate = formatDateIndo(payslip.payment_date || payslip.period_end);
 
   return (
-    <div
-      className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-slate-700/70 p-3 backdrop-blur-sm sm:p-6"
-      onClick={(event) => {
-        if (event.target === event.currentTarget) onClose();
-      }}
-    >
-      <div className="my-2 w-full max-w-2xl rounded-2xl bg-white shadow-2xl sm:my-6">
+    <Dialog open={isOpen} onOpenChange={(open) => !open && onClose()}>
+      <DialogContent className="max-w-2xl max-h-[92vh] p-0">
         {/* Toolbar */}
-        <div className="sticky top-0 z-20 flex items-center justify-between gap-2 rounded-t-2xl border-b border-slate-200 bg-slate-50 px-4 py-3">
+        <div className="flex shrink-0 items-center justify-between gap-2 border-b border-border bg-muted/40 px-4 py-3 pr-12">
           <div className="flex min-w-0 items-center gap-2.5">
-            <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-slate-900 text-white">
+            <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-primary text-primary-foreground">
               <FileText size={15} />
             </div>
             <div className="min-w-0">
-              <p className="text-xs font-bold text-slate-900">{tr('Slip Gaji', 'Payslip')}</p>
-              <p className="truncate text-[10px] text-slate-500">{payslip.run_title}</p>
+              <DialogTitle className="text-xs font-bold text-foreground">{tr('Slip Gaji', 'Payslip')}</DialogTitle>
+              <DialogDescription className="truncate text-[10px] text-muted-foreground">
+                {payslip.run_title}
+              </DialogDescription>
             </div>
           </div>
           <div className="flex shrink-0 items-center gap-1.5">
-            <button
+            <Button
               type="button"
+              size="sm"
               onClick={() => downloadPayslipPdf({ ...payslip, company_logo_url: activeLogoUrl })}
-              className="flex items-center gap-1.5 rounded-lg bg-slate-900 px-3 py-2 text-[11px] font-semibold text-white transition hover:bg-slate-800 cursor-pointer"
+              className="h-8 gap-1.5 px-3 text-[11px]"
             >
               <Download size={14} />
               <span>{tr('Unduh PDF', 'Download PDF')}</span>
-            </button>
-            <button
-              type="button"
-              onClick={onClose}
-              aria-label={tr('Tutup', 'Close')}
-              className="rounded-lg p-2 text-slate-400 transition hover:bg-slate-200 hover:text-slate-700 cursor-pointer"
-            >
-              <X size={16} />
-            </button>
+            </Button>
           </div>
         </div>
 
-        {/* Document */}
-        <div className="space-y-5 px-5 py-6 sm:px-8 sm:py-7">
+        {/* Printable Document — intentionally light-themed for crisp PDF/print appearance */}
+        <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain bg-white text-slate-900">
+          <div className="space-y-5 px-5 py-6 sm:px-8 sm:py-7">
           {/* Letterhead */}
           <div className="flex flex-col gap-3 border-b-2 border-slate-900 pb-4 sm:flex-row sm:items-start sm:justify-between">
             <div className="min-w-0">
@@ -433,8 +435,9 @@ export const PayslipModal: React.FC<PayslipModalProps> = ({ isOpen, onClose, pay
               'This document is confidential and generated automatically by the payroll system. No wet signature is required.'
             )}
           </p>
+          </div>
         </div>
-      </div>
-    </div>
+      </DialogContent>
+    </Dialog>
   );
 };
