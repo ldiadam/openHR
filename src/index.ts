@@ -39,8 +39,43 @@ import { verifyCalendarIcsToken } from './utils/calendarIcsToken';
 import { verifyBadgeToken } from './utils/id-card-token';
 import { requireModule } from './middleware/modules';
 import { hasPurelymailConfig, parseModulesConfig } from '../shared/modules';
+import { verifyJwt } from './middleware/auth';
+import {
+  formatErrorObject,
+  makeRequestId,
+  recordErrorLog,
+  safeClientErrorMessage,
+} from './services/error-logger';
 
-const app = new Hono<{ Bindings: Bindings }>();
+const app = new Hono<{ Bindings: Bindings; Variables: { requestId?: string; user?: any } }>();
+
+// Request ID + slow-request observability middleware (free-tier friendly: only logs slow/error requests)
+app.use('/api/*', async (c, next) => {
+  const requestId = c.req.header('x-request-id') || makeRequestId();
+  c.set('requestId', requestId);
+  c.header('X-Request-Id', requestId);
+  const start = Date.now();
+  await next();
+  const durationMs = Date.now() - start;
+  if (durationMs >= 3000) {
+    const task = recordErrorLog(c.env, {
+      requestId,
+      level: 'warn',
+      source: 'server',
+      method: c.req.method,
+      path: new URL(c.req.url).pathname,
+      statusCode: c.res.status,
+      message: `Slow API request (${durationMs}ms)`,
+      userAgent: c.req.header('user-agent') || null,
+      metadata: { duration_ms: durationMs },
+    });
+    try {
+      c.executionCtx.waitUntil(task);
+    } catch {
+      // non-worker runtime
+    }
+  }
+});
 
 // Enable CORS for API
 app.use(
@@ -48,9 +83,53 @@ app.use(
   cors({
     origin: '*',
     allowMethods: ['GET', 'POST', 'PUT', 'DELETE', 'OPTIONS'],
-    allowHeaders: ['Content-Type', 'Authorization'],
+    allowHeaders: ['Content-Type', 'Authorization', 'X-Request-Id'],
+    exposeHeaders: ['X-Request-Id'],
   })
 );
+
+// Public Client Crash / Error Reporter (rate-limited & deduped inside recordErrorLog)
+app.post('/api/public/client-errors', async (c) => {
+  const body = await c.req.json().catch(() => null);
+  if (!body || typeof body.message !== 'string' || !body.message.trim()) {
+    return c.json({ ok: false }, 400);
+  }
+
+  let userId: string | null = null;
+  let userEmail: string | null = null;
+  const authHeader = c.req.header('authorization') || '';
+  if (authHeader.startsWith('Bearer ') && c.env.JWT_SECRET) {
+    try {
+      const payload = await verifyJwt(authHeader.slice(7).trim(), c.env.JWT_SECRET);
+      if (payload) {
+        userId = payload.userId || null;
+        userEmail = payload.email || null;
+      }
+    } catch {
+      // ignore invalid token on error report
+    }
+  }
+
+  const requestId = c.get('requestId') || makeRequestId();
+  const id = await recordErrorLog(c.env, {
+    requestId,
+    level: body.level === 'warn' ? 'warn' : 'error',
+    source: 'client',
+    method: 'CLIENT',
+    path: typeof body.url === 'string' ? body.url.slice(0, 240) : null,
+    message: body.message,
+    stack: typeof body.stack === 'string' ? body.stack : null,
+    userId,
+    userEmail,
+    userAgent: c.req.header('user-agent') || null,
+    metadata: {
+      componentStack: typeof body.componentStack === 'string' ? body.componentStack.slice(0, 1200) : undefined,
+      kind: typeof body.kind === 'string' ? body.kind : undefined,
+    },
+  });
+
+  return c.json({ ok: true, id, request_id: requestId });
+});
 
 // Health check
 app.get('/api/health', (c) => {
@@ -660,10 +739,40 @@ app.route('/', legalRoutes);
 
 // Global Error Handler
 app.onError((err, c) => {
-  console.error('[Application Error]:', err);
+  const requestId = c.get('requestId') || makeRequestId();
+  c.header('X-Request-Id', requestId);
+  const { message, stack } = formatErrorObject(err);
+  let path = '';
+  try {
+    path = new URL(c.req.url).pathname;
+  } catch {
+    path = c.req.path;
+  }
+  const user = c.get('user') as any;
+
+  const logTask = recordErrorLog(c.env, {
+    requestId,
+    level: 'error',
+    source: 'server',
+    method: c.req.method,
+    path,
+    statusCode: 500,
+    message,
+    stack,
+    userId: user?.userId || null,
+    userEmail: user?.email || null,
+    userAgent: c.req.header('user-agent') || null,
+  });
+  try {
+    c.executionCtx.waitUntil(logTask);
+  } catch {
+    // non-worker runtime
+  }
+
   return c.json(
     {
-      error: err.message || 'Terjadi kesalahan pada server',
+      error: safeClientErrorMessage(err, requestId),
+      request_id: requestId,
     },
     500
   );

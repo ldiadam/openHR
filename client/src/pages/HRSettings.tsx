@@ -23,12 +23,14 @@ import {
   Download,
   Smartphone,
   Webhook,
+  Bug,
 } from 'lucide-react';
 import { apiFetch, downloadFile, invalidateApiMeta } from '../api';
 import { useLanguage } from '../context/LanguageContext';
 import { useCompany } from '../context/CompanyContext';
 import { LocationPickerMap } from '../components/LocationPickerMap';
 import { FormTemplatesManager } from '../components/FormTemplatesManager';
+import { ErrorLogsPanel } from '../components/ErrorLogsPanel';
 import { Badge } from '@/components/ui/badge';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { confirmAction } from '@/components/ui/confirm-dialog';
@@ -70,7 +72,7 @@ import {
 export const HRSettings: React.FC = () => {
   const { t, tr, formatCurrency, formatDate } = useLanguage();
   const { refreshCompany, updateCompanyLocal } = useCompany();
-  const [activeTab, setActiveTab] = useState<'payroll' | 'attendance' | 'branches' | 'company' | 'modules' | 'templates' | 'audit' | 'departments' | 'notifications'>('payroll');
+  const [activeTab, setActiveTab] = useState<'payroll' | 'attendance' | 'branches' | 'company' | 'modules' | 'templates' | 'audit' | 'errors' | 'departments' | 'notifications'>('payroll');
   const [modulesConfig, setModulesConfig] = useState<ModulesConfig>({ ...DEFAULT_MODULES_CONFIG });
   const [required2faRoles, setRequired2faRoles] = useState<string[]>([]);
   const [docusealConfigured, setDocusealConfigured] = useState(false);
@@ -680,6 +682,12 @@ export const HRSettings: React.FC = () => {
           label: t.settings.tabAudit,
           hint: tr('Log aktivitas & keamanan', 'Security & change log'),
           icon: ShieldAlert,
+        },
+        {
+          id: 'errors',
+          label: tr('Log Error', 'Error Logs'),
+          hint: tr('Error server, background & client', 'Server, background & client errors'),
+          icon: Bug,
         },
       ],
     },
@@ -2934,6 +2942,8 @@ export const HRSettings: React.FC = () => {
           </CardContent>
         </Card>
       )}
+      {/* TAB 4b: ERROR LOGS */}
+      {!loading && activeTab === 'errors' && <ErrorLogsPanel />}
         </div>
     </div>
   );

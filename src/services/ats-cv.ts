@@ -2,6 +2,7 @@ import { unzipSync, strFromU8 } from 'fflate';
 import { extractText } from 'unpdf';
 import { Bindings } from '../types';
 import { getFile } from './storage';
+import { logBackgroundError } from './error-logger';
 
 export type AtsStatus = 'none' | 'pending' | 'parsed' | 'unreadable' | 'failed';
 
@@ -760,7 +761,7 @@ export async function analyzeCandidateResume(
 
     return result;
   } catch (err) {
-    console.error('[ATS CV] parse error:', candidateId, err);
+    await logBackgroundError(env, 'ats-cv:parse', err, { candidateId });
     await env.DB.prepare(
       `UPDATE candidates SET ats_status = 'failed', ats_parsed_at = CURRENT_TIMESTAMP WHERE id = ?`
     )

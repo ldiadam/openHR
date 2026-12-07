@@ -853,6 +853,93 @@ settingsRoutes.get('/audit-logs', requireRole(['owner_admin']), async (c) => {
   return c.json({ logs: rows.results || [] });
 });
 
+// 5b. Application & Client Error Logs (Owner/Admin only)
+settingsRoutes.get('/error-logs', requireRole(['owner_admin']), async (c) => {
+  const source = String(c.req.query('source') || '').trim();
+  const level = String(c.req.query('level') || '').trim();
+  const resolved = String(c.req.query('resolved') || '').trim();
+  const q = String(c.req.query('q') || '').trim();
+  const limit = Math.min(200, Math.max(10, Number(c.req.query('limit') || 100) || 100));
+
+  const where: string[] = [];
+  const params: any[] = [];
+  if (source && ['server', 'client', 'background'].includes(source)) {
+    where.push('source = ?');
+    params.push(source);
+  }
+  if (level && ['error', 'warn'].includes(level)) {
+    where.push('level = ?');
+    params.push(level);
+  }
+  if (resolved === '0' || resolved === '1') {
+    where.push('resolved = ?');
+    params.push(Number(resolved));
+  }
+  if (q) {
+    where.push('(message LIKE ? OR path LIKE ? OR request_id LIKE ? OR user_email LIKE ?)');
+    const like = `%${q}%`;
+    params.push(like, like, like, like);
+  }
+
+  const whereSql = where.length > 0 ? `WHERE ${where.join(' AND ')}` : '';
+  const [rows, countsRow] = await Promise.all([
+    c.env.DB.prepare(
+      `SELECT id, request_id, level, source, method, path, status_code, message, stack,
+              user_id, user_email, user_agent, metadata_json, resolved, resolved_at, created_at
+       FROM error_logs
+       ${whereSql}
+       ORDER BY created_at DESC
+       LIMIT ?`
+    )
+      .bind(...params, limit)
+      .all<any>(),
+    c.env.DB.prepare(
+      `SELECT COUNT(*) AS total,
+              SUM(CASE WHEN resolved = 0 THEN 1 ELSE 0 END) AS unresolved,
+              SUM(CASE WHEN source = 'server' AND resolved = 0 THEN 1 ELSE 0 END) AS server_open,
+              SUM(CASE WHEN source = 'client' AND resolved = 0 THEN 1 ELSE 0 END) AS client_open,
+              SUM(CASE WHEN source = 'background' AND resolved = 0 THEN 1 ELSE 0 END) AS background_open
+       FROM error_logs`
+    ).first<any>(),
+  ]);
+
+  return c.json({
+    logs: rows.results || [],
+    counts: {
+      total: Number(countsRow?.total || 0),
+      unresolved: Number(countsRow?.unresolved || 0),
+      server: Number(countsRow?.server_open || 0),
+      client: Number(countsRow?.client_open || 0),
+      background: Number(countsRow?.background_open || 0),
+    },
+  });
+});
+
+settingsRoutes.post('/error-logs/:id/resolve', requireRole(['owner_admin']), async (c) => {
+  const id = c.req.param('id');
+  const row = await c.env.DB.prepare(`SELECT id, resolved FROM error_logs WHERE id = ?`).bind(id).first<any>();
+  if (!row) return c.json({ error: 'Log error tidak ditemukan.' }, 404);
+  const next = row.resolved ? 0 : 1;
+  await c.env.DB.prepare(
+    `UPDATE error_logs
+     SET resolved = ?, resolved_at = CASE WHEN ? = 1 THEN CURRENT_TIMESTAMP ELSE NULL END
+     WHERE id = ?`
+  )
+    .bind(next, next, id)
+    .run();
+  return c.json({ id, resolved: next });
+});
+
+settingsRoutes.delete('/error-logs', requireRole(['owner_admin']), async (c) => {
+  const mode = String(c.req.query('mode') || 'resolved');
+  if (mode === 'all') {
+    await c.env.DB.prepare(`DELETE FROM error_logs`).run();
+  } else {
+    await c.env.DB.prepare(`DELETE FROM error_logs WHERE resolved = 1`).run();
+  }
+  return c.json({ cleared: true, mode });
+});
+
 // 6. Multi NPWP (Company Tax Entities)
 settingsRoutes.get('/tax-entities', async (c) => {
   const rows = await c.env.DB.prepare(`SELECT * FROM company_tax_entities ORDER BY is_default DESC, name ASC`).all<any>();

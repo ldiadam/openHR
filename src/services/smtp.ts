@@ -1,4 +1,5 @@
 import { Bindings } from '../types';
+import { logBackgroundError } from './error-logger';
 
 export interface EmailOptions {
   to: string;
@@ -510,7 +511,7 @@ export async function sendEmail(env: Bindings, options: EmailOptions): Promise<E
       return { success: true, simulated: false, messageId: outboxId };
     }
   } catch (err: any) {
-    console.error(`[Purelymail SMTP Delivery Failed]:`, err.message || err);
+    await logBackgroundError(env, 'smtp:sendEmail', err, { to: options.to, type: options.type });
     await env.DB.prepare(
       `UPDATE notifications_outbox SET status = 'failed', error_message = ? WHERE id = ?`
     )

@@ -9,6 +9,8 @@ import { InstallPwaPrompt } from './components/InstallPwaPrompt';
 import { LoadingScreen } from './components/LoadingScreen';
 import { Toaster } from '@/components/ui/sonner';
 import { ConfirmDialogHost } from '@/components/ui/confirm-dialog';
+import { ErrorBoundary } from './components/ErrorBoundary';
+import { installGlobalErrorHandlers } from './utils/errorReporter';
 import { Login } from './pages/Login';
 import { ResetPassword } from './pages/ResetPassword';
 
@@ -102,7 +104,12 @@ const RootRedirect: React.FC = () => {
 };
 
 export const App: React.FC = () => {
+  React.useEffect(() => {
+    installGlobalErrorHandlers();
+  }, []);
+
   return (
+    <ErrorBoundary>
     <LanguageProvider>
       <CompanyProvider>
         <AuthProvider>
@@ -574,5 +581,6 @@ export const App: React.FC = () => {
     <ConfirmDialogHost />
     </CompanyProvider>
   </LanguageProvider>
+  </ErrorBoundary>
   );
 };
