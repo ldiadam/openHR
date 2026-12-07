@@ -11,6 +11,9 @@
       "invocation_logs": false
     }
   },
+  "triggers": {
+    "crons": ["*/15 * * * *"]
+  },
   "assets": {
     "directory": "./dist/client",
     "binding": "ASSETS",

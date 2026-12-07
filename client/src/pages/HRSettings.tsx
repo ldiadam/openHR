@@ -31,6 +31,7 @@ import { useCompany } from '../context/CompanyContext';
 import { LocationPickerMap } from '../components/LocationPickerMap';
 import { FormTemplatesManager } from '../components/FormTemplatesManager';
 import { ErrorLogsPanel } from '../components/ErrorLogsPanel';
+import { TmsReminderSchedulerCard } from '../components/TmsReminderSchedulerCard';
 import { Badge } from '@/components/ui/badge';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { confirmAction } from '@/components/ui/confirm-dialog';
@@ -2839,6 +2840,8 @@ export const HRSettings: React.FC = () => {
 
       {/* TAB: NOTIFICATIONS */}
       {!loading && activeTab === 'notifications' && (
+        <div className="space-y-4">
+        <TmsReminderSchedulerCard onRan={loadData} />
         <Card className="rounded-3xl overflow-hidden">
           <div className="p-4 border-b border-border">
             <h3 className="font-bold text-sm text-foreground">{tr('Notifikasi Email', 'Email Notifications')}</h3>
@@ -2881,6 +2884,7 @@ export const HRSettings: React.FC = () => {
             </div>
           )}
         </Card>
+        </div>
       )}
 
       {/* TAB 4: AUDIT LOGS */}

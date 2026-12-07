@@ -46,6 +46,7 @@ import {
   recordErrorLog,
   safeClientErrorMessage,
 } from './services/error-logger';
+import { runTmsReminders } from './services/tms-reminders';
 
 const app = new Hono<{ Bindings: Bindings; Variables: { requestId?: string; user?: any } }>();
 
@@ -786,4 +787,10 @@ app.all('*', async (c) => {
   return c.text('openHR API is running. Frontend static assets are served during build or dev server.', 200);
 });
 
-export default app;
+export default {
+  fetch: app.fetch,
+  request: app.request.bind(app),
+  async scheduled(_controller: ScheduledController, env: Bindings, ctx: ExecutionContext) {
+    ctx.waitUntil(runTmsReminders(env, { trigger: 'cron' }));
+  },
+};

@@ -1,6 +1,7 @@
 import { Hono } from 'hono';
 import { Bindings } from '../types';
 import { AuthContext, authMiddleware, requireRole } from '../middleware/auth';
+import { getPendingTmsReminders, runTmsReminders } from '../services/tms-reminders';
 import { sendEmail } from '../services/smtp';
 import { getTestEmail } from '../services/email-templates';
 import { deleteFile, putFile } from '../services/storage';
@@ -938,6 +939,17 @@ settingsRoutes.delete('/error-logs', requireRole(['owner_admin']), async (c) => 
     await c.env.DB.prepare(`DELETE FROM error_logs WHERE resolved = 1`).run();
   }
   return c.json({ cleared: true, mode });
+});
+
+// 5c. Scheduled TMS Reminders status & manual fire (Owner/Admin only)
+settingsRoutes.get('/scheduler/tms', requireRole(['owner_admin']), async (c) => {
+  const data = await getPendingTmsReminders(c.env.DB);
+  return c.json(data);
+});
+
+settingsRoutes.post('/scheduler/tms/run', requireRole(['owner_admin']), async (c) => {
+  const result = await runTmsReminders(c.env, { trigger: 'manual' });
+  return c.json(result);
 });
 
 // 6. Multi NPWP (Company Tax Entities)

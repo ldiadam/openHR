@@ -5,6 +5,7 @@ import { putFile, getFile } from '../services/storage';
 import { makeId } from '../utils/id';
 import { parseModulesConfig } from '../../shared/modules';
 import { sendEmailInBackground } from '../services/smtp';
+import { getPendingTmsReminders, runTmsReminders } from '../services/tms-reminders';
 import {
   ActorLevelContext,
   canAssignTaskToRank,
@@ -106,6 +107,25 @@ async function logActivity(
     .run();
   return id;
 }
+
+// 1b. Pending TMS reminders & manual trigger (owner_admin / manager)
+taskRoutes.get('/reminders/pending', async (c) => {
+  const user = c.get('user');
+  if (user.role !== 'owner_admin' && user.role !== 'manager') {
+    return c.json({ error: 'Akses ditolak.' }, 403);
+  }
+  const data = await getPendingTmsReminders(c.env.DB);
+  return c.json(data);
+});
+
+taskRoutes.post('/reminders/run', async (c) => {
+  const user = c.get('user');
+  if (user.role !== 'owner_admin' && user.role !== 'manager') {
+    return c.json({ error: 'Akses ditolak.' }, 403);
+  }
+  const result = await runTmsReminders(c.env, { trigger: 'manual' });
+  return c.json(result);
+});
 
 // 1. Metadata for Task creation & filters (employees + configured reference fields)
 taskRoutes.get('/meta', async (c) => {
@@ -598,6 +618,7 @@ taskRoutes.post('/:id/reschedule', async (c) => {
   await c.env.DB.prepare(
     `UPDATE tasks
      SET due_at = ?, reminder_minutes = ?, alert1_minutes = ?, alert2_minutes = ?, warning_minutes = ?,
+         reminder_sent_at = NULL, alert1_sent_at = NULL, alert2_sent_at = NULL, warning_sent_at = NULL,
          status = 'rescheduled', updated_at = CURRENT_TIMESTAMP
      WHERE id = ?`
   )

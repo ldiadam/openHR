@@ -37,6 +37,7 @@ import {
   Clock3,
   Plane,
   ChevronDown,
+  ChevronLeft,
   ChevronRight,
   Search,
   CalendarClock,
@@ -71,6 +72,7 @@ import {
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from '@/components/ui/sheet';
+import { useAppHistory } from '../hooks/useAppHistory';
 
 export const Layout: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const { user, logout, isOwnerAdmin, isManager, isFinance, isEmployee } = useAuth();
@@ -78,6 +80,7 @@ export const Layout: React.FC<{ children: React.ReactNode }> = ({ children }) =>
   const { companyName, isCustomCompany, initials, legalName, logoUrl, isModuleEnabled } = useCompany();
   const location = useLocation();
   const navigate = useNavigate();
+  const { canGoBack, canGoForward, goBack, goForward } = useAppHistory();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const [adminTheme, setAdminTheme] = useState<'light' | 'dark'>(() => {
@@ -800,6 +803,32 @@ export const Layout: React.FC<{ children: React.ReactNode }> = ({ children }) =>
                 )}
               </div>
               <div className="flex items-center gap-2">
+                <div className="inline-flex items-center rounded-lg border border-border bg-background overflow-hidden">
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="icon"
+                    onClick={goBack}
+                    disabled={!canGoBack}
+                    className="h-8 w-8 rounded-none border-r border-border"
+                    title={tr('Kembali (Alt + ←)', 'Back (Alt + ←)')}
+                    aria-label={tr('Kembali', 'Back')}
+                  >
+                    <ChevronLeft size={15} />
+                  </Button>
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="icon"
+                    onClick={goForward}
+                    disabled={!canGoForward}
+                    className="h-8 w-8 rounded-none"
+                    title={tr('Maju (Alt + →)', 'Forward (Alt + →)')}
+                    aria-label={tr('Maju', 'Forward')}
+                  >
+                    <ChevronRight size={15} />
+                  </Button>
+                </div>
                 <button
                   type="button"
                   onClick={() => setCommandOpen(true)}
