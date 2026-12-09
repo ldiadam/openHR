@@ -741,10 +741,14 @@ leaveRoutes.post('/requests/:id/review', requireRole(['owner_admin', 'manager'])
 const LEAVE_APPLICATION_SELECT = `
   SELECT lr.*,
          e.full_name, e.nik, e.job_title, e.manager_id,
-         d.name AS employee_department_name
+         d.name AS employee_department_name,
+         lt.name AS leave_type_name,
+         lt.name_id AS leave_type_name_id,
+         lt.name_en AS leave_type_name_en
   FROM leave_requests lr
   JOIN employees e ON e.id = lr.employee_id
   LEFT JOIN departments d ON e.department_id = d.id
+  LEFT JOIN leave_types lt ON lr.leave_type_id = lt.id
 `;
 
 /** Roles allowed to act at each stage, given how this app maps its roles. */
@@ -1435,16 +1439,41 @@ leaveRoutes.get('/applications/:id/print', async (c) => {
     return c.json({ error: 'Forbidden' }, 403);
   }
 
+  const lang = c.req.query('lang') === 'en' ? 'en' : 'id';
+  const pickLeaveLabel = (row: { name?: string | null; name_id?: string | null; name_en?: string | null }) =>
+    lang === 'en'
+      ? row.name_en || row.name || row.name_id || ''
+      : row.name_id || row.name || row.name_en || '';
+
   // The printed form lists every department and leave type as a checkbox, so the
   // payload carries the full option sets rather than only this application's.
-  const [departmentRows, leaveTypeRows, leaveTpl] = await Promise.all([
+  const [departmentRows, leaveTypeRows, holidayRows, leaveTpl] = await Promise.all([
     c.env.DB.prepare(`SELECT name FROM departments ORDER BY name ASC`).all<any>(),
-    c.env.DB.prepare(`SELECT name FROM leave_types ORDER BY name ASC`).all<any>(),
+    c.env.DB.prepare(
+      `SELECT id, name, name_id, name_en FROM leave_types WHERE COALESCE(is_active, 1) = 1 ORDER BY COALESCE(sort_order, 100) ASC, name ASC`
+    ).all<any>(),
+    request.start_date && request.end_date
+      ? c.env.DB.prepare(
+          `SELECT date, name, type FROM holidays WHERE date BETWEEN ? AND ? ORDER BY date ASC`
+        )
+          .bind(String(request.start_date).slice(0, 10), String(request.end_date).slice(0, 10))
+          .all<any>()
+      : Promise.resolve({ results: [] }),
     loadLeaveFormTemplate(c.env),
   ]);
 
+  const localizedAppLeaveLabel =
+    pickLeaveLabel({
+      name: request.leave_type_name || request.leave_type_label,
+      name_id: request.leave_type_name_id,
+      name_en: request.leave_type_name_en,
+    }) || request.leave_type_label;
+
   return c.json({
-    application: request,
+    application: {
+      ...request,
+      leave_type_label: localizedAppLeaveLabel,
+    },
     letterhead: await loadLetterhead(c.env),
     adminClashFlags: leaveTpl.config.adminClashFlags,
     deptHeadFlags: leaveTpl.config.deptHeadFlags,
@@ -1452,7 +1481,8 @@ leaveRoutes.get('/applications/:id/print', async (c) => {
     // Full option lists so the printed form shows every checkbox, not just the
     // ones this application happens to use.
     departments: (departmentRows.results || []).map((row: any) => row.name),
-    leaveTypes: (leaveTypeRows.results || []).map((row: any) => row.name),
+    leaveTypes: (leaveTypeRows.results || []).map((row: any) => pickLeaveLabel(row)).filter(Boolean),
+    holidays: holidayRows.results || [],
     canPrint: user.role === 'owner_admin',
   });
 });

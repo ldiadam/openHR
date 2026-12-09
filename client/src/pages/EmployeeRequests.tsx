@@ -463,7 +463,7 @@ export const EmployeeRequests: React.FC = () => {
   const handleDownloadLeavePdf = async (requestId: string) => {
     setPrintingLeaveId(requestId);
     try {
-      const res = await apiFetch(`/leave/applications/${requestId}/print`);
+      const res = await apiFetch(`/leave/applications/${requestId}/print?lang=${lang}`);
       await generateLeaveFormPdf({
         application: res.application,
         letterhead: res.letterhead,
@@ -471,7 +471,10 @@ export const EmployeeRequests: React.FC = () => {
         deptHeadFlags: res.deptHeadFlags || [],
         departments: res.departments || [],
         leaveTypes: res.leaveTypes || [],
+        holidays: res.holidays || [],
+        lang,
         template: res.formTemplate,
+        policyNotes: res.formTemplate?.policyNotes,
       });
     } catch (err: any) {
       toast.error(err.message || tr('Gagal mengunduh PDF formulir cuti.', 'Failed to download leave form PDF.'));
@@ -1142,7 +1145,9 @@ export const EmployeeRequests: React.FC = () => {
                 <div className="flex justify-between items-start gap-2">
                   <div className="min-w-0">
                     <div className="font-bold text-slate-900 text-sm break-words">
-                      {h.leave_type_name || (h.amount ? formatCurrency(h.amount) : `${h.actual_hours || h.planned_hours} ${t.common.hours}`)}
+                      {view === 'leave'
+                        ? getLeaveTypeLabel(h, lang)
+                        : h.leave_type_name || (h.amount ? formatCurrency(h.amount) : `${h.actual_hours || h.planned_hours} ${t.common.hours}`)}
                     </div>
                     <div className="text-[11px] text-slate-500 mt-0.5 break-words">
                       {h.start_date

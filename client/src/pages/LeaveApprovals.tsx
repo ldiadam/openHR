@@ -95,7 +95,7 @@ const parseList = (raw: unknown): string[] => {
 
 export const LeaveApprovals: React.FC<{ embedded?: boolean }> = ({ embedded = false }) => {
   const { isOwnerAdmin } = useAuth();
-  const { tr } = useLanguage();
+  const { tr, lang } = useLanguage();
 
   const [applications, setApplications] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
@@ -251,7 +251,7 @@ export const LeaveApprovals: React.FC<{ embedded?: boolean }> = ({ embedded = fa
   const handlePrint = async () => {
     if (!detail) return;
     try {
-      const res = await apiFetch(`/leave/applications/${detail.application.id}/print`);
+      const res = await apiFetch(`/leave/applications/${detail.application.id}/print?lang=${lang}`);
       if (!res.canPrint) {
         setMsg({
           type: 'error',
@@ -269,6 +269,8 @@ export const LeaveApprovals: React.FC<{ embedded?: boolean }> = ({ embedded = fa
         deptHeadFlags: res.deptHeadFlags || flagsConfig.head,
         departments: res.departments || [],
         leaveTypes: res.leaveTypes || [],
+        holidays: res.holidays || [],
+        lang,
         template: res.formTemplate,
         policyNotes: res.formTemplate?.policyNotes,
       });

@@ -53,6 +53,12 @@ export interface LeaveFormApplication {
   status?: string | null;
 }
 
+export interface LeaveFormHoliday {
+  date: string;
+  name: string;
+  type?: string | null;
+}
+
 export interface LeaveFormOptions {
   application: LeaveFormApplication;
   letterhead: LeaveFormLetterhead;
@@ -62,6 +68,10 @@ export interface LeaveFormOptions {
   departments?: string[];
   /** Leave type names shown as checkboxes; defaults to the application's own. */
   leaveTypes?: string[];
+  /** Company/public holidays overlapping the leave period (for day-by-day breakdown). */
+  holidays?: LeaveFormHoliday[];
+  /** Active UI language (affects primary order in bilingual breakdown labels). */
+  lang?: 'id' | 'en';
   /** Rendered at the bottom of the page. */
   policyNotes?: string[];
   /** Customizable PDF layout/labels template from /api/templates/leave_form. */
@@ -357,6 +367,191 @@ export async function generateLeaveFormPdf(options: LeaveFormOptions): Promise<v
     const reason = doc.splitTextToSize(`${tpl.reasonLabel} ${app.reason}`, contentWidth);
     doc.text(reason, margin, y + 3);
     y += reason.length * 3.6 + 2;
+  }
+
+  /* ---------- leave period & day-off breakdown table (bilingual EN / ID) ---------- */
+  if (app.start_date && app.end_date) {
+    const start = new Date(`${String(app.start_date).slice(0, 10)}T00:00:00Z`);
+    const end = new Date(`${String(app.end_date).slice(0, 10)}T00:00:00Z`);
+    if (!Number.isNaN(start.getTime()) && !Number.isNaN(end.getTime()) && end >= start) {
+      const holidayMap = new Map<string, LeaveFormHoliday>();
+      for (const h of options.holidays || []) {
+        const key = String(h.date || '').slice(0, 10);
+        if (key && !holidayMap.has(key)) holidayMap.set(key, h);
+      }
+
+      const dayNamesEn = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+      const dayNamesId = ['Min', 'Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab'];
+      const monthNames = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+
+      interface DayRow {
+        dateLabel: string;
+        dayLabel: string;
+        kind: 'work' | 'weekend' | 'holiday';
+        statusText: string;
+      }
+
+      const rows: DayRow[] = [];
+      let workCount = 0;
+      let weekendCount = 0;
+      let holidayCount = 0;
+      const matchedHolidays: LeaveFormHoliday[] = [];
+
+      for (const cur = new Date(start); cur <= end; cur.setUTCDate(cur.getUTCDate() + 1)) {
+        const iso = cur.toISOString().slice(0, 10);
+        const dow = cur.getUTCDay();
+        const dd = String(cur.getUTCDate()).padStart(2, '0');
+        const mm = monthNames[cur.getUTCMonth()];
+        const yy = String(cur.getUTCFullYear());
+        const dateLabel = `${dd} ${mm} ${yy}`;
+        const dayLabel = `${dayNamesEn[dow]}/${dayNamesId[dow]}`;
+
+        if (dow === 0 || dow === 6) {
+          weekendCount++;
+          rows.push({
+            dateLabel,
+            dayLabel,
+            kind: 'weekend',
+            statusText: 'Weekend (Off) / Akhir Pekan',
+          });
+        } else if (holidayMap.has(iso)) {
+          const hol = holidayMap.get(iso)!;
+          holidayCount++;
+          matchedHolidays.push(hol);
+          rows.push({
+            dateLabel,
+            dayLabel,
+            kind: 'holiday',
+            statusText: `Holiday / Libur: ${hol.name}`,
+          });
+        } else {
+          workCount++;
+          rows.push({
+            dateLabel,
+            dayLabel,
+            kind: 'work',
+            statusText: 'Working Day / Hari Kerja',
+          });
+        }
+      }
+
+      const deductedDays = Number(app.total_days || workCount);
+      y += 2;
+
+      // Summary bar
+      doc.setFillColor(246, 248, 250);
+      doc.setDrawColor(210, 214, 220);
+      doc.setLineWidth(0.2);
+      doc.rect(margin, y, contentWidth, 6, 'FD');
+
+      doc.setFont('helvetica', 'bold');
+      doc.setFontSize(6.6);
+      doc.setTextColor(35, 35, 35);
+      doc.text('Leave Breakdown / Rincian Hari:', margin + 2, y + 4);
+
+      doc.setFont('helvetica', 'normal');
+      doc.setFontSize(6.5);
+      doc.setTextColor(60, 60, 60);
+      const summaryText =
+        `Total: ${rows.length}d  |  ` +
+        `Working / Kerja: ${deductedDays}d  |  ` +
+        `Weekend / Akhir Pekan: ${weekendCount}d  |  ` +
+        `Holiday / Libur: ${holidayCount}d`;
+      doc.text(summaryText, pageWidth - margin - 2, y + 4, { align: 'right' });
+      y += 6;
+
+      // Compact 2-column day-by-day table for ranges <= 16 days
+      if (rows.length <= 16) {
+        const half = Math.ceil(rows.length / 2);
+        const colW = contentWidth / 2;
+        const rowH = 4.4;
+
+        // Sub-header row for both halves
+        doc.setFillColor(238, 241, 245);
+        doc.setDrawColor(210, 214, 220);
+        doc.rect(margin, y, contentWidth, rowH, 'FD');
+        if (rows.length > 1) {
+          doc.line(margin + colW, y, margin + colW, y + rowH);
+        }
+
+        doc.setFont('helvetica', 'bold');
+        doc.setFontSize(5.9);
+        doc.setTextColor(60, 60, 60);
+        const colsToDraw = rows.length > 1 ? [0, 1] : [0];
+        for (const cIdx of colsToDraw) {
+          const cx = margin + cIdx * colW;
+          doc.text('Date / Tanggal', cx + 1.5, y + 3.1);
+          doc.text('Day / Hari', cx + 21, y + 3.1);
+          doc.text('Status / Keterangan', cx + 36, y + 3.1);
+        }
+        y += rowH;
+
+        for (let r = 0; r < half; r++) {
+          const leftRow = rows[r];
+          const rightRow = rows[r + half];
+
+          doc.setDrawColor(224, 227, 232);
+          doc.setLineWidth(0.15);
+          doc.rect(margin, y, contentWidth, rowH);
+          if (rows.length > 1) {
+            doc.line(margin + colW, y, margin + colW, y + rowH);
+          }
+
+          const drawCell = (item: DayRow | undefined, cx: number) => {
+            if (!item) return;
+            if (item.kind === 'weekend') {
+              doc.setFillColor(248, 249, 251);
+              doc.rect(cx + 0.1, y + 0.1, colW - 0.2, rowH - 0.2, 'F');
+            } else if (item.kind === 'holiday') {
+              doc.setFillColor(254, 247, 237);
+              doc.rect(cx + 0.1, y + 0.1, colW - 0.2, rowH - 0.2, 'F');
+            }
+
+            doc.setFont('helvetica', 'normal');
+            doc.setFontSize(5.8);
+            doc.setTextColor(35, 35, 35);
+            doc.text(item.dateLabel, cx + 1.5, y + 3.1);
+
+            doc.setTextColor(95, 95, 95);
+            doc.text(item.dayLabel, cx + 21, y + 3.1);
+
+            if (item.kind === 'holiday') {
+              doc.setFont('helvetica', 'bold');
+              doc.setTextColor(180, 83, 9);
+            } else if (item.kind === 'weekend') {
+              doc.setFont('helvetica', 'italic');
+              doc.setTextColor(115, 115, 115);
+            } else {
+              doc.setFont('helvetica', 'normal');
+              doc.setTextColor(30, 30, 30);
+            }
+            const maxStatusW = colW - 37.5;
+            const clipped = doc.splitTextToSize(item.statusText, maxStatusW)[0] || item.statusText;
+            doc.text(clipped, cx + 36, y + 3.1);
+          };
+
+          drawCell(leftRow, margin);
+          if (rows.length > 1) {
+            drawCell(rightRow, margin + colW);
+          }
+          y += rowH;
+        }
+      } else if (matchedHolidays.length > 0) {
+        // For long ranges (>16 days), list excluded holidays compactly
+        doc.setFont('helvetica', 'italic');
+        doc.setFontSize(6.2);
+        doc.setTextColor(90, 90, 90);
+        const holText = matchedHolidays.map((h) => `${h.date} (${h.name})`).join(', ');
+        const holLines = doc.splitTextToSize(
+          `Excluded Holidays / Hari Libur Dikecualikan: ${holText}`,
+          contentWidth - 4
+        );
+        doc.text(holLines, margin + 2, y + 3.5);
+        y += holLines.length * 3.2 + 2;
+      }
+
+      y += 2;
+    }
   }
 
   /* ---------- signature ---------- */
