@@ -1,4 +1,5 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { Calendar as CalendarIcon, ChevronLeft, ChevronRight } from 'lucide-react';
 import { cn } from '@/lib/utils';
 
@@ -7,6 +8,8 @@ const MONTHS = [
   'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec',
 ];
 const WEEKDAYS = ['Su', 'Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa'];
+const POPOVER_WIDTH = 272;
+const POPOVER_ESTIMATED_HEIGHT = 316;
 
 function parseIsoDate(value?: string): Date | null {
   if (!value) return null;
@@ -55,7 +58,10 @@ export const DatePicker: React.FC<DatePickerProps> = ({
   const [open, setOpen] = useState(false);
   const [viewYear, setViewYear] = useState(() => (selected ?? new Date()).getFullYear());
   const [viewMonth, setViewMonth] = useState(() => (selected ?? new Date()).getMonth());
+  const [coords, setCoords] = useState<{ top: number; left: number } | null>(null);
   const containerRef = useRef<HTMLDivElement>(null);
+  const triggerRef = useRef<HTMLButtonElement>(null);
+  const popoverRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     if (selected) {
@@ -64,15 +70,67 @@ export const DatePicker: React.FC<DatePickerProps> = ({
     }
   }, [selected?.getTime()]);
 
+  const updatePosition = useCallback(() => {
+    const trigger = triggerRef.current;
+    if (!trigger) return;
+    const rect = trigger.getBoundingClientRect();
+    const popHeight = popoverRef.current?.offsetHeight || POPOVER_ESTIMATED_HEIGHT;
+    const margin = 8;
+    const gap = 6;
+
+    const spaceBelow = window.innerHeight - rect.bottom;
+    const spaceAbove = rect.top;
+
+    let top: number;
+    if (spaceBelow >= popHeight + gap + margin) {
+      top = rect.bottom + gap;
+    } else if (spaceAbove >= popHeight + gap + margin) {
+      top = rect.top - popHeight - gap;
+    } else {
+      top = Math.max(margin, window.innerHeight - popHeight - margin);
+    }
+
+    const left = Math.max(
+      margin,
+      Math.min(rect.left, window.innerWidth - POPOVER_WIDTH - margin)
+    );
+
+    setCoords({ top, left });
+  }, []);
+
+  useLayoutEffect(() => {
+    if (!open) {
+      setCoords(null);
+      return;
+    }
+    updatePosition();
+    const raf = requestAnimationFrame(updatePosition);
+    window.addEventListener('resize', updatePosition);
+    window.addEventListener('scroll', updatePosition, true);
+    return () => {
+      cancelAnimationFrame(raf);
+      window.removeEventListener('resize', updatePosition);
+      window.removeEventListener('scroll', updatePosition, true);
+    };
+  }, [open, updatePosition, viewMonth, viewYear]);
+
   useEffect(() => {
     if (!open) return;
     const onPointerDown = (e: MouseEvent) => {
-      if (containerRef.current && !containerRef.current.contains(e.target as Node)) {
-        setOpen(false);
+      const target = e.target as Node;
+      if (
+        containerRef.current?.contains(target) ||
+        popoverRef.current?.contains(target)
+      ) {
+        return;
       }
+      setOpen(false);
     };
     const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') setOpen(false);
+      if (e.key === 'Escape') {
+        e.stopPropagation();
+        setOpen(false);
+      }
     };
     document.addEventListener('mousedown', onPointerDown);
     document.addEventListener('keydown', onKeyDown);
@@ -117,6 +175,107 @@ export const DatePicker: React.FC<DatePickerProps> = ({
 
   const todayIso = toIsoDate(new Date());
 
+  const popover =
+    open && coords && typeof document !== 'undefined'
+      ? createPortal(
+          <div
+            ref={popoverRef}
+            data-datepicker-popover="true"
+            style={{ top: coords.top, left: coords.left, width: POPOVER_WIDTH }}
+            className="pointer-events-auto fixed z-[100] rounded-xl border border-border bg-popover p-3 text-popover-foreground shadow-xl"
+          >
+            {/* Header: Prev / Month + Year / Next */}
+            <div className="mb-2.5 flex items-center justify-between gap-1">
+              <button
+                type="button"
+                onClick={prevMonth}
+                className="inline-flex h-7 w-7 items-center justify-center rounded-md border border-border bg-background text-foreground hover:bg-accent cursor-pointer"
+                aria-label="Previous month"
+              >
+                <ChevronLeft className="h-3.5 w-3.5" />
+              </button>
+
+              <div className="flex items-center gap-1">
+                <select
+                  value={viewMonth}
+                  onChange={(e) => setViewMonth(Number(e.target.value))}
+                  className="h-7 rounded-md border border-input bg-background px-1.5 text-xs font-medium text-foreground focus:outline-none focus:ring-1 focus:ring-ring cursor-pointer"
+                  aria-label="Month"
+                >
+                  {MONTHS.map((m, idx) => (
+                    <option key={m} value={idx}>
+                      {m}
+                    </option>
+                  ))}
+                </select>
+                <select
+                  value={viewYear}
+                  onChange={(e) => setViewYear(Number(e.target.value))}
+                  className="h-7 rounded-md border border-input bg-background px-1.5 text-xs font-medium text-foreground focus:outline-none focus:ring-1 focus:ring-ring cursor-pointer"
+                  aria-label="Year"
+                >
+                  {years.map((y) => (
+                    <option key={y} value={y}>
+                      {y}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <button
+                type="button"
+                onClick={nextMonth}
+                className="inline-flex h-7 w-7 items-center justify-center rounded-md border border-border bg-background text-foreground hover:bg-accent cursor-pointer"
+                aria-label="Next month"
+              >
+                <ChevronRight className="h-3.5 w-3.5" />
+              </button>
+            </div>
+
+            {/* Weekday headings */}
+            <div className="grid grid-cols-7 gap-0.5 text-center text-[11px] font-medium text-muted-foreground">
+              {WEEKDAYS.map((w) => (
+                <div key={w} className="py-1">
+                  {w}
+                </div>
+              ))}
+            </div>
+
+            {/* Day grid */}
+            <div className="mt-0.5 grid grid-cols-7 gap-0.5">
+              {days.map((day, i) => {
+                if (day === null) return <div key={`empty-${i}`} className="h-8" />;
+                const cellDate = new Date(viewYear, viewMonth, day);
+                const iso = toIsoDate(cellDate);
+                const isSelected = value === iso;
+                const isToday = iso === todayIso;
+                return (
+                  <button
+                    key={iso}
+                    type="button"
+                    onClick={() => {
+                      onChange(iso);
+                      setOpen(false);
+                    }}
+                    className={cn(
+                      'flex h-8 w-full items-center justify-center rounded-md text-xs font-medium transition-colors cursor-pointer',
+                      isSelected
+                        ? 'bg-primary text-primary-foreground font-semibold'
+                        : isToday
+                        ? 'bg-accent text-accent-foreground font-semibold'
+                        : 'text-foreground hover:bg-accent hover:text-accent-foreground'
+                    )}
+                  >
+                    {day}
+                  </button>
+                );
+              })}
+            </div>
+          </div>,
+          document.body
+        )
+      : null;
+
   return (
     <div ref={containerRef} className={cn('relative w-full', className)}>
       {required && (
@@ -130,6 +289,7 @@ export const DatePicker: React.FC<DatePickerProps> = ({
         />
       )}
       <button
+        ref={triggerRef}
         type="button"
         disabled={disabled}
         onClick={() => setOpen((o) => !o)}
@@ -142,97 +302,7 @@ export const DatePicker: React.FC<DatePickerProps> = ({
         <CalendarIcon className="h-4 w-4 shrink-0 text-muted-foreground" />
       </button>
 
-      {open && (
-        <div className="absolute left-0 top-full z-[70] mt-1.5 w-[272px] rounded-xl border border-border bg-popover p-3 text-popover-foreground shadow-lg">
-          {/* Header: Prev / Month + Year / Next */}
-          <div className="mb-2.5 flex items-center justify-between gap-1">
-            <button
-              type="button"
-              onClick={prevMonth}
-              className="inline-flex h-7 w-7 items-center justify-center rounded-md border border-border bg-background text-foreground hover:bg-accent cursor-pointer"
-              aria-label="Previous month"
-            >
-              <ChevronLeft className="h-3.5 w-3.5" />
-            </button>
-
-            <div className="flex items-center gap-1">
-              <select
-                value={viewMonth}
-                onChange={(e) => setViewMonth(Number(e.target.value))}
-                className="h-7 rounded-md border border-input bg-background px-1.5 text-xs font-medium text-foreground focus:outline-none focus:ring-1 focus:ring-ring cursor-pointer"
-                aria-label="Month"
-              >
-                {MONTHS.map((m, idx) => (
-                  <option key={m} value={idx}>
-                    {m}
-                  </option>
-                ))}
-              </select>
-              <select
-                value={viewYear}
-                onChange={(e) => setViewYear(Number(e.target.value))}
-                className="h-7 rounded-md border border-input bg-background px-1.5 text-xs font-medium text-foreground focus:outline-none focus:ring-1 focus:ring-ring cursor-pointer"
-                aria-label="Year"
-              >
-                {years.map((y) => (
-                  <option key={y} value={y}>
-                    {y}
-                  </option>
-                ))}
-              </select>
-            </div>
-
-            <button
-              type="button"
-              onClick={nextMonth}
-              className="inline-flex h-7 w-7 items-center justify-center rounded-md border border-border bg-background text-foreground hover:bg-accent cursor-pointer"
-              aria-label="Next month"
-            >
-              <ChevronRight className="h-3.5 w-3.5" />
-            </button>
-          </div>
-
-          {/* Weekday headings */}
-          <div className="grid grid-cols-7 gap-0.5 text-center text-[11px] font-medium text-muted-foreground">
-            {WEEKDAYS.map((w) => (
-              <div key={w} className="py-1">
-                {w}
-              </div>
-            ))}
-          </div>
-
-          {/* Day grid */}
-          <div className="mt-0.5 grid grid-cols-7 gap-0.5">
-            {days.map((day, i) => {
-              if (day === null) return <div key={`empty-${i}`} className="h-8" />;
-              const cellDate = new Date(viewYear, viewMonth, day);
-              const iso = toIsoDate(cellDate);
-              const isSelected = value === iso;
-              const isToday = iso === todayIso;
-              return (
-                <button
-                  key={iso}
-                  type="button"
-                  onClick={() => {
-                    onChange(iso);
-                    setOpen(false);
-                  }}
-                  className={cn(
-                    'flex h-8 w-full items-center justify-center rounded-md text-xs font-medium transition-colors cursor-pointer',
-                    isSelected
-                      ? 'bg-primary text-primary-foreground font-semibold'
-                      : isToday
-                      ? 'bg-accent text-accent-foreground font-semibold'
-                      : 'text-foreground hover:bg-accent hover:text-accent-foreground'
-                  )}
-                >
-                  {day}
-                </button>
-              );
-            })}
-          </div>
-        </div>
-      )}
+      {popover}
     </div>
   );
 };

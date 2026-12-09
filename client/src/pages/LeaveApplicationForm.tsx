@@ -7,6 +7,8 @@ import { getLeaveTypeLabel } from '../utils/leaveTypeLabel';
 import { SignaturePad } from '../components/SignaturePad';
 import { MobileDatePicker } from '../components/pickers/MobileDatePicker';
 import { MobileSelect } from '../components/pickers/MobileSelect';
+import { apiFetchCached } from '../utils/offlineCache';
+import { CalendarHoliday, calculateWorkingDays, getYearsInRange } from '../utils/workingDays';
 
 /**
  * Stage 1 of the leave application: the applicant fills in their part and signs.
@@ -53,22 +55,6 @@ const todayISO = () => {
   return `${y}-${m}-${d}`;
 };
 
-/** Counts working days so the applicant sees the number that will be deducted. */
-function workingDays(from: string, to: string): number {
-  if (!from || !to) return 0;
-  const start = new Date(`${from}T00:00:00Z`);
-  const end = new Date(`${to}T00:00:00Z`);
-  if (Number.isNaN(start.getTime()) || Number.isNaN(end.getTime()) || end < start) return 0;
-
-  let days = 0;
-  for (const cursor = new Date(start); cursor <= end; cursor.setUTCDate(cursor.getUTCDate() + 1)) {
-    const day = cursor.getUTCDay();
-    if (day === 0 || day === 6) continue;
-    days++;
-  }
-  return days;
-}
-
 const formatDDMMYY = (iso: string) => {
   if (!iso) return '—';
   const date = new Date(`${iso.slice(0, 10)}T00:00:00Z`);
@@ -99,6 +85,7 @@ export const LeaveApplicationForm: React.FC = () => {
   const [startDate, setStartDate] = useState('');
   const [endDate, setEndDate] = useState('');
   const [reason, setReason] = useState('');
+  const [holidaysByYear, setHolidaysByYear] = useState<Record<number, CalendarHoliday[]>>({});
 
   // Signature
   const [signature, setSignature] = useState<string | null>(null);
@@ -129,9 +116,36 @@ export const LeaveApplicationForm: React.FC = () => {
     if (user?.name) setApplicantName(user.name);
   }, [user?.name]);
 
+  useEffect(() => {
+    const years = getYearsInRange(startDate, endDate);
+    const missing = years.filter((y) => !(y in holidaysByYear));
+    if (missing.length === 0) return;
+    Promise.all(
+      missing.map(async (y) => {
+        try {
+          const res = await apiFetchCached(`/leave/holidays?year=${y}`);
+          return [y, (res?.holidays || []) as CalendarHoliday[]] as const;
+        } catch {
+          return [y, [] as CalendarHoliday[]] as const;
+        }
+      })
+    ).then((fetched) => {
+      setHolidaysByYear((prev) => {
+        const next = { ...prev };
+        for (const [y, list] of fetched) next[y] = list;
+        return next;
+      });
+    });
+  }, [startDate, endDate, holidaysByYear]);
+
   const selectedType = config?.leaveTypes.find((type) => type.id === leaveTypeId);
   const isOtherType = ['other', 'others'].includes(String(selectedType?.code || '').toLowerCase());
-  const totalDays = useMemo(() => workingDays(startDate, endDate), [startDate, endDate]);
+  const allHolidays = useMemo(() => Object.values(holidaysByYear).flat(), [holidaysByYear]);
+  const leaveBreakdown = useMemo(
+    () => calculateWorkingDays(startDate, endDate, allHolidays),
+    [startDate, endDate, allHolidays]
+  );
+  const totalDays = leaveBreakdown.workingDays;
 
   const missingLetterhead = useMemo(() => {
     const gaps = config?.letterheadGaps || {};
@@ -438,6 +452,12 @@ export const LeaveApplicationForm: React.FC = () => {
                 <span className="ml-1 text-slate-400">
                   ({formatDDMMYY(startDate)} → {formatDDMMYY(endDate)})
                 </span>
+              )}
+              {leaveBreakdown.holidayDays > 0 && (
+                <div className="mt-0.5 text-[10px] text-slate-500">
+                  {tr('Mengecualikan hari libur', 'Excludes holidays')}:{' '}
+                  {leaveBreakdown.matchedHolidays.map((h) => h.name).join(', ')}
+                </div>
               )}
             </div>
 

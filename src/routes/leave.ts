@@ -825,7 +825,7 @@ leaveRoutes.post('/applications', async (c) => {
     return c.json({ error: 'Anda hanya dapat mengajukan cuti untuk diri sendiri.' }, 403);
   }
 
-  const departmentId = String(body.department_id || '').trim();
+  let departmentId = String(body.department_id || '').trim();
   const leaveTypeId = String(body.leave_type_id || '').trim();
   const startDate = String(body.start_date || '').trim();
   const endDate = String(body.end_date || '').trim();
@@ -833,7 +833,7 @@ leaveRoutes.post('/applications', async (c) => {
   const otherNote = String(body.leave_type_other_note || '').trim();
   const reason = String(body.reason || '').trim();
 
-  const missing = Object.entries({ departmentId, leaveTypeId, startDate, endDate, signature, reason })
+  const missing = Object.entries({ leaveTypeId, startDate, endDate, signature, reason })
     .filter(([, value]) => !value)
     .map(([key]) => key);
   if (missing.length > 0) {
@@ -843,10 +843,24 @@ leaveRoutes.post('/applications', async (c) => {
     return c.json({ error: 'Tanggal selesai tidak boleh sebelum tanggal mulai.' }, 400);
   }
 
-  // Both choices must be real rows: the options are configuration, not literals.
-  const department = await c.env.DB.prepare(`SELECT id, name FROM departments WHERE id = ?`)
-    .bind(departmentId)
+  const employee = await c.env.DB.prepare(
+    `SELECT id, full_name, manager_id, department_id FROM employees WHERE id = ?`
+  )
+    .bind(employeeId)
     .first<any>();
+  if (!employee) return c.json({ error: 'Karyawan tidak ditemukan.' }, 404);
+
+  if (!departmentId) {
+    departmentId = String(employee.department_id || '').trim();
+  }
+
+  // Resolve department (explicit, employee's own, or first configured department)
+  let department = departmentId
+    ? await c.env.DB.prepare(`SELECT id, name FROM departments WHERE id = ?`).bind(departmentId).first<any>()
+    : null;
+  if (!department && !body.department_id) {
+    department = await c.env.DB.prepare(`SELECT id, name FROM departments ORDER BY name ASC LIMIT 1`).first<any>();
+  }
   if (!department) return c.json({ error: 'Departemen tidak ditemukan.' }, 400);
 
   const leaveType = await c.env.DB.prepare(`SELECT id, code, name FROM leave_types WHERE id = ?`)
@@ -857,13 +871,6 @@ leaveRoutes.post('/applications', async (c) => {
   if (['other', 'others'].includes(String(leaveType.code).toLowerCase()) && !otherNote) {
     return c.json({ error: 'Jelaskan jenis cuti "Others".' }, 400);
   }
-
-  const employee = await c.env.DB.prepare(
-    `SELECT id, full_name, manager_id FROM employees WHERE id = ?`
-  )
-    .bind(employeeId)
-    .first<any>();
-  if (!employee) return c.json({ error: 'Karyawan tidak ditemukan.' }, 404);
 
   // Working days, holiday-aware, is the number that actually gets deducted.
   const holidayRows = await c.env.DB.prepare(
@@ -892,6 +899,37 @@ leaveRoutes.post('/applications', async (c) => {
   const slaDueAt = workingDaySlaDueAt(submissionDate, holidays);
   const computedDays = totalDays ?? Math.max(1, countWorkingDaysFallback(startDate, endDate, holidays));
 
+  if (String(leaveType.code || '').toLowerCase() === 'annual') {
+    const bal = await c.env.DB.prepare(
+      `SELECT remaining_days FROM leave_balances WHERE employee_id = ? AND leave_type_id = ?`
+    )
+      .bind(employeeId, leaveTypeId)
+      .first<any>();
+    if (bal && Number(bal.remaining_days) < computedDays) {
+      return c.json(
+        {
+          error: `Saldo cuti tahunan tidak mencukupi (Tersisa: ${bal.remaining_days} hari, diajukan: ${computedDays} hari)`,
+        },
+        400
+      );
+    }
+  }
+
+  let savedAttachmentKey: string | null = body.attachment_key ? String(body.attachment_key) : null;
+  if (typeof body.attachment_base64 === 'string' && body.attachment_base64.length > 0) {
+    savedAttachmentKey = `leave/${employeeId}/${requestId}-${Date.now()}`;
+    const raw = body.attachment_base64.includes(',')
+      ? body.attachment_base64.split(',').pop() || ''
+      : body.attachment_base64;
+    const binary = atob(raw);
+    const bytes = Uint8Array.from(binary, (char: string) => char.charCodeAt(0));
+    await putFile(c.env, {
+      key: savedAttachmentKey,
+      data: bytes,
+      contentType: body.attachment_mime || 'image/jpeg',
+    });
+  }
+
   const applicantCtx = await getEmployeeLevelContext(c.env.DB, { ...user, employeeId });
   let initialStatus: LeaveStatus = 'pending_administrator';
   if (hasLevelBypassOnly(applicantCtx, 'bypass_approval_chain')) {
@@ -908,10 +946,10 @@ leaveRoutes.post('/applications', async (c) => {
   await c.env.DB.prepare(
     `INSERT INTO leave_requests (
        id, tenant_id, employee_id, leave_type_id, start_date, end_date, total_days,
-       reason, status, reference_no, submission_date, department_id, department_label,
+       reason, attachment_key, status, reference_no, submission_date, department_id, department_label,
        leave_type_label, leave_type_other_note, applicant_signature, applicant_signed_at,
        submitted_at, sla_due_at
-     ) VALUES (?, 'default', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP, ?)`
+     ) VALUES (?, 'default', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP, ?)`
   )
     .bind(
       requestId,
@@ -921,6 +959,7 @@ leaveRoutes.post('/applications', async (c) => {
       endDate,
       computedDays,
       reason,
+      savedAttachmentKey,
       initialStatus,
       referenceNo,
       submissionDate,

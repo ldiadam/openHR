@@ -248,7 +248,10 @@ export const App: React.FC = () => {
             path="/leave-applications"
             element={<Navigate to="/leave" replace />}
           />
-          <Route path="/app/leave-application" element={<ProtectedRoute requiredModule="leave"><LeaveApplicationForm /></ProtectedRoute>} />
+          <Route
+            path="/app/leave-application"
+            element={<Navigate to="/app/requests?type=leave" replace />}
+          />
           <Route
             path="/shifts"
             element={

@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { toast } from 'sonner';
 import { useSearchParams, Link, useNavigate } from 'react-router-dom';
 import {
@@ -25,6 +25,8 @@ import { useCompany } from '../context/CompanyContext';
 import { useAuth } from '../context/AuthContext';
 import { CameraModal } from '../components/CameraModal';
 import { PettyCashPanel } from '../components/PettyCashPanel';
+import { SignaturePad } from '../components/SignaturePad';
+import { generateLeaveFormPdf } from '../utils/leaveFormPdf';
 import { MobileDatePicker } from '../components/pickers/MobileDatePicker';
 import { EssFab } from '../components/EssSubpageShell';
 import { MobileTimePicker } from '../components/pickers/MobileTimePicker';
@@ -32,6 +34,13 @@ import { MobileSelect } from '../components/pickers/MobileSelect';
 import { MobileMonthPicker } from '../components/pickers/MobileMonthPicker';
 import { generateCombinedReceiptsPdf, ClaimItemForPdf } from '../utils/claimPdf';
 import { fileToDownscaledDataUrl } from '../utils/image';
+import {
+  CalendarHoliday,
+  calculateOvertimeHours,
+  calculateWorkingDays,
+  getYearsInRange,
+  isWeekendOrHoliday,
+} from '../utils/workingDays';
 
 export const EmployeeRequests: React.FC = () => {
   const { t, tr, lang, formatDate, formatCurrency } = useLanguage();
@@ -54,6 +63,7 @@ export const EmployeeRequests: React.FC = () => {
 
   const [leaveTypes, setLeaveTypes] = useState<any[]>([]);
   const [leaveBalances, setLeaveBalances] = useState<any[]>([]);
+  const [holidaysByYear, setHolidaysByYear] = useState<Record<number, CalendarHoliday[]>>({});
   const [history, setHistory] = useState<any[]>([]);
   const [loading, setLoading] = useState(false);
   const [downloading, setDownloading] = useState(false);
@@ -71,6 +81,9 @@ export const EmployeeRequests: React.FC = () => {
   const [leaveEnd, setLeaveEnd] = useState('');
   const [leaveDays, setLeaveDays] = useState('1');
   const [leaveReason, setLeaveReason] = useState('');
+  const [leaveOtherNote, setLeaveOtherNote] = useState('');
+  const [leaveSignature, setLeaveSignature] = useState<string | null>(null);
+  const [printingLeaveId, setPrintingLeaveId] = useState<string | null>(null);
   const [leaveAttachment, setLeaveAttachment] = useState<string | null>(null);
   const [leaveAttachmentName, setLeaveAttachmentName] = useState('');
   const [leaveAttachmentMime, setLeaveAttachmentMime] = useState('image/jpeg');
@@ -132,9 +145,65 @@ export const EmployeeRequests: React.FC = () => {
     }
   };
 
+  const ensureHolidaysLoaded = async (years: number[]) => {
+    const missing = years.filter((y) => !(y in holidaysByYear));
+    if (missing.length === 0) return;
+    const fetched = await Promise.all(
+      missing.map(async (y) => {
+        try {
+          const res = await apiFetchCached(`/leave/holidays?year=${y}`);
+          return [y, (res?.holidays || []) as CalendarHoliday[]] as const;
+        } catch {
+          return [y, [] as CalendarHoliday[]] as const;
+        }
+      })
+    );
+    setHolidaysByYear((prev) => {
+      const next = { ...prev };
+      for (const [y, list] of fetched) next[y] = list;
+      return next;
+    });
+  };
+
   useEffect(() => {
     loadData();
+    ensureHolidaysLoaded([new Date().getFullYear()]);
   }, []);
+
+  useEffect(() => {
+    const years = getYearsInRange(leaveStart, leaveEnd);
+    if (years.length > 0) ensureHolidaysLoaded(years);
+  }, [leaveStart, leaveEnd]);
+
+  useEffect(() => {
+    const years = getYearsInRange(otDate, otDate);
+    if (years.length > 0) ensureHolidaysLoaded(years);
+  }, [otDate]);
+
+  const allLoadedHolidays = useMemo(
+    () => Object.values(holidaysByYear).flat(),
+    [holidaysByYear]
+  );
+
+  const leaveBreakdown = useMemo(
+    () => calculateWorkingDays(leaveStart, leaveEnd, allLoadedHolidays),
+    [leaveStart, leaveEnd, allLoadedHolidays]
+  );
+
+  useEffect(() => {
+    if (!leaveStart || !leaveEnd || leaveEnd < leaveStart) return;
+    setLeaveDays(String(leaveBreakdown.workingDays));
+  }, [leaveStart, leaveEnd, leaveBreakdown.workingDays]);
+
+  useEffect(() => {
+    const hrs = calculateOvertimeHours(otStart, otEnd);
+    if (hrs > 0) setOtHours(String(hrs));
+  }, [otStart, otEnd]);
+
+  useEffect(() => {
+    if (!otDate) return;
+    setOtIsHoliday(isWeekendOrHoliday(otDate, allLoadedHolidays));
+  }, [otDate, allLoadedHolidays]);
 
   useEffect(() => {
     loadHistory(view);
@@ -165,22 +234,60 @@ export const EmployeeRequests: React.FC = () => {
       });
       return;
     }
+    const parsedDays = parseFloat(leaveDays);
+    if (!Number.isFinite(parsedDays) || parsedDays <= 0) {
+      setMsg({
+        type: 'error',
+        text: tr(
+          'Rentang tanggal yang dipilih tidak memiliki hari kerja (akhir pekan / hari libur).',
+          'Selected date range has no working days (weekend / holiday).'
+        ),
+      });
+      return;
+    }
+    const selectedLeaveType = leaveTypes.find((lt) => lt.id === leaveTypeId);
+    const isOtherLeaveType = ['other', 'others'].includes(String(selectedLeaveType?.code || '').toLowerCase());
+    if (isOtherLeaveType && !leaveOtherNote.trim()) {
+      setMsg({
+        type: 'error',
+        text: tr('Jelaskan keterangan untuk jenis cuti "Others".', 'Please explain the "Others" leave type.'),
+      });
+      return;
+    }
+    if (!leaveSignature) {
+      setMsg({
+        type: 'error',
+        text: tr('Tanda tangan pemohon wajib diisi.', 'Applicant signature is required.'),
+      });
+      return;
+    }
     try {
-      const res = await apiFetch('/leave/requests', {
+      const res = await apiFetch('/leave/applications', {
         method: 'POST',
         body: JSON.stringify({
+          employee_id: user?.employeeId,
           leave_type_id: leaveTypeId,
+          leave_type_other_note: isOtherLeaveType ? leaveOtherNote.trim() : undefined,
           start_date: leaveStart,
           end_date: leaveEnd,
-          total_days: parseFloat(leaveDays),
-          reason: leaveReason,
+          total_days: parsedDays,
+          reason: leaveReason.trim(),
+          applicant_signature: leaveSignature,
+          submission_date: today,
           attachment_base64: leaveAttachment || undefined,
           attachment_mime: leaveAttachment ? leaveAttachmentMime : undefined,
         }),
       });
-      setMsg({ type: 'success', text: res.message });
+      setMsg({
+        type: 'success',
+        text: res.referenceNo
+          ? tr(`Pengajuan cuti dikirim (${res.referenceNo}).`, `Leave request submitted (${res.referenceNo}).`)
+          : res.message,
+      });
       setShowForm(false);
       setLeaveReason('');
+      setLeaveOtherNote('');
+      setLeaveSignature(null);
       setLeaveAttachment(null);
       setLeaveAttachmentName('');
       loadHistory('leave');
@@ -353,14 +460,38 @@ export const EmployeeRequests: React.FC = () => {
     }
   };
 
+  const handleDownloadLeavePdf = async (requestId: string) => {
+    setPrintingLeaveId(requestId);
+    try {
+      const res = await apiFetch(`/leave/applications/${requestId}/print`);
+      await generateLeaveFormPdf({
+        application: res.application,
+        letterhead: res.letterhead,
+        adminFlags: res.adminClashFlags || [],
+        deptHeadFlags: res.deptHeadFlags || [],
+        departments: res.departments || [],
+        leaveTypes: res.leaveTypes || [],
+        template: res.formTemplate,
+      });
+    } catch (err: any) {
+      toast.error(err.message || tr('Gagal mengunduh PDF formulir cuti.', 'Failed to download leave form PDF.'));
+    } finally {
+      setPrintingLeaveId(null);
+    }
+  };
+
   const statusCounts = {
-    pending: history.filter((h) => h.status === 'pending').length,
+    pending: history.filter((h) => String(h.status || '').startsWith('pending')).length,
     approved: history.filter((h) => h.status === 'approved').length,
     paid: history.filter((h) => h.status === 'paid').length,
     rejected: history.filter((h) => h.status === 'rejected').length,
   };
   const filteredHistory =
-    statusFilter === 'all' ? history : history.filter((h) => h.status === statusFilter);
+    statusFilter === 'all'
+      ? history
+      : statusFilter === 'pending'
+        ? history.filter((h) => String(h.status || '').startsWith('pending'))
+        : history.filter((h) => h.status === statusFilter);
 
   const [claimYear, claimMonthNumber] = claimMonth.split('-').map(Number);
   const claimPrevMonth = new Date(claimYear, claimMonthNumber - 2, 25);
@@ -534,16 +665,8 @@ export const EmployeeRequests: React.FC = () => {
         <div className="order-3 bg-white p-5 rounded-3xl border border-slate-200/80 shadow-xs space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-slate-100">
             <h3 className="font-bold text-xs uppercase text-slate-900">{t.leave.requestLeave}</h3>
-            <div className="flex items-center gap-2">
-              <div className="text-xs text-blue-600 font-semibold">
-                {t.leave.annualLeaveBalance}: {leaveBalances.find((b) => b.leave_type_code === 'annual')?.remaining_days || 12} {t.leave.remainingDays}
-              </div>
-              <Link
-                to="/app/leave-application"
-                className="rounded-lg bg-slate-900 px-2.5 py-1 text-[10px] font-bold text-white hover:bg-slate-800"
-              >
-                {tr('Formulir Resmi (TTD & PDF)', 'Official Form (Sign & PDF)')}
-              </Link>
+            <div className="text-xs text-blue-600 font-semibold">
+              {t.leave.annualLeaveBalance}: {leaveBalances.find((b) => b.leave_type_code === 'annual')?.remaining_days || 12} {t.leave.remainingDays}
             </div>
           </div>
 
@@ -561,12 +684,34 @@ export const EmployeeRequests: React.FC = () => {
               />
             </div>
 
+            {['other', 'others'].includes(
+              String(leaveTypes.find((lt) => lt.id === leaveTypeId)?.code || '').toLowerCase()
+            ) && (
+              <div>
+                <label className="block text-slate-600 font-medium mb-1">
+                  {tr('Keterangan "Others" *', '"Others" Explanation *')}
+                </label>
+                <input
+                  required
+                  value={leaveOtherNote}
+                  onChange={(e) => setLeaveOtherNote(e.target.value)}
+                  placeholder={tr('Jelaskan jenis cuti...', 'Explain the leave type...')}
+                  className="w-full p-2 border border-slate-300 rounded-xl"
+                />
+              </div>
+            )}
+
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
               <div className="min-w-0">
                 <label className="block text-slate-600 font-medium mb-1">{tr('Tgl Mulai', 'Start Date')}</label>
                 <MobileDatePicker
                   value={leaveStart}
-                  onChange={setLeaveStart}
+                  onChange={(val) => {
+                    setLeaveStart(val);
+                    if (val && (!leaveEnd || leaveEnd < val)) {
+                      setLeaveEnd(val);
+                    }
+                  }}
                   min={getLocalDateString()}
                   placeholder={tr('Pilih tanggal', 'Select date')}
                 />
@@ -593,6 +738,39 @@ export const EmployeeRequests: React.FC = () => {
                 onChange={(e) => setLeaveDays(e.target.value)}
                 className="w-full p-2 border border-slate-300 rounded-xl"
               />
+              {leaveStart && leaveEnd && leaveEnd >= leaveStart && (
+                <p
+                  className={`mt-1 text-[11px] ${
+                    leaveBreakdown.workingDays === 0 ? 'text-rose-600 font-medium' : 'text-slate-500'
+                  }`}
+                >
+                  {leaveBreakdown.workingDays === 0
+                    ? tr(
+                        'Tidak ada hari kerja di rentang ini (akhir pekan / hari libur).',
+                        'No working days in this range (weekend / holiday).'
+                      )
+                    : tr(
+                        `Dihitung otomatis dari kalender (${leaveBreakdown.totalCalendarDays} hari kalender${
+                          leaveBreakdown.weekendDays > 0 ? `, −${leaveBreakdown.weekendDays} akhir pekan` : ''
+                        }${
+                          leaveBreakdown.holidayDays > 0
+                            ? `, −${leaveBreakdown.holidayDays} libur: ${leaveBreakdown.matchedHolidays
+                                .map((h) => h.name)
+                                .join(', ')}`
+                            : ''
+                        }).`,
+                        `Auto-calculated from calendar (${leaveBreakdown.totalCalendarDays} calendar days${
+                          leaveBreakdown.weekendDays > 0 ? `, −${leaveBreakdown.weekendDays} weekend` : ''
+                        }${
+                          leaveBreakdown.holidayDays > 0
+                            ? `, −${leaveBreakdown.holidayDays} holiday: ${leaveBreakdown.matchedHolidays
+                                .map((h) => h.name)
+                                .join(', ')}`
+                            : ''
+                        }).`
+                      )}
+                </p>
+              )}
             </div>
 
             <div>
@@ -622,11 +800,20 @@ export const EmployeeRequests: React.FC = () => {
               )}
             </div>
 
+            <div>
+              <SignaturePad
+                label={`${tr('Tanda Tangan Pemohon', 'Applicant Signature')} *`}
+                value={leaveSignature}
+                onChange={setLeaveSignature}
+                height={130}
+              />
+            </div>
+
             <button
               type="submit"
-              className="w-full py-2.5 bg-blue-600 text-white font-bold rounded-xl shadow-xs hover:bg-blue-700 transition"
+              className="w-full py-2.5 bg-blue-600 text-white font-bold rounded-xl shadow-xs hover:bg-blue-700 transition cursor-pointer"
             >
-              {tr('Kirim Pengajuan Cuti', 'Submit Leave Request')}
+              {tr('Tanda Tangani & Kirim Pengajuan', 'Sign & Submit Leave Request')}
             </button>
           </form>
         </div>
@@ -985,15 +1172,36 @@ export const EmployeeRequests: React.FC = () => {
                 )}
 
                 {h.reason && <p className="text-[11px] text-slate-600 italic">"{h.reason}"</p>}
-                {h.attachment_key && (
-                  <a
-                    href={`/api/leave/requests/${h.id}/attachment?token=${getToken()}`}
-                    target="_blank"
-                    rel="noreferrer"
-                    className="inline-flex items-center gap-1 text-[11px] font-semibold text-blue-700 hover:underline"
-                  >
-                    {tr('Lihat Lampiran', 'View Attachment')}
-                  </a>
+                {(view === 'leave' || h.attachment_key) && (
+                  <div className="flex flex-wrap items-center gap-2 pt-0.5">
+                    {view === 'leave' && (
+                      <button
+                        type="button"
+                        disabled={printingLeaveId === h.id}
+                        onClick={() => handleDownloadLeavePdf(h.id)}
+                        className="inline-flex items-center gap-1 rounded-md border border-slate-200 bg-white px-2 py-1 text-[11px] font-semibold text-slate-700 hover:bg-slate-100 disabled:opacity-50 cursor-pointer"
+                      >
+                        <FileDown size={12} />
+                        <span>
+                          {printingLeaveId === h.id
+                            ? tr('Membuat PDF...', 'Generating PDF...')
+                            : h.reference_no
+                              ? `PDF · ${h.reference_no}`
+                              : tr('Unduh PDF', 'Download PDF')}
+                        </span>
+                      </button>
+                    )}
+                    {h.attachment_key && (
+                      <a
+                        href={`/api/leave/requests/${h.id}/attachment?token=${getToken()}`}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="inline-flex items-center gap-1 text-[11px] font-semibold text-blue-700 hover:underline"
+                      >
+                        {tr('Lihat Lampiran', 'View Attachment')}
+                      </a>
+                    )}
+                  </div>
                 )}
                 {h.rejection_note && <p className="text-[11px] text-rose-600 font-medium">{tr('Catatan Penolakan:', 'Rejection Note:')} {h.rejection_note}</p>}
 
