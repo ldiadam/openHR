@@ -1439,18 +1439,22 @@ leaveRoutes.get('/applications/:id/print', async (c) => {
     return c.json({ error: 'Forbidden' }, 403);
   }
 
-  const lang = c.req.query('lang') === 'en' ? 'en' : 'id';
+  const rawLang = c.req.query('lang') || c.req.header('X-Language');
+  const lang = rawLang === 'en' ? 'en' : 'id';
   const pickLeaveLabel = (row: { name?: string | null; name_id?: string | null; name_en?: string | null }) =>
     lang === 'en'
       ? row.name_en || row.name || row.name_id || ''
       : row.name_id || row.name || row.name_en || '';
 
+  const reqYear =
+    parseInt(String(request.start_date || '').slice(0, 4), 10) || new Date().getUTCFullYear();
+
   // The printed form lists every department and leave type as a checkbox, so the
   // payload carries the full option sets rather than only this application's.
-  const [departmentRows, leaveTypeRows, holidayRows, leaveTpl] = await Promise.all([
+  const [departmentRows, leaveTypeRows, holidayRows, balanceRow, leaveTpl] = await Promise.all([
     c.env.DB.prepare(`SELECT name FROM departments ORDER BY name ASC`).all<any>(),
     c.env.DB.prepare(
-      `SELECT id, name, name_id, name_en FROM leave_types WHERE COALESCE(is_active, 1) = 1 ORDER BY COALESCE(sort_order, 100) ASC, name ASC`
+      `SELECT id, name, name_id, name_en, default_days FROM leave_types WHERE COALESCE(is_active, 1) = 1 ORDER BY COALESCE(sort_order, 100) ASC, name ASC`
     ).all<any>(),
     request.start_date && request.end_date
       ? c.env.DB.prepare(
@@ -1459,6 +1463,17 @@ leaveRoutes.get('/applications/:id/print', async (c) => {
           .bind(String(request.start_date).slice(0, 10), String(request.end_date).slice(0, 10))
           .all<any>()
       : Promise.resolve({ results: [] }),
+    request.employee_id && request.leave_type_id
+      ? c.env.DB.prepare(
+          `SELECT year, total_entitled, used_days, remaining_days, adjusted_days
+           FROM leave_balances
+           WHERE employee_id = ? AND leave_type_id = ?
+           ORDER BY CASE WHEN year = ? THEN 0 ELSE 1 END, year DESC
+           LIMIT 1`
+        )
+          .bind(request.employee_id, request.leave_type_id, reqYear)
+          .first<any>()
+      : Promise.resolve(null),
     loadLeaveFormTemplate(c.env),
   ]);
 
@@ -1468,6 +1483,48 @@ leaveRoutes.get('/applications/:id/print', async (c) => {
       name_id: request.leave_type_name_id,
       name_en: request.leave_type_name_en,
     }) || request.leave_type_label;
+
+  const matchedType = (leaveTypeRows.results || []).find((r: any) => r.id === request.leave_type_id);
+  const requestedDays = Number(request.total_days || 0);
+  const isDeducted = Boolean(request.side_effects_applied_at || request.status === 'approved');
+  let leaveBalance: {
+    year: number;
+    leave_type_label: string;
+    total_entitled: number;
+    used_days: number;
+    remaining_before: number;
+    requested_days: number;
+    remaining_after: number;
+    is_deducted: boolean;
+  } | null = null;
+
+  if (balanceRow) {
+    const totalEntitled = Number(balanceRow.total_entitled || 0) + Number(balanceRow.adjusted_days || 0);
+    const usedDays = Number(balanceRow.used_days || 0);
+    const currentRemaining = Number(balanceRow.remaining_days ?? Math.max(0, totalEntitled - usedDays));
+    leaveBalance = {
+      year: Number(balanceRow.year || reqYear),
+      leave_type_label: localizedAppLeaveLabel,
+      total_entitled: totalEntitled,
+      used_days: usedDays,
+      remaining_before: isDeducted ? currentRemaining + requestedDays : currentRemaining,
+      requested_days: requestedDays,
+      remaining_after: isDeducted ? currentRemaining : currentRemaining - requestedDays,
+      is_deducted: isDeducted,
+    };
+  } else if (matchedType && Number(matchedType.default_days || 0) > 0) {
+    const defaultDays = Number(matchedType.default_days);
+    leaveBalance = {
+      year: reqYear,
+      leave_type_label: localizedAppLeaveLabel,
+      total_entitled: defaultDays,
+      used_days: isDeducted ? requestedDays : 0,
+      remaining_before: defaultDays,
+      requested_days: requestedDays,
+      remaining_after: defaultDays - requestedDays,
+      is_deducted: isDeducted,
+    };
+  }
 
   return c.json({
     application: {
@@ -1483,6 +1540,8 @@ leaveRoutes.get('/applications/:id/print', async (c) => {
     departments: (departmentRows.results || []).map((row: any) => row.name),
     leaveTypes: (leaveTypeRows.results || []).map((row: any) => pickLeaveLabel(row)).filter(Boolean),
     holidays: holidayRows.results || [],
+    leaveBalance,
+    lang,
     canPrint: user.role === 'owner_admin',
   });
 });

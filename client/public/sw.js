@@ -1,4 +1,4 @@
-const CACHE_VERSION = 'openhr-v5';
+const CACHE_VERSION = 'openhr-v6';
 const SHELL_CACHE = `${CACHE_VERSION}-shell`;
 const ASSET_CACHE = `${CACHE_VERSION}-assets`;
 const SHELL_URLS = ['/', '/manifest.webmanifest', '/icon-192.png', '/icon-512.png'];
@@ -61,7 +61,7 @@ self.addEventListener('fetch', (event) => {
     event.respondWith(
       (async () => {
         try {
-          const response = await fetch(request);
+          const response = await fetch(new Request(request, { cache: 'no-cache' }));
           await putSafely(SHELL_CACHE, '/', response);
           return response;
         } catch {

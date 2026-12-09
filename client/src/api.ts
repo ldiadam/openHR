@@ -89,6 +89,15 @@ export async function apiFetch<T = any>(
     headers.set('Authorization', `Bearer ${token}`);
   }
 
+  if (!headers.has('X-Language')) {
+    try {
+      const savedLang = localStorage.getItem('openhr_lang');
+      headers.set('X-Language', savedLang === 'en' ? 'en' : 'id');
+    } catch {
+      // ignore storage errors
+    }
+  }
+
   const response = await fetch(`${API_BASE}${endpoint}`, {
     ...options,
     headers,
@@ -296,6 +305,15 @@ export async function downloadFile(endpoint: string, fallbackFilename: string = 
   const headers = new Headers();
   if (token) {
     headers.set('Authorization', `Bearer ${token}`);
+  }
+
+  if (!headers.has('X-Language')) {
+    try {
+      const savedLang = localStorage.getItem('openhr_lang');
+      headers.set('X-Language', savedLang === 'en' ? 'en' : 'id');
+    } catch {
+      // ignore storage errors
+    }
   }
 
   const res = await fetch(url, { headers });

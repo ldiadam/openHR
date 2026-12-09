@@ -270,6 +270,7 @@ export const LeaveApprovals: React.FC<{ embedded?: boolean }> = ({ embedded = fa
         departments: res.departments || [],
         leaveTypes: res.leaveTypes || [],
         holidays: res.holidays || [],
+        leaveBalance: res.leaveBalance ?? null,
         lang,
         template: res.formTemplate,
         policyNotes: res.formTemplate?.policyNotes,

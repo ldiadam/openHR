@@ -472,6 +472,7 @@ export const EmployeeRequests: React.FC = () => {
         departments: res.departments || [],
         leaveTypes: res.leaveTypes || [],
         holidays: res.holidays || [],
+        leaveBalance: res.leaveBalance ?? null,
         lang,
         template: res.formTemplate,
         policyNotes: res.formTemplate?.policyNotes,

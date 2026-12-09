@@ -59,6 +59,17 @@ export interface LeaveFormHoliday {
   type?: string | null;
 }
 
+export interface LeaveFormBalance {
+  year: number;
+  leave_type_label?: string;
+  total_entitled: number;
+  used_days: number;
+  remaining_before: number;
+  requested_days: number;
+  remaining_after: number;
+  is_deducted?: boolean;
+}
+
 export interface LeaveFormOptions {
   application: LeaveFormApplication;
   letterhead: LeaveFormLetterhead;
@@ -70,12 +81,53 @@ export interface LeaveFormOptions {
   leaveTypes?: string[];
   /** Company/public holidays overlapping the leave period (for day-by-day breakdown). */
   holidays?: LeaveFormHoliday[];
-  /** Active UI language (affects primary order in bilingual breakdown labels). */
+  /** Employee leave quota/balance summary for this leave type. */
+  leaveBalance?: LeaveFormBalance | null;
+  /** Active UI language: renders strictly in one language ('en' or 'id'). */
   lang?: 'id' | 'en';
   /** Rendered at the bottom of the page. */
   policyNotes?: string[];
   /** Customizable PDF layout/labels template from /api/templates/leave_form. */
   template?: Partial<LeaveFormTemplateConfig> | null;
+}
+
+const INDONESIAN_DEFAULT_LABELS: Partial<LeaveFormTemplateConfig> = {
+  formTitle: 'FORMULIR PENGAJUAN CUTI',
+  referenceLabel: 'No. Referensi:',
+  dateLabel: 'Tanggal:',
+  applicantNameLabel: 'Nama Pemohon:',
+  leaveFromLabel: 'Tanggal Cuti Dari:',
+  leaveToLabel: 'Sampai:',
+  departmentLabel: 'Departemen:',
+  leaveTypeLabel: 'Jenis Cuti:',
+  reasonLabel: 'Alasan:',
+  applicantSignatureLabel: 'Tanda Tangan Pemohon:',
+  adminSectionTitle: 'Untuk Administrasi / Persetujuan',
+  adminCheckHeading: 'Pemeriksaan Administrasi',
+  adminCheckPrompt: 'Centang jika terdapat bentrok jadwal dengan rekan kerja:',
+  adminCheckedDateLabel: 'Diperiksa oleh Administrator pada:',
+  deptHeadHeading: 'Kepala Departemen',
+  deptHeadPrompt: 'Mohon periksa jika terdapat kendala berikut:',
+  approvedLabel: 'Disetujui',
+  notApprovedLabel: 'Tidak Disetujui',
+  managementHeading: 'Manajemen',
+  managementSignatureLabel: 'Tanda Tangan Manajemen:',
+  notesHeading: 'Catatan:',
+};
+
+function localizeTemplate(
+  tpl: LeaveFormTemplateConfig,
+  lang: 'id' | 'en'
+): LeaveFormTemplateConfig {
+  if (lang !== 'id') return tpl;
+  const localized: LeaveFormTemplateConfig = { ...tpl };
+  (Object.keys(INDONESIAN_DEFAULT_LABELS) as Array<keyof LeaveFormTemplateConfig>).forEach((key) => {
+    const idFallback = INDONESIAN_DEFAULT_LABELS[key];
+    if (typeof idFallback === 'string' && localized[key] === DEFAULT_LEAVE_FORM_TEMPLATE[key]) {
+      (localized as any)[key] = idFallback;
+    }
+  });
+  return localized;
 }
 
 function hexToRgb(hex: string): [number, number, number] {
@@ -234,7 +286,10 @@ function drawDateBoxes(doc: jsPDF, x: number, y: number, label: string, iso?: st
 
 export async function generateLeaveFormPdf(options: LeaveFormOptions): Promise<void> {
   const { application: app, letterhead } = options;
-  const tpl = options.template ? parseLeaveFormTemplate(options.template as any) : DEFAULT_LEAVE_FORM_TEMPLATE;
+  const lang: 'id' | 'en' = options.lang === 'id' ? 'id' : 'en';
+  const isId = lang === 'id';
+  const rawTpl = options.template ? parseLeaveFormTemplate(options.template as any) : DEFAULT_LEAVE_FORM_TEMPLATE;
+  const tpl = localizeTemplate(rawTpl, lang);
   const [ar, ag, ab] = hexToRgb(tpl.accentColor);
   const doc = new jsPDF({ unit: 'mm', format: tpl.paperSize });
 
@@ -356,7 +411,7 @@ export async function generateLeaveFormPdf(options: LeaveFormOptions): Promise<v
     doc.setFont('helvetica', 'italic');
     doc.setFontSize(7.2);
     doc.setTextColor(90, 90, 90);
-    doc.text(`Others: ${app.leave_type_other_note}`, margin, y + 2);
+    doc.text(`${isId ? 'Lainnya' : 'Others'}: ${app.leave_type_other_note}`, margin, y + 2);
     y += 5;
   }
 
@@ -369,7 +424,61 @@ export async function generateLeaveFormPdf(options: LeaveFormOptions): Promise<v
     y += reason.length * 3.6 + 2;
   }
 
-  /* ---------- leave period & day-off breakdown table (bilingual EN / ID) ---------- */
+  /* ---------- leave balance summary strip (single language) ---------- */
+  if (options.leaveBalance) {
+    const bal = options.leaveBalance;
+    const fmtDays = (n: number) => {
+      const rounded = Number.isInteger(n) ? String(n) : n.toFixed(1);
+      return isId ? `${rounded} hari` : `${rounded}d`;
+    };
+
+    y += 2;
+    doc.setFillColor(244, 247, 250);
+    doc.setDrawColor(206, 214, 224);
+    doc.setLineWidth(0.2);
+    doc.rect(margin, y, contentWidth, 6.2, 'FD');
+
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(6.6);
+    doc.setTextColor(35, 35, 35);
+    const balTitle = isId
+      ? `Saldo Cuti (${bal.year}):`
+      : `Leave Balance (${bal.year}):`;
+    doc.text(balTitle, margin + 2, y + 4.1);
+
+    const remainingAfter = bal.remaining_after;
+    const isNegative = remainingAfter < 0;
+    const afterLabel = isId
+      ? `${bal.is_deducted ? 'Sisa Saldo' : 'Sisa Setelahnya'}: ${fmtDays(remainingAfter)}`
+      : `${bal.is_deducted ? 'Remaining' : 'After Request'}: ${fmtDays(remainingAfter)}`;
+
+    const prefixSummary = isId
+      ? `Kuota: ${fmtDays(bal.total_entitled)}  |  Terpakai: ${fmtDays(bal.used_days)}  |  ${
+          bal.is_deducted
+            ? `Pengajuan Ini: ${fmtDays(bal.requested_days)}`
+            : `Saat Ini: ${fmtDays(bal.remaining_before)}  |  Pengajuan Ini: -${fmtDays(bal.requested_days)}`
+        }  |  `
+      : `Quota: ${fmtDays(bal.total_entitled)}  |  Used: ${fmtDays(bal.used_days)}  |  ${
+          bal.is_deducted
+            ? `This Request: ${fmtDays(bal.requested_days)}`
+            : `Current: ${fmtDays(bal.remaining_before)}  |  This Request: -${fmtDays(bal.requested_days)}`
+        }  |  `;
+
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(6.5);
+    const afterW = doc.getTextWidth(afterLabel);
+    doc.setTextColor(isNegative ? 185 : 15, isNegative ? 28 : 118, isNegative ? 28 : 110);
+    doc.text(afterLabel, pageWidth - margin - 2, y + 4.1, { align: 'right' });
+
+    doc.setFont('helvetica', 'normal');
+    doc.setFontSize(6.5);
+    doc.setTextColor(60, 60, 60);
+    doc.text(prefixSummary, pageWidth - margin - 2 - afterW, y + 4.1, { align: 'right' });
+
+    y += 6.2;
+  }
+
+  /* ---------- leave period & day-off breakdown table (single language) ---------- */
   if (app.start_date && app.end_date) {
     const start = new Date(`${String(app.start_date).slice(0, 10)}T00:00:00Z`);
     const end = new Date(`${String(app.end_date).slice(0, 10)}T00:00:00Z`);
@@ -380,9 +489,12 @@ export async function generateLeaveFormPdf(options: LeaveFormOptions): Promise<v
         if (key && !holidayMap.has(key)) holidayMap.set(key, h);
       }
 
-      const dayNamesEn = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
-      const dayNamesId = ['Min', 'Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab'];
-      const monthNames = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+      const dayNames = isId
+        ? ['Min', 'Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab']
+        : ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+      const monthNames = isId
+        ? ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des']
+        : ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 
       interface DayRow {
         dateLabel: string;
@@ -404,7 +516,7 @@ export async function generateLeaveFormPdf(options: LeaveFormOptions): Promise<v
         const mm = monthNames[cur.getUTCMonth()];
         const yy = String(cur.getUTCFullYear());
         const dateLabel = `${dd} ${mm} ${yy}`;
-        const dayLabel = `${dayNamesEn[dow]}/${dayNamesId[dow]}`;
+        const dayLabel = dayNames[dow];
 
         if (dow === 0 || dow === 6) {
           weekendCount++;
@@ -412,7 +524,7 @@ export async function generateLeaveFormPdf(options: LeaveFormOptions): Promise<v
             dateLabel,
             dayLabel,
             kind: 'weekend',
-            statusText: 'Weekend (Off) / Akhir Pekan',
+            statusText: isId ? 'Akhir Pekan (Libur)' : 'Weekend (Off)',
           });
         } else if (holidayMap.has(iso)) {
           const hol = holidayMap.get(iso)!;
@@ -422,7 +534,7 @@ export async function generateLeaveFormPdf(options: LeaveFormOptions): Promise<v
             dateLabel,
             dayLabel,
             kind: 'holiday',
-            statusText: `Holiday / Libur: ${hol.name}`,
+            statusText: isId ? `Hari Libur: ${hol.name}` : `Holiday: ${hol.name}`,
           });
         } else {
           workCount++;
@@ -430,7 +542,7 @@ export async function generateLeaveFormPdf(options: LeaveFormOptions): Promise<v
             dateLabel,
             dayLabel,
             kind: 'work',
-            statusText: 'Working Day / Hari Kerja',
+            statusText: isId ? 'Hari Kerja' : 'Working Day',
           });
         }
       }
@@ -447,16 +559,14 @@ export async function generateLeaveFormPdf(options: LeaveFormOptions): Promise<v
       doc.setFont('helvetica', 'bold');
       doc.setFontSize(6.6);
       doc.setTextColor(35, 35, 35);
-      doc.text('Leave Breakdown / Rincian Hari:', margin + 2, y + 4);
+      doc.text(isId ? 'Rincian Hari:' : 'Leave Breakdown:', margin + 2, y + 4);
 
       doc.setFont('helvetica', 'normal');
       doc.setFontSize(6.5);
       doc.setTextColor(60, 60, 60);
-      const summaryText =
-        `Total: ${rows.length}d  |  ` +
-        `Working / Kerja: ${deductedDays}d  |  ` +
-        `Weekend / Akhir Pekan: ${weekendCount}d  |  ` +
-        `Holiday / Libur: ${holidayCount}d`;
+      const summaryText = isId
+        ? `Total: ${rows.length} hari  |  Hari Kerja: ${deductedDays} hari  |  Akhir Pekan: ${weekendCount} hari  |  Hari Libur: ${holidayCount} hari`
+        : `Total: ${rows.length}d  |  Working: ${deductedDays}d  |  Weekend: ${weekendCount}d  |  Holiday: ${holidayCount}d`;
       doc.text(summaryText, pageWidth - margin - 2, y + 4, { align: 'right' });
       y += 6;
 
@@ -480,9 +590,9 @@ export async function generateLeaveFormPdf(options: LeaveFormOptions): Promise<v
         const colsToDraw = rows.length > 1 ? [0, 1] : [0];
         for (const cIdx of colsToDraw) {
           const cx = margin + cIdx * colW;
-          doc.text('Date / Tanggal', cx + 1.5, y + 3.1);
-          doc.text('Day / Hari', cx + 21, y + 3.1);
-          doc.text('Status / Keterangan', cx + 36, y + 3.1);
+          doc.text(isId ? 'Tanggal' : 'Date', cx + 1.5, y + 3.1);
+          doc.text(isId ? 'Hari' : 'Day', cx + 21, y + 3.1);
+          doc.text(isId ? 'Keterangan' : 'Status', cx + 32, y + 3.1);
         }
         y += rowH;
 
@@ -525,9 +635,9 @@ export async function generateLeaveFormPdf(options: LeaveFormOptions): Promise<v
               doc.setFont('helvetica', 'normal');
               doc.setTextColor(30, 30, 30);
             }
-            const maxStatusW = colW - 37.5;
+            const maxStatusW = colW - 33.5;
             const clipped = doc.splitTextToSize(item.statusText, maxStatusW)[0] || item.statusText;
-            doc.text(clipped, cx + 36, y + 3.1);
+            doc.text(clipped, cx + 32, y + 3.1);
           };
 
           drawCell(leftRow, margin);
@@ -543,7 +653,7 @@ export async function generateLeaveFormPdf(options: LeaveFormOptions): Promise<v
         doc.setTextColor(90, 90, 90);
         const holText = matchedHolidays.map((h) => `${h.date} (${h.name})`).join(', ');
         const holLines = doc.splitTextToSize(
-          `Excluded Holidays / Hari Libur Dikecualikan: ${holText}`,
+          `${isId ? 'Hari Libur Dikecualikan' : 'Excluded Holidays'}: ${holText}`,
           contentWidth - 4
         );
         doc.text(holLines, margin + 2, y + 3.5);
@@ -611,7 +721,7 @@ export async function generateLeaveFormPdf(options: LeaveFormOptions): Promise<v
       doc.setFont('helvetica', 'italic');
       doc.setFontSize(7);
       doc.setTextColor(90, 90, 90);
-      doc.text(`Other reason: ${app.admin_other_reason}`, margin, y);
+      doc.text(`${isId ? 'Alasan lainnya' : 'Other reason'}: ${app.admin_other_reason}`, margin, y);
       y += 4;
     }
 
@@ -743,6 +853,16 @@ export async function previewSampleLeaveFormPdf(
     deptHeadFlags: template.deptHeadFlags,
     departments,
     leaveTypes,
+    leaveBalance: {
+      year: new Date().getFullYear(),
+      leave_type_label: leaveTypes[0] || 'Annual Leave',
+      total_entitled: 12,
+      used_days: 2,
+      remaining_before: 10,
+      requested_days: 1,
+      remaining_after: 9,
+      is_deducted: false,
+    },
     template,
     policyNotes: template.policyNotes,
   });
