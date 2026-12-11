@@ -44,6 +44,7 @@ const HRDocuments = React.lazy(() => import('./pages/HRDocuments').then((m) => (
 const SigningComplete = React.lazy(() => import('./pages/SigningComplete').then((m) => ({ default: m.SigningComplete })));
 const PublicPettyCashVerify = React.lazy(() => import('./pages/PublicPettyCashVerify').then((m) => ({ default: m.PublicPettyCashVerify })));
 const PublicIdVerify = React.lazy(() => import('./pages/PublicIdVerify').then((m) => ({ default: m.PublicIdVerify })));
+const PublicOnboardingPage = React.lazy(() => import('./pages/PublicOnboardingPage').then((m) => ({ default: m.PublicOnboardingPage })));
 const HRReports = React.lazy(() => import('./pages/HRReports').then((m) => ({ default: m.HRReports })));
 const HRSettings = React.lazy(() => import('./pages/HRSettings').then((m) => ({ default: m.HRSettings })));
 const LevelBuilder = React.lazy(() => import('./pages/LevelBuilder').then((m) => ({ default: m.LevelBuilder })));
@@ -54,7 +55,6 @@ const BenefitsPage = React.lazy(() => import('./pages/BenefitsPage').then((m) =>
 const FeedPage = React.lazy(() => import('./pages/FeedPage').then((m) => ({ default: m.FeedPage })));
 const SurveysPage = React.lazy(() => import('./pages/SurveysPage').then((m) => ({ default: m.SurveysPage })));
 const HelpdeskPage = React.lazy(() => import('./pages/HelpdeskPage').then((m) => ({ default: m.HelpdeskPage })));
-const KioskPage = React.lazy(() => import('./pages/KioskPage').then((m) => ({ default: m.KioskPage })));
 const TimesheetsPage = React.lazy(() => import('./pages/TimesheetsPage').then((m) => ({ default: m.TimesheetsPage })));
 const TravelPage = React.lazy(() => import('./pages/TravelPage').then((m) => ({ default: m.TravelPage })));
 const PrivacyPolicyPage = React.lazy(() => import('./pages/LegalPages').then((m) => ({ default: m.PrivacyPolicyPage })));
@@ -129,6 +129,8 @@ export const App: React.FC = () => {
           <Route path="/card/:id" element={<PublicIdVerify />} />
           {/* Public: External Careers & Job Application Portal */}
           <Route path="/careers" element={<PublicCareersPage />} />
+        {/* Public: New-hire data form (unique link) */}
+        <Route path="/onboarding/:token" element={<PublicOnboardingPage />} />
           {/* Public: Static Legal Pages */}
           <Route path="/privacy" element={<PrivacyPolicyPage />} />
           <Route path="/privacy-policy" element={<PrivacyPolicyPage />} />
@@ -497,14 +499,6 @@ export const App: React.FC = () => {
             element={
               <ProtectedRoute requiredModule="helpdesk">
                 <HelpdeskPage />
-              </ProtectedRoute>
-            }
-          />
-          <Route
-            path="/kiosk"
-            element={
-              <ProtectedRoute allowSelfService={false} allowedRoles={['owner_admin', 'manager']} requiredModule="attendance">
-                <KioskPage />
               </ProtectedRoute>
             }
           />

@@ -16,6 +16,12 @@ import {
   signPettyCashVerifyToken,
 } from '../services/petty-cash-workflow';
 
+import {
+  buildPettyCashLedgerWorkbook,
+  mapPettyCashAccountCode,
+  PettyCashLedgerEntry,
+} from '../services/petty-cash-excel';
+
 export const pettyCashRoutes = new Hono<{ Bindings: Bindings; Variables: AuthContext }>();
 
 pettyCashRoutes.use('*', authMiddleware);
@@ -1115,4 +1121,197 @@ pettyCashRoutes.post('/requests/:id/report-reject', requireRole([...REVIEW_ROLES
   });
 
   return c.json({ message: 'Realisasi dikembalikan untuk diperbaiki.', status: 'report_rejected' });
+});
+
+/* Petty Cash Ledger Excel Export (Monthly or Single Request: Date / Invoice / Description / Account code / Debit / Credit / Balance) */
+pettyCashRoutes.get('/export-ledger', requireRole(['owner_admin', 'finance', 'manager']), async (c) => {
+  const requestId = String(c.req.query('requestId') || '').trim();
+  const rawMonth = String(c.req.query('month') || '').trim();
+
+  if (requestId) {
+    const [comp, req, expRows] = await Promise.all([
+      c.env.DB.prepare(`SELECT legal_name, name FROM companies LIMIT 1`).first<any>(),
+      loadRequest(c.env.DB, requestId),
+      c.env.DB.prepare(
+        `SELECT id, expense_date, category, description, amount, vendor
+         FROM petty_cash_expenses
+         WHERE request_id = ?
+         ORDER BY expense_date ASC, created_at ASC`
+      )
+        .bind(requestId)
+        .all<any>(),
+    ]);
+    if (!req) return c.json({ error: 'Pengajuan petty cash tidak ditemukan.' }, 404);
+
+    const disbDate = String(req.disbursed_at || req.approved_at || req.created_at || todayISO()).slice(0, 10);
+    const month = /^\d{4}-\d{2}$/.test(rawMonth) ? rawMonth : disbDate.slice(0, 7);
+    const carryFwd = Number(req.carry_forward_amount || 0);
+    const grossDisbursed = Number(req.disbursed_amount ?? req.requested_amount ?? 0);
+    const netCashIn = Math.max(0, grossDisbursed - carryFwd);
+    const entries: PettyCashLedgerEntry[] = [];
+
+    if (netCashIn > 0) {
+      entries.push({
+        date: disbDate,
+        invoice: '',
+        description: `Disbursement - ${req.purpose || 'Petty Cash'}${req.full_name ? ` (${req.full_name})` : ''}`,
+        accountCode: '',
+        debit: netCashIn,
+        credit: 0,
+      });
+    }
+
+    for (const x of expRows.results || []) {
+      const amt = Number(x.amount || 0);
+      if (amt <= 0) continue;
+      const descParts = [x.description || 'Expense', x.vendor ? String(x.vendor).trim() : ''].filter(Boolean);
+      entries.push({
+        date: String(x.expense_date || disbDate).slice(0, 10),
+        invoice: '',
+        description: `${descParts.join(' - ')}${req.full_name ? ` (${req.full_name})` : ''}`,
+        accountCode: '',
+        debit: 0,
+        credit: amt,
+      });
+    }
+
+    if (req.settlement_type === 'returned' && Number(req.variance || 0) > 0) {
+      entries.push({
+        date: String(req.settled_at || req.report_reviewed_at || disbDate).slice(0, 10),
+        invoice: '',
+        description: `Cash Returned / Settlement${req.full_name ? ` (${req.full_name})` : ''}`,
+        accountCode: '',
+        debit: 0,
+        credit: Number(req.variance),
+      });
+    }
+
+    const companyName = String(comp?.legal_name || comp?.name || 'Company').trim();
+    const { bytes, filename } = buildPettyCashLedgerWorkbook({
+      companyName,
+      month,
+      openingBalance: carryFwd,
+      entries,
+    });
+    const refTag = String(req.reference_no || '').replace(/[^a-zA-Z0-9_-]+/g, '');
+    const outName = refTag ? filename.replace(/\.xlsx$/i, ` (${refTag}).xlsx`) : filename;
+
+    return new Response(bytes as any, {
+      status: 200,
+      headers: {
+        'Content-Type': 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+        'Content-Disposition': `attachment; filename="${outName}"`,
+        'Cache-Control': 'no-store',
+      },
+    });
+  }
+
+  const month = /^\d{4}-\d{2}$/.test(rawMonth) ? rawMonth : todayISO().slice(0, 7);
+  const periodStart = `${month}-01`;
+  const [yNum, mNum] = month.split('-').map((n) => parseInt(n, 10));
+  const lastDay = new Date(Date.UTC(yNum, mNum, 0)).getUTCDate();
+  const periodEnd = `${month}-${String(lastDay).padStart(2, '0')}`;
+
+  const [comp, reqRows, expRows] = await Promise.all([
+    c.env.DB.prepare(`SELECT legal_name, name FROM companies LIMIT 1`).first<any>(),
+    c.env.DB.prepare(
+      `SELECT p.id, p.reference_no, p.purpose, p.status,
+              p.requested_amount, p.disbursed_amount, p.carry_forward_amount,
+              p.variance, p.settlement_type, p.settled_at,
+              p.disbursed_at, p.approved_at, p.created_at,
+              e.full_name AS employee_name
+       FROM petty_cash_requests p
+       JOIN employees e ON e.id = p.employee_id
+       WHERE p.status IN ('approved', 'report_submitted', 'report_approved', 'report_rejected')
+       ORDER BY COALESCE(p.disbursed_at, p.approved_at, p.created_at) ASC`
+    ).all<any>(),
+    c.env.DB.prepare(
+      `SELECT x.id, x.request_id, x.expense_date, x.category, x.description, x.amount, x.vendor,
+              p.reference_no, e.full_name AS employee_name
+       FROM petty_cash_expenses x
+       JOIN petty_cash_requests p ON p.id = x.request_id
+       JOIN employees e ON e.id = p.employee_id
+       WHERE p.status IN ('approved', 'report_submitted', 'report_approved', 'report_rejected')
+       ORDER BY x.expense_date ASC, x.created_at ASC`
+    ).all<any>(),
+  ]);
+
+  let openingBalance = 0;
+  const entries: PettyCashLedgerEntry[] = [];
+
+  for (const r of reqRows.results || []) {
+    const disbDate = String(r.disbursed_at || r.approved_at || r.created_at || '').slice(0, 10);
+    const grossDisbursed = Number(r.disbursed_amount ?? r.requested_amount ?? 0);
+    const carryFwd = Number(r.carry_forward_amount || 0);
+    const netCashIn = Math.max(0, grossDisbursed - carryFwd);
+
+    if (netCashIn > 0 && disbDate) {
+      if (disbDate < periodStart) {
+        openingBalance += netCashIn;
+      } else if (disbDate <= periodEnd) {
+        entries.push({
+          date: disbDate,
+          invoice: '',
+          description: `Disbursement - ${r.purpose || 'Petty Cash'}${r.employee_name ? ` (${r.employee_name})` : ''}`,
+          accountCode: '',
+          debit: netCashIn,
+          credit: 0,
+        });
+      }
+    }
+
+    // If excess cash was returned to company, reduce petty cash balance
+    if (r.settlement_type === 'returned' && Number(r.variance || 0) > 0) {
+      const settleDate = String(r.settled_at || r.approved_at || r.created_at || '').slice(0, 10);
+      const returnedAmt = Number(r.variance);
+      if (settleDate < periodStart) {
+        openingBalance -= returnedAmt;
+      } else if (settleDate <= periodEnd) {
+        entries.push({
+          date: settleDate,
+          invoice: '',
+          description: `Cash Returned / Settlement${r.employee_name ? ` (${r.employee_name})` : ''}`,
+          accountCode: '',
+          debit: 0,
+          credit: returnedAmt,
+        });
+      }
+    }
+  }
+
+  for (const x of expRows.results || []) {
+    const expDate = String(x.expense_date || '').slice(0, 10);
+    const amt = Number(x.amount || 0);
+    if (!expDate || amt <= 0) continue;
+    if (expDate < periodStart) {
+      openingBalance -= amt;
+    } else if (expDate <= periodEnd) {
+      const descParts = [x.description || 'Expense', x.vendor ? String(x.vendor).trim() : ''].filter(Boolean);
+      entries.push({
+        date: expDate,
+        invoice: '',
+        description: `${descParts.join(' - ')}${x.employee_name ? ` (${x.employee_name})` : ''}`,
+        accountCode: '',
+        debit: 0,
+        credit: amt,
+      });
+    }
+  }
+
+  const companyName = String(comp?.legal_name || comp?.name || 'Company').trim();
+  const { bytes, filename } = buildPettyCashLedgerWorkbook({
+    companyName,
+    month,
+    openingBalance,
+    entries,
+  });
+
+  return new Response(bytes as any, {
+    status: 200,
+    headers: {
+      'Content-Type': 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+      'Content-Disposition': `attachment; filename="${filename}"`,
+      'Cache-Control': 'no-store',
+    },
+  });
 });

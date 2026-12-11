@@ -41,5 +41,42 @@
     "PURELYMAIL_API_BASE_URL": "https://purelymail.com",
     "APP_URL": "https://openhr.madadigital.workers.dev",
     "JWT_SECRET": "openhr-prod-jwt-secret-key-30175d18-9552-4e70-8210-bd1f83f4ae14-secure"
+  },
+  "env": {
+    "demo": {
+      "name": "openhr-demo",
+      "triggers": {
+        "crons": []
+      },
+      "assets": {
+        "directory": "./dist/client",
+        "binding": "ASSETS",
+        "not_found_handling": "single-page-application",
+        "run_worker_first": ["/api/*"]
+      },
+      "d1_databases": [
+        {
+          "binding": "DB",
+          "database_name": "openhr-demo-db",
+          "database_id": "512db813-9feb-4822-9279-e16370deab4a",
+          "migrations_dir": "migrations"
+        }
+      ],
+      "r2_buckets": [
+        {
+          "binding": "R2",
+          "bucket_name": "openhr-demo-uploads"
+        }
+      ],
+      "vars": {
+        "ENVIRONMENT": "demo",
+        "DEMO_MODE": "true",
+        "PURELYMAIL_DOMAIN": "acmeglobal.example",
+        "PURELYMAIL_FROM_ADDRESS": "hr@acmeglobal.example",
+        "PURELYMAIL_API_BASE_URL": "https://purelymail.com",
+        "APP_URL": "https://openhr-demo.madadigital.workers.dev",
+        "JWT_SECRET": "openhr-demo-jwt-secret-key-512db813-9feb-4822-9279-e16370deab4a-demo"
+      }
+    }
   }
 }

@@ -22,9 +22,6 @@ function readInitialTheme(): 'light' | 'dark' {
   try {
     const saved = localStorage.getItem('openhr_admin_theme');
     if (saved === 'dark' || saved === 'light') return saved;
-    if (typeof window !== 'undefined' && window.matchMedia?.('(prefers-color-scheme: dark)').matches) {
-      return 'dark';
-    }
   } catch {
     // ignore storage errors
   }
@@ -45,6 +42,16 @@ export const Login: React.FC = () => {
   const [error, setError] = useState<string | null>(null);
   const [qrOpen, setQrOpen] = useState(false);
   const [theme, setTheme] = useState<'light' | 'dark'>(readInitialTheme);
+  const [isDemoMode, setIsDemoMode] = useState(false);
+
+  useEffect(() => {
+    fetch('/api/public/company')
+      .then((r) => (r.ok ? r.json() : null))
+      .then((data: any) => {
+        if (data?.demoMode) setIsDemoMode(true);
+      })
+      .catch(() => {});
+  }, []);
 
   useEffect(() => {
     document.documentElement.classList.toggle('admin-dark', theme === 'dark');
@@ -87,13 +94,13 @@ export const Login: React.FC = () => {
     }
   };
 
-  const handleQuickLogin = async (userEmail: string) => {
+  const handleQuickLogin = async (userEmail: string, userPassword = 'Password123!') => {
     setEmail(userEmail);
-    setPassword('Password123!');
+    setPassword(userPassword);
     setError(null);
     setLoading(true);
     try {
-      const res = await loginWith2fa(userEmail, 'Password123!');
+      const res = await loginWith2fa(userEmail, userPassword);
       if (res.requires2fa && res.challengeToken) {
         setChallengeToken(res.challengeToken);
       } else if (res.user) {
@@ -254,6 +261,46 @@ export const Login: React.FC = () => {
                   {loading && <Loader2 className="h-4 w-4 animate-spin" />}
                   <span>{loading ? t.auth.loggingIn : t.auth.signIn}</span>
                 </Button>
+
+                {isDemoMode && !challengeToken && (
+                  <div className="rounded-xl border border-border bg-muted/50 p-3 space-y-2.5">
+                    <div className="flex items-center justify-between">
+                      <span className="text-xs font-semibold text-foreground">
+                        {tr('Login Cepat Akun Demo', 'Quick Demo Login')}
+                      </span>
+                      <span className="rounded bg-primary/10 px-1.5 py-0.5 text-[10px] font-semibold text-primary">
+                        DEMO
+                      </span>
+                    </div>
+                    <div className="grid grid-cols-2 gap-1.5">
+                      {[
+                        { role: 'Admin / HR', name: 'Alex Morgan', email: 'admin@demo.openhr.app' },
+                        { role: tr('Manajer', 'Manager'), name: 'Sarah Chen', email: 'manager@demo.openhr.app' },
+                        { role: tr('Karyawan', 'Employee'), name: 'Daniel Kim', email: 'employee@demo.openhr.app' },
+                        { role: tr('Keuangan', 'Finance'), name: 'Priya Nair', email: 'finance@demo.openhr.app' },
+                      ].map((acc) => (
+                        <Button
+                          key={acc.email}
+                          type="button"
+                          variant="outline"
+                          size="sm"
+                          disabled={loading}
+                          onClick={() => handleQuickLogin(acc.email, 'demo1234')}
+                          className="h-auto flex-col items-start gap-0 px-2.5 py-1.5 text-left"
+                        >
+                          <span className="text-[11px] font-semibold leading-tight text-foreground">{acc.role}</span>
+                          <span className="text-[10px] font-normal text-muted-foreground">{acc.name}</span>
+                        </Button>
+                      ))}
+                    </div>
+                    <p className="text-[10px] text-muted-foreground">
+                      {tr(
+                        'Data demo direset otomatis setiap hari pukul 00:00 WIB.',
+                        'Demo data resets automatically every day at 00:00 WIB.'
+                      )}
+                    </p>
+                  </div>
+                )}
               </div>
 
               <div className="space-y-3">

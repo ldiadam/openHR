@@ -1,6 +1,7 @@
 package id.openhr.ess.ui.screens
 
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -23,6 +24,8 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
+import id.openhr.ess.R
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
@@ -61,6 +64,7 @@ fun LoginScreen(
 
     var email by remember { mutableStateOf("") }
     var password by remember { mutableStateOf("") }
+    var manualServerUrl by remember { mutableStateOf("") }
     var showPassword by remember { mutableStateOf(false) }
     var showQrScanner by remember { mutableStateOf(false) }
     var loading by remember { mutableStateOf(false) }
@@ -79,6 +83,8 @@ fun LoginScreen(
     }
 
     val isServerConfigured = savedBaseUrl.isNotBlank()
+    val demoServerUrl = "https://openhr-demo.madadigital.workers.dev"
+    val isDemoServer = isServerConfigured && savedBaseUrl.contains("openhr-demo", ignoreCase = true)
 
     fun performLogin(targetEmail: String, targetPassword: String) {
         scope.launch {
@@ -145,15 +151,14 @@ fun LoginScreen(
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(10.dp)
                             ) {
-                                Box(
+                                Image(
+                                    painter = painterResource(id = R.drawable.ic_splash_icon),
+                                    contentDescription = companyName,
+                                    contentScale = ContentScale.Crop,
                                     modifier = Modifier
                                         .size(40.dp)
                                         .clip(RoundedCornerShape(12.dp))
-                                        .background(Color(0xFF2563EB)),
-                                    contentAlignment = Alignment.Center
-                                ) {
-                                    Text("HR", color = Color.White, fontWeight = FontWeight.Black, fontSize = 14.sp)
-                                }
+                                )
                                 Text(companyName, color = Color.White, fontWeight = FontWeight.Bold, fontSize = 16.sp)
                             }
                         }
@@ -256,8 +261,8 @@ fun LoginScreen(
                                 Text(
                                     text = tr(
                                         lang,
-                                        "Buka menu QR Connect di portal web perusahaan Anda lalu scan QR code di bawah ini.",
-                                        "Open QR Connect on your company web portal and scan the QR code below."
+                                        "Scan QR Code dari portal web perusahaan atau masukkan alamat server secara manual.",
+                                        "Scan the QR Code from your company web portal or enter your server URL manually."
                                     ),
                                     fontSize = 12.sp,
                                     color = palette.textSecondary
@@ -279,72 +284,264 @@ fun LoginScreen(
                                         fontSize = 14.sp
                                     )
                                 }
+
+                                HorizontalDivider(color = palette.cardBorder.copy(alpha = 0.7f))
+
+                                Text(
+                                    text = tr(lang, "Atau masukkan URL server manual", "Or enter server URL manually"),
+                                    fontSize = 11.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = palette.textSecondary
+                                )
+                                OutlinedTextField(
+                                    value = manualServerUrl,
+                                    onValueChange = { manualServerUrl = it },
+                                    enabled = !loading,
+                                    placeholder = { Text("https://hr.yourcompany.com", fontSize = 13.sp) },
+                                    singleLine = true,
+                                    keyboardOptions = KeyboardOptions(
+                                        keyboardType = KeyboardType.Uri,
+                                        imeAction = ImeAction.Done
+                                    ),
+                                    shape = RoundedCornerShape(12.dp),
+                                    modifier = Modifier.fillMaxWidth()
+                                )
+                                Button(
+                                    onClick = {
+                                        val normalized = SessionStore.normalizeBaseUrl(manualServerUrl)
+                                        if (normalized.isBlank()) {
+                                            feedback = tr(
+                                                lang,
+                                                "Masukkan alamat server yang valid.",
+                                                "Please enter a valid server URL."
+                                            ) to true
+                                            return@Button
+                                        }
+                                        scope.launch {
+                                            loading = true
+                                            feedback = null
+                                            sessionStore.setBaseUrl(normalized)
+                                            repository.getPublicCompany()
+                                                .onSuccess { comp ->
+                                                    val name = comp?.name?.takeIf { it.isNotBlank() } ?: normalized
+                                                    feedback = tr(
+                                                        lang,
+                                                        "Terhubung ke $name",
+                                                        "Connected to $name"
+                                                    ) to false
+                                                }
+                                                .onFailure { err ->
+                                                    sessionStore.setBaseUrl("")
+                                                    feedback = tr(
+                                                        lang,
+                                                        "Gagal menghubungi server: ${err.message}",
+                                                        "Failed to reach server: ${err.message}"
+                                                    ) to true
+                                                }
+                                            loading = false
+                                        }
+                                    },
+                                    enabled = !loading && manualServerUrl.isNotBlank(),
+                                    shape = RoundedCornerShape(12.dp),
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .height(44.dp)
+                                        .pressScale()
+                                ) {
+                                    Text(
+                                        tr(lang, "Hubungkan Server", "Connect Server"),
+                                        fontWeight = FontWeight.Bold,
+                                        fontSize = 13.sp
+                                    )
+                                }
+
+                                OutlinedButton(
+                                    onClick = {
+                                        sessionStore.setBaseUrl(demoServerUrl)
+                                        email = "employee@demo.openhr.app"
+                                        password = "demo1234"
+                                        feedback = null
+                                    },
+                                    enabled = !loading,
+                                    shape = RoundedCornerShape(12.dp),
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .height(44.dp)
+                                        .pressScale()
+                                ) {
+                                    Text(
+                                        tr(lang, "Coba Server Demo", "Try Demo Server"),
+                                        fontWeight = FontWeight.SemiBold,
+                                        fontSize = 13.sp
+                                    )
+                                }
+                            }
+                        }
+                    } else {
+                        OutlinedTextField(
+                            value = email,
+                            onValueChange = { email = it },
+                            enabled = !loading,
+                            label = { Text(tr(lang, "Email atau NIK", "Email or Employee ID")) },
+                            leadingIcon = { Icon(Icons.Default.Mail, contentDescription = null) },
+                            singleLine = true,
+                            keyboardOptions = KeyboardOptions(
+                                keyboardType = KeyboardType.Email,
+                                imeAction = ImeAction.Next
+                            ),
+                            shape = RoundedCornerShape(14.dp),
+                            modifier = Modifier.fillMaxWidth()
+                        )
+
+                        OutlinedTextField(
+                            value = password,
+                            onValueChange = { password = it },
+                            enabled = !loading,
+                            label = { Text(tr(lang, "Kata Sandi", "Password")) },
+                            leadingIcon = { Icon(Icons.Default.Lock, contentDescription = null) },
+                            trailingIcon = {
+                                IconButton(onClick = { showPassword = !showPassword }, enabled = !loading) {
+                                    Icon(
+                                        imageVector = if (showPassword) Icons.Default.VisibilityOff else Icons.Default.Visibility,
+                                        contentDescription = null
+                                    )
+                                }
+                            },
+                            singleLine = true,
+                            visualTransformation = if (showPassword) VisualTransformation.None else PasswordVisualTransformation(),
+                            keyboardOptions = KeyboardOptions(
+                                keyboardType = KeyboardType.Password,
+                                imeAction = ImeAction.Done
+                            ),
+                            shape = RoundedCornerShape(14.dp),
+                            modifier = Modifier.fillMaxWidth()
+                        )
+
+                        Button(
+                            onClick = { performLogin(email, password) },
+                            enabled = !loading && email.isNotBlank() && password.isNotBlank(),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(52.dp)
+                                .pressScale(),
+                            shape = RoundedCornerShape(14.dp)
+                        ) {
+                            if (loading) {
+                                CircularProgressIndicator(
+                                    modifier = Modifier.size(20.dp),
+                                    color = Color.White,
+                                    strokeWidth = 2.dp
+                                )
+                            } else {
+                                Icon(Icons.AutoMirrored.Filled.Login, contentDescription = null, modifier = Modifier.size(18.dp))
+                                Spacer(modifier = Modifier.width(8.dp))
+                                Text(tr(lang, "Masuk", "Sign In"), fontWeight = FontWeight.Bold, fontSize = 14.sp)
                             }
                         }
                     }
 
-                    OutlinedTextField(
-                        value = email,
-                        onValueChange = { email = it },
-                        enabled = isServerConfigured && !loading,
-                        label = { Text(tr(lang, "Email atau NIK", "Email or Employee ID")) },
-                        leadingIcon = { Icon(Icons.Default.Mail, contentDescription = null) },
-                        singleLine = true,
-                        keyboardOptions = KeyboardOptions(
-                            keyboardType = KeyboardType.Email,
-                            imeAction = ImeAction.Next
-                        ),
-                        shape = RoundedCornerShape(14.dp),
-                        modifier = Modifier.fillMaxWidth()
-                    )
-
-                    OutlinedTextField(
-                        value = password,
-                        onValueChange = { password = it },
-                        enabled = isServerConfigured && !loading,
-                        label = { Text(tr(lang, "Kata Sandi", "Password")) },
-                        leadingIcon = { Icon(Icons.Default.Lock, contentDescription = null) },
-                        trailingIcon = {
-                            IconButton(onClick = { showPassword = !showPassword }, enabled = isServerConfigured && !loading) {
-                                Icon(
-                                    imageVector = if (showPassword) Icons.Default.VisibilityOff else Icons.Default.Visibility,
-                                    contentDescription = null
+                    if (isDemoServer) {
+                        val demoAccounts = listOf(
+                            Triple(tr(lang, "Karyawan", "Employee"), "Daniel Kim", "employee@demo.openhr.app"),
+                            Triple(tr(lang, "Manajer", "Manager"), "Sarah Chen", "manager@demo.openhr.app"),
+                            Triple("Admin / HR", "Alex Morgan", "admin@demo.openhr.app"),
+                            Triple(tr(lang, "Keuangan", "Finance"), "Priya Nair", "finance@demo.openhr.app"),
+                        )
+                        Surface(
+                            shape = RoundedCornerShape(14.dp),
+                            color = palette.accentSurface,
+                            border = BorderStroke(1.dp, palette.accent.copy(alpha = 0.25f)),
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Column(
+                                modifier = Modifier.padding(12.dp),
+                                verticalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Text(
+                                        text = tr(lang, "Login Cepat Akun Demo", "Quick Demo Login"),
+                                        fontWeight = FontWeight.Bold,
+                                        fontSize = 12.sp,
+                                        color = palette.textPrimary
+                                    )
+                                    TextButton(
+                                        onClick = {
+                                            sessionStore.setBaseUrl("")
+                                            email = ""
+                                            password = ""
+                                            feedback = null
+                                        },
+                                        enabled = !loading,
+                                        contentPadding = PaddingValues(horizontal = 6.dp, vertical = 0.dp),
+                                        modifier = Modifier.height(26.dp)
+                                    ) {
+                                        Text(
+                                            tr(lang, "Keluar Demo", "Exit Demo"),
+                                            fontSize = 11.sp,
+                                            fontWeight = FontWeight.SemiBold
+                                        )
+                                    }
+                                }
+                                demoAccounts.chunked(2).forEach { pair ->
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                    ) {
+                                        pair.forEach { (roleLabel, personName, demoEmail) ->
+                                            OutlinedButton(
+                                                onClick = {
+                                                    email = demoEmail
+                                                    password = "demo1234"
+                                                    performLogin(demoEmail, "demo1234")
+                                                },
+                                                enabled = !loading,
+                                                shape = RoundedCornerShape(10.dp),
+                                                border = BorderStroke(1.dp, palette.cardBorder),
+                                                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp),
+                                                modifier = Modifier
+                                                    .weight(1f)
+                                                    .pressScale()
+                                            ) {
+                                                Column(
+                                                    horizontalAlignment = Alignment.Start,
+                                                    modifier = Modifier.fillMaxWidth()
+                                                ) {
+                                                    Text(
+                                                        text = roleLabel,
+                                                        fontWeight = FontWeight.Bold,
+                                                        fontSize = 12.sp,
+                                                        color = palette.textPrimary,
+                                                        maxLines = 1
+                                                    )
+                                                    Text(
+                                                        text = personName,
+                                                        fontSize = 10.sp,
+                                                        color = palette.textSecondary,
+                                                        maxLines = 1
+                                                    )
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                                Text(
+                                    text = tr(
+                                        lang,
+                                        "Data demo direset otomatis setiap hari pukul 00:00 WIB.",
+                                        "Demo data resets automatically every day at 00:00 WIB."
+                                    ),
+                                    fontSize = 10.sp,
+                                    color = palette.textSecondary
                                 )
                             }
-                        },
-                        singleLine = true,
-                        visualTransformation = if (showPassword) VisualTransformation.None else PasswordVisualTransformation(),
-                        keyboardOptions = KeyboardOptions(
-                            keyboardType = KeyboardType.Password,
-                            imeAction = ImeAction.Done
-                        ),
-                        shape = RoundedCornerShape(14.dp),
-                        modifier = Modifier.fillMaxWidth()
-                    )
-
-                    Button(
-                        onClick = { performLogin(email, password) },
-                        enabled = isServerConfigured && !loading && email.isNotBlank() && password.isNotBlank(),
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(52.dp)
-                            .pressScale(),
-                        shape = RoundedCornerShape(14.dp)
-                    ) {
-                        if (loading) {
-                            CircularProgressIndicator(
-                                modifier = Modifier.size(20.dp),
-                                color = Color.White,
-                                strokeWidth = 2.dp
-                            )
-                        } else {
-                            Icon(Icons.AutoMirrored.Filled.Login, contentDescription = null, modifier = Modifier.size(18.dp))
-                            Spacer(modifier = Modifier.width(8.dp))
-                            Text(tr(lang, "Masuk", "Sign In"), fontWeight = FontWeight.Bold, fontSize = 14.sp)
                         }
                     }
 
-                    if (BuildConfig.DEBUG && isServerConfigured) {
+                    if (BuildConfig.DEBUG && isServerConfigured && !isDemoServer) {
                         OutlinedButton(
                             onClick = {
                                 email = "admin@openhr.id"

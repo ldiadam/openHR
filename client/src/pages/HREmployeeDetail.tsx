@@ -195,18 +195,6 @@ export const HREmployeeDetail: React.FC = () => {
         <CardContent className="p-5 sm:p-6">
           <div className="flex flex-col justify-between gap-5 lg:flex-row lg:items-center">
             <div className="flex min-w-0 items-start gap-3.5 sm:items-center">
-              <Button
-                type="button"
-                variant="outline"
-                size="icon"
-                onClick={() => navigate('/employees')}
-                title={tr('Kembali ke Daftar Karyawan', 'Back to Employees')}
-                aria-label={tr('Kembali ke Daftar Karyawan', 'Back to Employees')}
-                className="shrink-0"
-              >
-                <ArrowLeft className="h-4 w-4" />
-              </Button>
-
               <div className="relative shrink-0">
                 <div className="flex h-14 w-14 items-center justify-center overflow-hidden rounded-xl border border-border bg-muted text-lg font-bold text-foreground">
                   {emp.photo_url ? (

@@ -21,6 +21,7 @@ import { offboardingRoutes } from './routes/offboarding';
 import { performanceRoutes } from './routes/performance';
 import { recruitmentRoutes } from './routes/recruitment';
 import { careersRoutes } from './routes/careers';
+import { onboardingPublicRoutes } from './routes/onboarding-public';
 import { webhookRoutes } from './routes/webhooks';
 import { employeeLevelRoutes } from './routes/employee-levels';
 import { clientVisitRoutes } from './routes/client-visits';
@@ -39,7 +40,8 @@ import { verifyCalendarIcsToken } from './utils/calendarIcsToken';
 import { verifyBadgeToken } from './utils/id-card-token';
 import { requireModule } from './middleware/modules';
 import { hasPurelymailConfig, parseModulesConfig } from '../shared/modules';
-import { verifyJwt } from './middleware/auth';
+import { authMiddleware, requireRole, verifyJwt } from './middleware/auth';
+import { isDemoEnv, resetDemoDatabase, runDemoDailyResetIfDue } from './services/demo-seed';
 import {
   formatErrorObject,
   makeRequestId,
@@ -142,6 +144,14 @@ app.get('/api/health', (c) => {
   });
 });
 
+// Demo-only lazy once-per-day reset (uses 0 Cloudflare cron triggers)
+app.use('/api/*', async (c, next) => {
+  if (isDemoEnv(c.env) && c.req.path !== '/api/demo/reset') {
+    await runDemoDailyResetIfDue(c.env).catch(() => {});
+  }
+  await next();
+});
+
 // Public Company Profile endpoint (for branding on login & unauthenticated views)
 app.get('/api/public/company', async (c) => {
   try {
@@ -169,7 +179,10 @@ app.get('/api/public/company', async (c) => {
       block_rooted_devices: Boolean(comp?.block_rooted_devices),
       enforce_device_binding: Boolean(comp?.enforce_device_binding),
     };
-    return c.json({ company: comp ? { ...comp, modules, securityPolicy } : null });
+    return c.json({
+      company: comp ? { ...comp, modules, securityPolicy } : null,
+      demoMode: isDemoEnv(c.env),
+    });
   } catch (err: any) {
     return c.json({ company: null });
   }
@@ -726,6 +739,7 @@ app.route('/api/tickets', ticketRoutes);
 app.route('/api/timesheets', timesheetRoutes);
 app.route('/api/travel', travelRoutes);
 app.route('/api/public/careers', careersRoutes);
+app.route('/api/public/onboarding', onboardingPublicRoutes);
 app.route('/api/reports', reportRoutes);
 app.route('/api/settings', settingsRoutes);
 app.route('/api/levels', employeeLevelRoutes);
@@ -734,6 +748,18 @@ app.route('/api/hr', signingRoutes);
 
 // DocuSeal webhook (unauthenticated; verified via HMAC signature header)
 app.route('/webhooks', webhookRoutes);
+
+// Demo-only manual reset endpoint (disabled / 404 in production)
+app.post('/api/demo/reset', authMiddleware, requireRole(['owner_admin']), async (c) => {
+  if (!isDemoEnv(c.env)) {
+    return c.json({ error: 'Not found' }, 404);
+  }
+  const result = await resetDemoDatabase(c.env);
+  return c.json({
+    message: 'Demo environment reset to baseline.',
+    ...result,
+  });
+});
 
 // Public static legal pages (Privacy Policy, Terms, Data Deletion)
 app.route('/', legalRoutes);
@@ -791,6 +817,11 @@ export default {
   fetch: app.fetch,
   request: app.request.bind(app),
   async scheduled(_controller: ScheduledController, env: Bindings, ctx: ExecutionContext) {
-    ctx.waitUntil(runTmsReminders(env, { trigger: 'cron' }));
+    ctx.waitUntil(
+      Promise.all([
+        runTmsReminders(env, { trigger: 'cron' }),
+        runDemoDailyResetIfDue(env),
+      ])
+    );
   },
 };

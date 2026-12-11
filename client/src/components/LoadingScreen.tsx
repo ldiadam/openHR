@@ -8,8 +8,7 @@ function getIsDarkSplash(): boolean {
   try {
     const saved = localStorage.getItem('openhr_admin_theme');
     if (saved === 'dark') return true;
-    if (saved === 'light') return false;
-    return window.matchMedia?.('(prefers-color-scheme: dark)').matches ?? false;
+    return false;
   } catch {
     return document.documentElement.classList.contains('admin-dark');
   }

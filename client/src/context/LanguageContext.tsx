@@ -17,7 +17,9 @@ const LanguageContext = createContext<LanguageContextType | undefined>(undefined
 export const LanguageProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const [lang, setLangState] = useState<Language>(() => {
     const saved = localStorage.getItem('openhr_lang');
-    return saved === 'en' ? 'en' : 'id';
+    if (saved === 'en' || saved === 'id') return saved;
+    const browserLang = (navigator.language || '').toLowerCase();
+    return browserLang.startsWith('id') || browserLang.startsWith('in') ? 'id' : 'en';
   });
 
   const setLang = (newLang: Language) => {

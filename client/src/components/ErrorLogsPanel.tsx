@@ -135,8 +135,8 @@ export const ErrorLogsPanel: React.FC = () => {
               </CardTitle>
               <CardDescription className="text-xs mt-0.5">
                 {tr(
-                  'Menyimpan error 5xx, kegagalan background (email/ATS), dan crash browser. Otomatis dipangkas maksimal 1.000 entri / 30 hari (hemat kuota gratis).',
-                  'Captures server 5xx errors, background failures (email/ATS), and browser crashes. Auto-pruned to 1,000 rows / 30 days (free-tier friendly).'
+                  'Catatan error server, proses latar belakang, dan aplikasi browser selama 30 hari terakhir.',
+                  'Server, background job, and browser error records from the last 30 days.'
                 )}
               </CardDescription>
             </div>

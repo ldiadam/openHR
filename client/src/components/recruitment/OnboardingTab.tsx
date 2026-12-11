@@ -13,14 +13,18 @@ import { Badge } from '@/components/ui/badge';
 import { Card, CardContent } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
-import { OnboardingHire, getInitials } from './types';
+import { OnboardingHire, RefOption, getInitials } from './types';
+import { OnboardingInvitesSection } from './OnboardingInvitesSection';
 
 interface OnboardingTabProps {
   hires: OnboardingHire[];
   onToggleTask: (taskId: string) => void;
+  departments: RefOption[];
+  branches: RefOption[];
+  onConverted: () => void;
 }
 
-export const OnboardingTab: React.FC<OnboardingTabProps> = ({ hires, onToggleTask }) => {
+export const OnboardingTab: React.FC<OnboardingTabProps> = ({ hires, onToggleTask, departments, branches, onConverted }) => {
   const { tr } = useLanguage();
   const [search, setSearch] = useState('');
   const [filter, setFilter] = useState<'all' | 'in_progress' | 'completed'>('all');
@@ -61,6 +65,8 @@ export const OnboardingTab: React.FC<OnboardingTabProps> = ({ hires, onToggleTas
 
   return (
     <div className="space-y-4">
+      <OnboardingInvitesSection departments={departments} branches={branches} onConverted={onConverted} />
+
       {/* Slim Filter Row */}
       {hires.length > 0 && (
         <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center sm:justify-between">
@@ -99,8 +105,8 @@ export const OnboardingTab: React.FC<OnboardingTabProps> = ({ hires, onToggleTas
             </p>
             <p className="text-xs text-muted-foreground max-w-md mx-auto">
               {tr(
-                'Saat kandidat direkrut dari Pipeline, checklist onboarding HR, IT, dan Manager akan dibuat otomatis di sini.',
-                'When a candidate is hired from the Pipeline, their HR, IT, and Manager onboarding checklist appears here automatically.'
+                'Saat kandidat direkrut dari Pipeline atau dibuat dari formulir data di atas, checklist onboarding HR, IT, dan Manager akan muncul di sini.',
+                'When a candidate is hired from the Pipeline, or a new hire is created from a details form above, their HR, IT, and Manager onboarding checklist appears here.'
               )}
             </p>
           </CardContent>

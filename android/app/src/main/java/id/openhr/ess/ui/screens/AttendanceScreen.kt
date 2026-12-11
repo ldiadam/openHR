@@ -156,7 +156,7 @@ fun AttendanceScreen(
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Row(
@@ -168,8 +168,13 @@ fun AttendanceScreen(
                         Column(modifier = Modifier.weight(1f)) {
                             Text(
                                 tr(lang, "Riwayat Presensi", "Attendance History"),
-                                style = MaterialTheme.typography.titleLarge,
-                                color = palette.onHero
+                                style = MaterialTheme.typography.titleMedium.copy(
+                                    fontSize = 18.sp,
+                                    fontWeight = FontWeight.ExtraBold
+                                ),
+                                color = palette.onHero,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
                             )
                         }
                     }
@@ -179,24 +184,33 @@ fun AttendanceScreen(
                             .clip(RoundedCornerShape(14.dp))
                             .background(palette.onHero.copy(alpha = 0.16f))
                     ) {
-                        IconButton(onClick = { selectedMonth = selectedMonth.minusMonths(1) }, modifier = Modifier.size(34.dp)) {
-                            Icon(Icons.Default.ChevronLeft, contentDescription = "Previous month", tint = palette.onHero)
+                        IconButton(onClick = { selectedMonth = selectedMonth.minusMonths(1) }, modifier = Modifier.size(30.dp)) {
+                            Icon(Icons.Default.ChevronLeft, contentDescription = "Previous month", tint = palette.onHero, modifier = Modifier.size(18.dp))
                         }
                         Text(
                             text = Formatters.formatMonthLabel(Formatters.localMonthString(selectedMonth), lang),
                             fontSize = 11.sp,
                             fontWeight = FontWeight.Bold,
                             color = palette.onHero,
-                            modifier = Modifier.padding(horizontal = 4.dp)
+                            maxLines = 1,
+                            softWrap = false,
+                            modifier = Modifier.padding(horizontal = 2.dp)
                         )
-                        IconButton(onClick = { selectedMonth = selectedMonth.plusMonths(1) }, modifier = Modifier.size(34.dp)) {
-                            Icon(Icons.Default.ChevronRight, contentDescription = "Next month", tint = palette.onHero)
+                        IconButton(onClick = { selectedMonth = selectedMonth.plusMonths(1) }, modifier = Modifier.size(30.dp)) {
+                            Icon(Icons.Default.ChevronRight, contentDescription = "Next month", tint = palette.onHero, modifier = Modifier.size(18.dp))
                         }
                     }
                 }
             }
         }
 
+        Column(
+            modifier = Modifier
+                .weight(1f)
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
         feedback?.let { (msg, isErr) ->
             FeedbackBanner(message = msg, isError = isErr, onDismiss = { feedback = null })
         }
@@ -259,6 +273,7 @@ fun AttendanceScreen(
                     corrOut = "17:30"
                     showCorrectionSheet = true
                 },
+                contentPadding = PaddingValues(horizontal = 10.dp),
                 modifier = Modifier
                     .weight(1f)
                     .height(42.dp)
@@ -270,7 +285,7 @@ fun AttendanceScreen(
                 )
             ) {
                 Icon(Icons.Default.EditCalendar, contentDescription = null, modifier = Modifier.size(16.dp))
-                Spacer(modifier = Modifier.width(6.dp))
+                Spacer(modifier = Modifier.width(5.dp))
                 Text(
                     tr(lang, "Koreksi", "Correction"),
                     fontSize = 12.sp,
@@ -288,7 +303,7 @@ fun AttendanceScreen(
                 modifier = Modifier.height(42.dp).pressScale()
             ) {
                 Row(
-                    modifier = Modifier.padding(horizontal = 12.dp),
+                    modifier = Modifier.padding(horizontal = 10.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(5.dp)
                 ) {
@@ -299,10 +314,12 @@ fun AttendanceScreen(
                         modifier = Modifier.size(16.dp)
                     )
                     Text(
-                        tr(lang, "Jadwal Shift", "Shifts"),
+                        tr(lang, "Shift", "Shifts"),
                         fontSize = 11.sp,
                         fontWeight = FontWeight.SemiBold,
-                        color = palette.textPrimary
+                        color = palette.textPrimary,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
                     )
                 }
             }
@@ -315,7 +332,7 @@ fun AttendanceScreen(
                 modifier = Modifier.height(42.dp).pressScale()
             ) {
                 Row(
-                    modifier = Modifier.padding(horizontal = 12.dp),
+                    modifier = Modifier.padding(horizontal = 10.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(5.dp)
                 ) {
@@ -329,7 +346,9 @@ fun AttendanceScreen(
                         tr(lang, "Izin", "Leave"),
                         fontSize = 11.sp,
                         fontWeight = FontWeight.SemiBold,
-                        color = palette.textPrimary
+                        color = palette.textPrimary,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
                     )
                 }
             }
@@ -354,11 +373,14 @@ fun AttendanceScreen(
             }
         }
 
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
             FilterChip(
                 selected = activeTab == "history",
                 onClick = { activeTab = "history" },
-                label = { Text(tr(lang, "Riwayat Presensi", "Attendance Log"), fontSize = 12.sp) }
+                label = { Text(tr(lang, "Riwayat Presensi", "Attendance Log"), fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis) }
             )
             FilterChip(
                 selected = activeTab == "visits",
@@ -366,7 +388,7 @@ fun AttendanceScreen(
                     activeTab = "visits"
                     if (visits.isEmpty()) loadVisits()
                 },
-                label = { Text(tr(lang, "Kunjungan Klien", "Client Visits"), fontSize = 12.sp) }
+                label = { Text(tr(lang, "Kunjungan Klien", "Client Visits"), fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis) }
             )
         }
 
@@ -556,6 +578,7 @@ fun AttendanceScreen(
                     }
                 }
             }
+        }
         }
         }
     }

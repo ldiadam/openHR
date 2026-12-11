@@ -2,6 +2,7 @@ package id.openhr.ess.data.local
 
 import android.content.Context
 import android.os.Build
+import java.util.Locale
 import id.openhr.ess.BuildConfig
 import id.openhr.ess.data.model.AttendanceSettingsResponse
 import id.openhr.ess.data.model.BranchInfo
@@ -31,8 +32,17 @@ class SessionStore(context: Context) {
     private val _baseUrlFlow = MutableStateFlow(loadBaseUrl())
     val baseUrlFlow: StateFlow<String> = _baseUrlFlow.asStateFlow()
 
-    private val _langFlow = MutableStateFlow(prefs.getString(KEY_LANG, "id") ?: "id")
+    private val _langFlow = MutableStateFlow(loadInitialLanguage())
     val langFlow: StateFlow<String> = _langFlow.asStateFlow()
+
+    private fun loadInitialLanguage(): String {
+        val saved = prefs.getString(KEY_LANG, null)
+        if (saved == "id" || saved == "en") return saved
+        val sysLang = Locale.getDefault().language.lowercase(Locale.ROOT)
+        return if (sysLang == "id" || sysLang == "in") "id" else "en"
+    }
+
+    fun getLanguage(): String = _langFlow.value
 
     private val _offlineQueueFlow = MutableStateFlow(loadOfflineQueue())
     val offlineQueueFlow: StateFlow<List<OfflineClockRecord>> = _offlineQueueFlow.asStateFlow()
@@ -55,7 +65,11 @@ class SessionStore(context: Context) {
     private val _companyNameFlow = MutableStateFlow(prefs.getString(KEY_COMPANY_NAME, "openHR") ?: "openHR")
     val companyNameFlow: StateFlow<String> = _companyNameFlow.asStateFlow()
 
-    private val _primaryColorFlow = MutableStateFlow(prefs.getString(KEY_PRIMARY_COLOR, "#E12D53") ?: "#E12D53")
+    private val _primaryColorFlow = MutableStateFlow(
+        prefs.getString(KEY_PRIMARY_COLOR, DEFAULT_PRIMARY_COLOR)
+            ?.takeUnless { it.equals("#E12D53", ignoreCase = true) }
+            ?: DEFAULT_PRIMARY_COLOR
+    )
     val primaryColorFlow: StateFlow<String> = _primaryColorFlow.asStateFlow()
 
     private val _cachedBranchFlow = MutableStateFlow(loadCachedBranch())
@@ -150,7 +164,7 @@ class SessionStore(context: Context) {
         val cleanLogo = logoUrl?.trim()?.takeIf { it.isNotEmpty() }
         val cleanColor = primaryColor?.trim()?.takeIf {
             Regex("^#([0-9a-fA-F]{3}|[0-9a-fA-F]{6})$").matches(it)
-        }?.uppercase() ?: "#E12D53"
+        }?.uppercase() ?: DEFAULT_PRIMARY_COLOR
         if (_companyNameFlow.value == cleanName &&
             _companyLogoUrlFlow.value == cleanLogo &&
             _primaryColorFlow.value == cleanColor
@@ -240,14 +254,29 @@ class SessionStore(context: Context) {
         _userFlow.value = null
     }
 
+    fun clearCompanyBranding() {
+        prefs.edit()
+            .remove(KEY_COMPANY_NAME)
+            .remove(KEY_LOGO_URL)
+            .remove(KEY_PRIMARY_COLOR)
+            .apply()
+        _companyNameFlow.value = "openHR"
+        _companyLogoUrlFlow.value = null
+        _primaryColorFlow.value = DEFAULT_PRIMARY_COLOR
+    }
+
     fun setBaseUrl(rawUrl: String) {
         val normalized = normalizeBaseUrl(rawUrl)
+        val changed = normalized != _baseUrlFlow.value
         if (normalized.isEmpty()) {
             prefs.edit().remove(KEY_BASE_URL).apply()
         } else {
             prefs.edit().putString(KEY_BASE_URL, normalized).apply()
         }
         _baseUrlFlow.value = normalized
+        if (normalized.isEmpty() || changed) {
+            clearCompanyBranding()
+        }
     }
 
     fun setLanguage(lang: String) {
@@ -287,6 +316,7 @@ class SessionStore(context: Context) {
         private const val KEY_LOGO_URL = "company_logo_url"
         private const val KEY_COMPANY_NAME = "company_name"
         private const val KEY_PRIMARY_COLOR = "company_primary_color"
+        private const val DEFAULT_PRIMARY_COLOR = "#0F766E"
         private const val KEY_CACHED_BRANCH = "cached_branch"
         private const val KEY_CACHED_SETTINGS = "cached_attendance_settings"
         private const val KEY_CACHED_TODAY_DATE = "cached_today_date"

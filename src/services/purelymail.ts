@@ -27,6 +27,14 @@ export async function createPurelymailUser(
   env: Bindings,
   params: CreateMailboxParams
 ): Promise<PurelymailResult> {
+  if (env.DEMO_MODE === 'true') {
+    return {
+      success: true,
+      simulated: true,
+      message: `Demo mode: simulated mailbox for ${params.userName}`,
+    };
+  }
+
   let apiToken = params.apiToken;
   let domainName = params.domainName;
 

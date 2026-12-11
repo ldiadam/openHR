@@ -144,6 +144,17 @@ export const HRReports: React.FC = () => {
       filename: `Laporan_Sisa_Cuti.xlsx`,
     },
     {
+      title: tr('Buku Kas Kecil (Petty Cash)', 'Petty Cash Ledger'),
+      description: tr(
+        'Laporan kas kecil bulanan format Excel (Saldo Awal, Debit, Kredit, dan Saldo Berjalan).',
+        'Monthly petty cash ledger in Excel (Opening Balance, Debit, Credit, and running Balance).'
+      ),
+      icon: FileSpreadsheet,
+      tag: `Petty Cash · ${selectedMonth}`,
+      actionUrl: `/petty-cash/export-ledger?month=${selectedMonth}`,
+      filename: `Petty_Cash_${selectedMonth}.xlsx`,
+    },
+    {
       title: t.reports.repBackup,
       description: t.reports.repBackupDesc,
       icon: Database,

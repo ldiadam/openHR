@@ -1,9 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { toast } from 'sonner';
-import { useNavigate } from 'react-router-dom';
 import {
   Upload,
-  ArrowLeft,
   Trash2,
   MapPin,
   Image as ImageIcon,
@@ -40,7 +38,6 @@ import {
 } from '@/components/ui/table';
 
 export const HRAttendance: React.FC = () => {
-  const navigate = useNavigate();
   const { t, tr, formatDate } = useLanguage();
   const [activeTab, setActiveTab] = useState<'today' | 'recap' | 'corrections' | 'visits'>('today');
   const [selectedDate, setSelectedDate] = useState(getLocalDateString());
@@ -207,22 +204,6 @@ export const HRAttendance: React.FC = () => {
 
   return (
     <div className="space-y-6">
-      {/* Breadcrumb Navigation */}
-      <div className="flex items-center gap-2 text-xs text-muted-foreground">
-        <Button
-          type="button"
-          variant="ghost"
-          size="sm"
-          onClick={() => navigate('/')}
-          className="h-auto px-1.5 py-0.5 text-xs text-muted-foreground hover:text-foreground"
-        >
-          <ArrowLeft size={13} />
-          <span>{t.nav.dashboard}</span>
-        </Button>
-        <span className="text-border">/</span>
-        <span className="font-semibold text-foreground">{t.attendance.title}</span>
-      </div>
-
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div>
           <h1 className="text-xl font-bold text-foreground tracking-tight">{t.attendance.title}</h1>

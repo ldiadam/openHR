@@ -546,7 +546,13 @@ export const RecruitmentPage: React.FC = () => {
       )}
 
       {tab === 'onboarding' && (
-        <OnboardingTab hires={hires} onToggleTask={toggleOnboardingTask} />
+        <OnboardingTab
+          hires={hires}
+          onToggleTask={toggleOnboardingTask}
+          departments={departments}
+          branches={branches}
+          onConverted={() => load(true)}
+        />
       )}
 
       {/* Candidate Detail Slide-Over Sheet */}

@@ -162,9 +162,15 @@ authRoutes.post('/login', async (c) => {
        LOWER(COALESCE(e.company_email, '')) = ? OR
        LOWER(COALESCE(e.personal_email, '')) = ? OR
        LOWER(COALESCE(e.nik, '')) = ?
-     ) AND u.is_active = 1`
+     ) AND u.is_active = 1
+     ORDER BY CASE
+       WHEN LOWER(u.email) = ? THEN 0
+       WHEN LOWER(COALESCE(e.company_email, '')) = ? THEN 1
+       WHEN LOWER(COALESCE(e.personal_email, '')) = ? THEN 2
+       ELSE 3
+     END, u.created_at DESC`
   )
-    .bind(identifier, identifier, identifier, identifier)
+    .bind(identifier, identifier, identifier, identifier, identifier, identifier, identifier)
     .first<any>();
 
   if (!user) {
@@ -388,9 +394,15 @@ authRoutes.post('/request-reset', async (c) => {
        LOWER(COALESCE(e.company_email, '')) = ? OR
        LOWER(COALESCE(e.personal_email, '')) = ? OR
        LOWER(COALESCE(e.nik, '')) = ?
-     ) AND u.is_active = 1`
+     ) AND u.is_active = 1
+     ORDER BY CASE
+       WHEN LOWER(u.email) = ? THEN 0
+       WHEN LOWER(COALESCE(e.company_email, '')) = ? THEN 1
+       WHEN LOWER(COALESCE(e.personal_email, '')) = ? THEN 2
+       ELSE 3
+     END, u.created_at DESC`
   )
-    .bind(identifier, identifier, identifier, identifier)
+    .bind(identifier, identifier, identifier, identifier, identifier, identifier, identifier)
     .first<any>();
 
   const genericMessage = 'Jika email terdaftar, instruksi reset kata sandi telah dikirim.';

@@ -10,7 +10,7 @@ import {
   Search,
   Trash2,
 } from 'lucide-react';
-import { apiFetch, getToken } from '../api';
+import { apiFetch, downloadFile, getLocalMonthString, getToken } from '../api';
 import { useLanguage } from '../context/LanguageContext';
 import { useCompany } from '../context/CompanyContext';
 import { generatePettyCashPdf } from '../utils/pettyCashPdf';
@@ -113,6 +113,8 @@ export const HRPettyCash: React.FC = () => {
   const { tr, formatCurrency, formatDate } = useLanguage();
   const { companyName, logoUrl, modules } = useCompany();
   const [downloadingPdf, setDownloadingPdf] = useState(false);
+  const [exportMonth, setExportMonth] = useState(() => getLocalMonthString());
+  const [exportingLedger, setExportingLedger] = useState(false);
 
   const [requests, setRequests] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
@@ -358,17 +360,50 @@ export const HRPettyCash: React.FC = () => {
             )}
           </p>
         </div>
-        <Button
-          type="button"
-          variant="outline"
-          size="sm"
-          onClick={() => load(true)}
-          disabled={refreshing}
-          className="gap-1.5"
-        >
-          <RefreshCw size={13} className={refreshing ? 'animate-spin' : ''} />
-          {tr('Muat ulang', 'Refresh')}
-        </Button>
+        <div className="flex flex-wrap items-center gap-2">
+          <Input
+            type="month"
+            value={exportMonth}
+            onChange={(e) => setExportMonth(e.target.value)}
+            className="h-8 w-[145px] text-xs"
+            aria-label={tr('Bulan laporan petty cash', 'Petty cash report month')}
+          />
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            disabled={exportingLedger || !exportMonth}
+            onClick={async () => {
+              setExportingLedger(true);
+              try {
+                await downloadFile(
+                  `/petty-cash/export-ledger?month=${encodeURIComponent(exportMonth)}`,
+                  `Petty_Cash_${exportMonth}.xlsx`
+                );
+                toast.success(tr('Buku kas kecil berhasil diunduh.', 'Petty cash ledger downloaded.'));
+              } catch (err: any) {
+                toast.error(err.message || tr('Gagal mengunduh Excel.', 'Failed to export Excel.'));
+              } finally {
+                setExportingLedger(false);
+              }
+            }}
+            className="gap-1.5"
+          >
+            <FileSpreadsheet size={13} className="text-emerald-600" />
+            {exportingLedger ? tr('Mengekspor...', 'Exporting...') : tr('Ekspor Excel', 'Export Excel')}
+          </Button>
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={() => load(true)}
+            disabled={refreshing}
+            className="gap-1.5"
+          >
+            <RefreshCw size={13} className={refreshing ? 'animate-spin' : ''} />
+            {tr('Muat ulang', 'Refresh')}
+          </Button>
+        </div>
       </div>
 
       <div className="flex flex-wrap items-center gap-2">
@@ -495,18 +530,46 @@ export const HRPettyCash: React.FC = () => {
               </DialogDescription>
             </div>
             {detail && (
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                onClick={downloadPdfReport}
-                disabled={downloadingPdf}
-                className="h-8 shrink-0 gap-1.5 text-[11px]"
-                title={tr('Unduh Laporan PDF', 'Download PDF Report')}
-              >
-                <FileDown size={13} className="text-emerald-600" />
-                <span>{downloadingPdf ? tr('Mengunduh...', 'Downloading...') : tr('Unduh PDF', 'Download PDF')}</span>
-              </Button>
+              <div className="flex shrink-0 items-center gap-1.5">
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  disabled={exportingLedger}
+                  onClick={async () => {
+                    if (!detail?.request?.id) return;
+                    setExportingLedger(true);
+                    try {
+                      await downloadFile(
+                        `/petty-cash/export-ledger?requestId=${encodeURIComponent(detail.request.id)}`,
+                        `Petty_Cash_${detail.request.reference_no || detail.request.id}.xlsx`
+                      );
+                      toast.success(tr('Laporan Excel berhasil diunduh.', 'Excel report downloaded.'));
+                    } catch (err: any) {
+                      toast.error(err.message || tr('Gagal mengunduh Excel.', 'Failed to export Excel.'));
+                    } finally {
+                      setExportingLedger(false);
+                    }
+                  }}
+                  className="h-8 gap-1.5 text-[11px]"
+                  title={tr('Unduh Laporan Excel', 'Download Excel Report')}
+                >
+                  <FileSpreadsheet size={13} className="text-emerald-600" />
+                  <span>{exportingLedger ? tr('Mengekspor...', 'Exporting...') : tr('Unduh Excel', 'Download Excel')}</span>
+                </Button>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={downloadPdfReport}
+                  disabled={downloadingPdf}
+                  className="h-8 gap-1.5 text-[11px]"
+                  title={tr('Unduh Laporan PDF', 'Download PDF Report')}
+                >
+                  <FileDown size={13} className="text-emerald-600" />
+                  <span>{downloadingPdf ? tr('Mengunduh...', 'Downloading...') : tr('Unduh PDF', 'Download PDF')}</span>
+                </Button>
+              </div>
             )}
           </DialogHeader>
 

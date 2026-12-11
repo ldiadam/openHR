@@ -61,7 +61,7 @@ data class EssPalette(
     val shimmerHighlight: Color
 )
 
-fun parseHexColor(hex: String?, fallback: Color = Color(0xFFE12D53)): Color {
+fun parseHexColor(hex: String?, fallback: Color = Color(0xFF0F766E)): Color {
     val clean = hex?.trim()?.removePrefix("#") ?: return fallback
     val normalized = when (clean.length) {
         3 -> clean.map { "$it$it" }.joinToString("")
@@ -75,7 +75,7 @@ fun parseHexColor(hex: String?, fallback: Color = Color(0xFFE12D53)): Color {
 
 fun buildEssPalette(isDark: Boolean, primaryHex: String?): EssPalette {
     val base = if (isDark) DarkEssPalette else LightEssPalette
-    val primary = parseHexColor(primaryHex, Color(0xFFE12D53))
+    val primary = parseHexColor(primaryHex, Color(0xFF0F766E))
     val primaryDark = lerp(primary, Color.Black, 0.22f)
     val primarySoft = if (isDark) {
         lerp(primary, Color(0xFF111827), 0.78f)
@@ -101,16 +101,16 @@ val LightEssPalette = EssPalette(
     textPrimary = Color(0xFF0F172A),
     textSecondary = Color(0xFF475569),
     textMuted = Color(0xFF64748B),
-    accent = Color(0xFFE12D53),
-    accentSurface = Color(0xFFFFEDF1),
+    accent = Color(0xFF0F766E),
+    accentSurface = Color(0xFFCCFBF1),
     success = Color(0xFF059669),
     successSurface = Color(0xFFECFDF5),
     warning = Color(0xFFD97706),
     warningSurface = Color(0xFFFFFBEB),
     danger = Color(0xFFE11D48),
     dangerSurface = Color(0xFFFFF1F2),
-    heroStart = Color(0xFFE12D53),
-    heroEnd = Color(0xFFB02241),
+    heroStart = Color(0xFF0F766E),
+    heroEnd = Color(0xFF10293D),
     onHero = Color.White,
     dockBackground = Color(0xF7FFFFFF),
     shimmerBase = Color(0xFFE2E8F0),
@@ -126,16 +126,16 @@ val DarkEssPalette = EssPalette(
     textPrimary = Color(0xFFF8FAFC),
     textSecondary = Color(0xFFCBD5E1),
     textMuted = Color(0xFF94A3B8),
-    accent = Color(0xFFE12D53),
-    accentSurface = Color(0xFF3F1320),
+    accent = Color(0xFF14B8A6),
+    accentSurface = Color(0xFF134E4A),
     success = Color(0xFF34D399),
     successSurface = Color(0xFF064E3B),
     warning = Color(0xFFFBBF24),
     warningSurface = Color(0xFF451A03),
     danger = Color(0xFFFB7185),
     dangerSurface = Color(0xFF4C0519),
-    heroStart = Color(0xFFE12D53),
-    heroEnd = Color(0xFF9E1F3A),
+    heroStart = Color(0xFF0F766E),
+    heroEnd = Color(0xFF10293D),
     onHero = Color.White,
     dockBackground = Color(0xF5111827),
     shimmerBase = Color(0xFF1F2937),

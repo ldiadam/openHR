@@ -68,15 +68,12 @@ export const TmsReminderSchedulerCard: React.FC<TmsReminderSchedulerCardProps> =
           <div>
             <CardTitle className="flex items-center gap-2 text-sm">
               <Bell size={15} className="text-primary" />
-              <span>{tr('Pengingat Otomatis TMS (Cron)', 'TMS Automated Reminders (Cron)')}</span>
-              <Badge variant="outline" className="font-mono text-[10px]">
-                */15 * * * *
-              </Badge>
+              <span>{tr('Pengingat Otomatis TMS', 'TMS Automated Reminders')}</span>
             </CardTitle>
             <CardDescription className="text-xs mt-0.5">
               {tr(
-                'Berjalan otomatis setiap 15 menit (1 cron shared, hemat kuota gratis). Anda juga dapat memicu pengiriman manual jika ada pengingat tertunda.',
-                'Runs automatically every 15 minutes (1 shared cron, free-tier friendly). You can also fire pending reminders manually here.'
+                'Pengingat dan eskalasi tugas diperiksa otomatis setiap 15 menit. Anda juga dapat mengirim pengingat tertunda secara manual.',
+                'Task reminders and escalations are checked automatically every 15 minutes. You can also send pending reminders manually.'
               )}
             </CardDescription>
           </div>

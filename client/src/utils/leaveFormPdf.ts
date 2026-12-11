@@ -150,6 +150,39 @@ function sanitizeFieldId(prefix: string, label: string, seq: { n: number }): str
   return `${prefix}_${seq.n}${slug ? `_${slug}` : ''}`;
 }
 
+const patchedAcroFormDocs = new WeakSet<jsPDF>();
+
+/**
+ * Ensures the PDF's root /AcroForm dictionary includes standard /DR (Helvetica
+ * font), /DA, and /NeedAppearances true so text fields are editable in Chrome,
+ * Edge, Acrobat, Preview, and mobile PDF viewers.
+ */
+function ensureAcroFormResources(doc: jsPDF) {
+  if (patchedAcroFormDocs.has(doc)) return;
+  const root = (doc.internal as any)?.acroformPlugin?.acroFormDictionaryRoot;
+  if (!root || typeof root.getKeyValueListForStream !== 'function') return;
+  patchedAcroFormDocs.add(doc);
+  const orig = root.getKeyValueListForStream.bind(root);
+  root.getKeyValueListForStream = () => {
+    const entries: Array<{ key: string; value: string }> = orig();
+    const keys = new Set(entries.map((e) => e.key));
+    if (!keys.has('NeedAppearances')) {
+      entries.push({ key: 'NeedAppearances', value: 'true' });
+    }
+    if (!keys.has('DA')) {
+      entries.push({ key: 'DA', value: '(/Helv 8 Tf 0.08 g)' });
+    }
+    if (!keys.has('DR')) {
+      entries.push({
+        key: 'DR',
+        value:
+          '<< /Font << /Helv << /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >> >> >>',
+      });
+    }
+    return entries;
+  };
+}
+
 function addFillableTextField(
   doc: jsPDF,
   opts: {
@@ -165,6 +198,7 @@ function addFillableTextField(
     multiline?: boolean;
   }
 ) {
+  const fontSize = opts.fontSize ?? 7.5;
   const field = new AcroFormTextField();
   field.fieldName = opts.fieldName;
   field.x = opts.x;
@@ -175,19 +209,38 @@ function addFillableTextField(
   field.defaultValue = field.value;
   field.fontName = 'helvetica';
   field.fontStyle = 'normal';
-  field.fontSize = opts.fontSize ?? 7.5;
-  field.maxFontSize = opts.fontSize ?? 7.5;
+  field.fontSize = fontSize;
+  field.maxFontSize = fontSize;
   field.color = '#141414';
+  field.readOnly = false;
   field.showWhenPrinted = true;
   if (opts.textAlign) field.textAlign = opts.textAlign;
   if (opts.maxLength) field.maxLength = opts.maxLength;
   if (opts.multiline) field.multiline = true;
+
+  // jsPDF suppresses /DA on AcroFormTextField, which prevents PDF viewers from
+  // activating text editing on /FT /Tx widgets. Inject a valid /DA explicitly.
+  const anyField = field as any;
+  if (typeof anyField.getKeyValueListForStream === 'function') {
+    const orig = anyField.getKeyValueListForStream.bind(field);
+    anyField.getKeyValueListForStream = () => {
+      const entries: Array<{ key: string; value: string }> = orig();
+      if (!entries.some((e) => e.key === 'DA')) {
+        entries.push({ key: 'DA', value: `(/Helv ${fontSize} Tf 0.08 g)` });
+      }
+      return entries;
+    };
+  }
+
   doc.addField(field);
+  ensureAcroFormResources(doc);
 }
 
 /**
- * Draws one interactive tickable checkbox (AcroFormCheckBox) and its label,
- * advancing across the line. Returns the next x position.
+ * Draws one checkbox and its label, advancing across the line.
+ * When `interactive` is true, attaches a tickable AcroFormCheckBox (used in the
+ * Administrative / Approval section). When false, draws a static vector box +
+ * tick so applicant-submitted values stay locked.
  */
 function drawCheckItem(
   doc: jsPDF,
@@ -195,25 +248,56 @@ function drawCheckItem(
   y: number,
   label: string,
   checked: boolean,
-  fieldName: string
+  fieldName?: string,
+  interactive = false
 ): number {
   const boxSize = 2.8;
   const boxY = y - 2.2;
 
   doc.setDrawColor(checked ? 40 : 120, checked ? 40 : 120, checked ? 40 : 120);
-  doc.setLineWidth(0.22);
+  doc.setLineWidth(checked && !interactive ? 0.35 : 0.22);
   doc.rect(x, boxY, boxSize, boxSize);
 
-  const cb = new AcroFormCheckBox();
-  cb.fieldName = fieldName;
-  cb.x = x;
-  cb.y = boxY;
-  cb.width = boxSize;
-  cb.height = boxSize;
-  cb.appearanceState = checked ? 'On' : 'Off';
-  cb.caption = '4'; // ZapfDingbats checkmark
-  cb.showWhenPrinted = true;
-  doc.addField(cb);
+  if (interactive && fieldName) {
+    const cb = new AcroFormCheckBox();
+    cb.fieldName = fieldName;
+    cb.x = x;
+    cb.y = boxY;
+    cb.width = boxSize;
+    cb.height = boxSize;
+    const state = checked ? 'On' : 'Off';
+    cb.appearanceState = state;
+    cb.value = state;
+    cb.defaultValue = state;
+    cb.caption = '4'; // ZapfDingbats checkmark
+    cb.showWhenPrinted = true;
+
+    // jsPDF omits `/Off` from `/AP /N` by default and leaves `/V /On`, causing
+    // mobile/WhatsApp PDF viewers to render every unchecked box as checked.
+    const ap = (cb as any).appearanceStreamContent;
+    if (ap?.N && ap?.D?.Off) {
+      const baseOff = ap.D.Off;
+      (cb as any).appearanceStreamContent = {
+        ...ap,
+        N: {
+          ...ap.N,
+          Off: (formObj: any) => {
+            const empty = baseOff(formObj);
+            empty.stream = '';
+            return empty;
+          },
+        },
+      };
+    }
+
+    doc.addField(cb);
+    ensureAcroFormResources(doc);
+  } else if (checked) {
+    // Static crisp vector tick for locked applicant-submitted selections.
+    doc.setLineWidth(0.45);
+    doc.line(x + 0.55, y - 0.9, x + 1.15, y - 0.3);
+    doc.line(x + 1.15, y - 0.3, x + 2.2, y - 1.75);
+  }
 
   doc.setFont('helvetica', checked ? 'bold' : 'normal');
   doc.setFontSize(7.2);
@@ -224,8 +308,8 @@ function drawCheckItem(
 }
 
 /**
- * Lays out a wrapped list of interactive checkbox options and returns the y of
- * the last line drawn, so the caller can continue below it.
+ * Lays out a wrapped list of static (non-editable) checkbox options for
+ * applicant-submitted fields and returns the y of the last line drawn.
  */
 function drawOptionLines(
   doc: jsPDF,
@@ -233,9 +317,7 @@ function drawOptionLines(
   y: number,
   width: number,
   options: readonly string[],
-  selected: string | null | undefined,
-  fieldPrefix: string,
-  seq: { n: number }
+  selected: string | null | undefined
 ): number {
   let cursorX = x;
   let cursorY = y;
@@ -251,15 +333,14 @@ function drawOptionLines(
       cursorY += 4.5;
     }
 
-    const fieldName = sanitizeFieldId(fieldPrefix, option, seq);
-    const next = drawCheckItem(doc, cursorX, cursorY, option, checked, fieldName);
+    const next = drawCheckItem(doc, cursorX, cursorY, option, checked, undefined, false);
     cursorX = next + 4.2;
   });
 
   return cursorY;
 }
 
-/** Draws one full-width row of interactive checkbox options, wrapping as needed. */
+/** Draws one full-width row of interactive checkbox options for approval sections. */
 function drawCheckboxRow(
   doc: jsPDF,
   x: number,
@@ -285,7 +366,7 @@ function drawCheckboxRow(
     }
 
     const fieldName = sanitizeFieldId(fieldPrefix, option, seq);
-    const next = drawCheckItem(doc, cursorX, cursorY, option, checked, fieldName);
+    const next = drawCheckItem(doc, cursorX, cursorY, option, checked, fieldName, true);
     cursorX = next + 4.2;
   });
 
@@ -310,14 +391,15 @@ function formatDDMMYY(value?: string | null): string {
   return `${pad(date.getUTCDate())} ${pad(date.getUTCMonth() + 1)} ${String(date.getUTCFullYear()).slice(-2)}`;
 }
 
-/** Draws fillable DD MM YY boxes the paper form uses. */
+/** Draws DD MM YY boxes (static when `interactive` is false, fillable when true). */
 function drawDateBoxes(
   doc: jsPDF,
   x: number,
   y: number,
   label: string,
   iso: string | null | undefined,
-  fieldPrefix: string
+  fieldPrefix?: string,
+  interactive = false
 ) {
   const parts = formatDDMMYY(iso).split(' ').filter(Boolean);
   doc.setFont('helvetica', 'normal');
@@ -333,17 +415,24 @@ function drawDateBoxes(
     doc.setLineWidth(0.2);
     doc.rect(boxX, boxY, 6.6, 5);
 
-    addFillableTextField(doc, {
-      fieldName: `${fieldPrefix}_${hint.toLowerCase()}`,
-      x: boxX + 0.3,
-      y: boxY + 0.3,
-      width: 6.0,
-      height: 4.4,
-      value: parts[index] || '',
-      fontSize: 7.5,
-      textAlign: 'center',
-      maxLength: 2,
-    });
+    if (interactive && fieldPrefix) {
+      addFillableTextField(doc, {
+        fieldName: `${fieldPrefix}_${hint.toLowerCase()}`,
+        x: boxX + 0.3,
+        y: boxY + 0.3,
+        width: 6.0,
+        height: 4.4,
+        value: parts[index] || '',
+        fontSize: 7.5,
+        textAlign: 'center',
+        maxLength: 2,
+      });
+    } else {
+      doc.setFont('helvetica', 'bold');
+      doc.setFontSize(7.5);
+      doc.setTextColor(20, 20, 20);
+      doc.text(parts[index] || '', boxX + 3.3, y, { align: 'center' });
+    }
 
     doc.setFont('helvetica', 'normal');
     doc.setFontSize(4.6);
@@ -421,7 +510,7 @@ export async function generateLeaveFormPdf(options: LeaveFormOptions): Promise<v
   doc.text(tpl.formTitle, pageWidth / 2, y, { align: 'center' });
   y += 7;
 
-  /* ---------- reference / date ---------- */
+  /* ---------- reference / date (locked) ---------- */
   doc.setFont('helvetica', 'normal');
   doc.setFontSize(7.6);
   doc.setTextColor(30, 30, 30);
@@ -431,111 +520,55 @@ export async function generateLeaveFormPdf(options: LeaveFormOptions): Promise<v
     pageWidth - margin - 55,
     y,
     tpl.dateLabel,
-    app.submission_date || app.submission_date_display,
-    'submission_date'
+    app.submission_date || app.submission_date_display
   );
   y += 7;
 
-  /* ---------- applicant ---------- */
+  /* ---------- applicant (locked / non-editable) ---------- */
   doc.setDrawColor(200, 200, 200);
   doc.setLineWidth(0.2);
   doc.line(margin, y - 3, pageWidth - margin, y - 3);
 
+  const nameLine = `${tpl.applicantNameLabel} ${app.full_name || '-'}${app.nik ? `   (${app.nik})` : ''}`;
   doc.setFont('helvetica', 'bold');
   doc.setFontSize(8.2);
   doc.setTextColor(30, 30, 30);
-  doc.text(tpl.applicantNameLabel, margin, y + 1);
-  const nameLabelW = doc.getTextWidth(tpl.applicantNameLabel) + 2;
-  const nameVal = `${app.full_name || ''}${app.nik ? ` (${app.nik})` : ''}`;
-  doc.setDrawColor(210, 214, 220);
-  doc.setLineWidth(0.18);
-  doc.line(margin + nameLabelW, y + 2.1, pageWidth - margin, y + 2.1);
-  addFillableTextField(doc, {
-    fieldName: 'applicant_name',
-    x: margin + nameLabelW,
-    y: y - 2.6,
-    width: contentWidth - nameLabelW,
-    height: 4.5,
-    value: nameVal,
-    fontSize: 8.2,
-  });
+  doc.text(nameLine, margin, y + 1);
   y += 7;
 
-  drawDateBoxes(doc, margin, y + 1, tpl.leaveFromLabel, app.start_date, 'leave_from');
-  drawDateBoxes(doc, margin + 70, y + 1, tpl.leaveToLabel, app.end_date, 'leave_to');
+  drawDateBoxes(doc, margin, y + 1, tpl.leaveFromLabel, app.start_date);
+  drawDateBoxes(doc, margin + 70, y + 1, tpl.leaveToLabel, app.end_date);
   y += 8;
 
-  /* ---------- department ---------- */
+  /* ---------- department (locked) ---------- */
   doc.setFont('helvetica', 'bold');
   doc.setFontSize(7.6);
   doc.setTextColor(40, 40, 40);
   if (tpl.departmentDisplay === 'text') {
-    doc.text(tpl.departmentLabel, margin, y);
-    const deptLabelW = doc.getTextWidth(tpl.departmentLabel) + 2;
-    doc.setDrawColor(210, 214, 220);
-    doc.line(margin + deptLabelW, y + 1.1, pageWidth - margin, y + 1.1);
-    addFillableTextField(doc, {
-      fieldName: 'department_text',
-      x: margin + deptLabelW,
-      y: y - 3.4,
-      width: contentWidth - deptLabelW,
-      height: 4.3,
-      value: app.department_label || '',
-      fontSize: 7.6,
-    });
+    doc.text(`${tpl.departmentLabel} ${app.department_label || '-'}`, margin, y);
     y += 6;
   } else {
     doc.text(tpl.departmentLabel, margin, y);
     const departments = options.departments?.length
       ? options.departments
       : ([app.department_label].filter(Boolean) as string[]);
-    y = drawOptionLines(
-      doc,
-      margin,
-      y + 4.2,
-      pageWidth - margin * 2,
-      departments,
-      app.department_label,
-      'dept',
-      fieldSeq
-    );
+    y = drawOptionLines(doc, margin, y + 4.2, pageWidth - margin * 2, departments, app.department_label);
     y += 4;
   }
 
-  /* ---------- leave type ---------- */
+  /* ---------- leave type (locked) ---------- */
   doc.setFont('helvetica', 'bold');
   doc.setFontSize(7.6);
   doc.setTextColor(40, 40, 40);
   if (tpl.leaveTypeDisplay === 'text') {
-    doc.text(tpl.leaveTypeLabel, margin, y);
-    const ltLabelW = doc.getTextWidth(tpl.leaveTypeLabel) + 2;
-    doc.setDrawColor(210, 214, 220);
-    doc.line(margin + ltLabelW, y + 1.1, pageWidth - margin, y + 1.1);
-    addFillableTextField(doc, {
-      fieldName: 'leave_type_text',
-      x: margin + ltLabelW,
-      y: y - 3.4,
-      width: contentWidth - ltLabelW,
-      height: 4.3,
-      value: app.leave_type_label || '',
-      fontSize: 7.6,
-    });
+    doc.text(`${tpl.leaveTypeLabel} ${app.leave_type_label || '-'}`, margin, y);
     y += 5;
   } else {
     doc.text(tpl.leaveTypeLabel, margin, y);
     const leaveTypes = options.leaveTypes?.length
       ? options.leaveTypes
       : ([app.leave_type_label].filter(Boolean) as string[]);
-    y = drawOptionLines(
-      doc,
-      margin,
-      y + 4.2,
-      pageWidth - margin * 2,
-      leaveTypes,
-      app.leave_type_label,
-      'leave_type',
-      fieldSeq
-    );
+    y = drawOptionLines(doc, margin, y + 4.2, pageWidth - margin * 2, leaveTypes, app.leave_type_label);
     y += 3;
   }
 
@@ -543,47 +576,18 @@ export async function generateLeaveFormPdf(options: LeaveFormOptions): Promise<v
     doc.setFont('helvetica', 'italic');
     doc.setFontSize(7.2);
     doc.setTextColor(90, 90, 90);
-    const otherLbl = `${isId ? 'Lainnya' : 'Others'}:`;
-    doc.text(otherLbl, margin, y + 2);
-    const otherW = doc.getTextWidth(otherLbl) + 2;
-    doc.setDrawColor(210, 214, 220);
-    doc.line(margin + otherW, y + 3, pageWidth - margin, y + 3);
-    addFillableTextField(doc, {
-      fieldName: 'leave_type_other_note',
-      x: margin + otherW,
-      y: y - 1.2,
-      width: contentWidth - otherW,
-      height: 4.0,
-      value: app.leave_type_other_note,
-      fontSize: 7.2,
-    });
+    doc.text(`${isId ? 'Lainnya' : 'Others'}: ${app.leave_type_other_note}`, margin, y + 2);
     y += 5;
   }
 
-  /* ---------- reason (fillable) ---------- */
-  doc.setFont('helvetica', 'normal');
-  doc.setFontSize(7.4);
-  doc.setTextColor(70, 70, 70);
-  doc.text(tpl.reasonLabel, margin, y + 3);
-  const reasonLabelW = doc.getTextWidth(tpl.reasonLabel) + 2;
-  const reasonLines = app.reason
-    ? doc.splitTextToSize(app.reason, contentWidth - reasonLabelW)
-    : [''];
-  const reasonBoxH = Math.max(4.6, Math.min(12, reasonLines.length * 3.8 + 0.8));
-  doc.setDrawColor(210, 214, 220);
-  doc.setLineWidth(0.18);
-  doc.rect(margin + reasonLabelW, y - 0.6, contentWidth - reasonLabelW, reasonBoxH);
-  addFillableTextField(doc, {
-    fieldName: 'leave_reason',
-    x: margin + reasonLabelW + 0.4,
-    y: y - 0.3,
-    width: contentWidth - reasonLabelW - 0.8,
-    height: reasonBoxH - 0.6,
-    value: app.reason || '',
-    fontSize: 7.3,
-    multiline: reasonLines.length > 1,
-  });
-  y += reasonBoxH + 1.5;
+  if (app.reason) {
+    doc.setFont('helvetica', 'normal');
+    doc.setFontSize(7.4);
+    doc.setTextColor(70, 70, 70);
+    const reason = doc.splitTextToSize(`${tpl.reasonLabel} ${app.reason}`, contentWidth);
+    doc.text(reason, margin, y + 3);
+    y += reason.length * 3.6 + 2;
+  }
 
   /* ---------- leave balance summary strip (single language) ---------- */
   if (options.leaveBalance) {
@@ -838,16 +842,6 @@ export async function generateLeaveFormPdf(options: LeaveFormOptions): Promise<v
     } catch {
       // Ignore an unreadable signature rather than failing the export.
     }
-  } else {
-    addFillableTextField(doc, {
-      fieldName: 'applicant_signature_text',
-      x: margin + 38,
-      y: y - 1,
-      width: 40,
-      height: 7.5,
-      value: '',
-      fontSize: 8,
-    });
   }
   doc.setDrawColor(160, 160, 160);
   doc.setLineWidth(0.2);
@@ -908,7 +902,7 @@ export async function generateLeaveFormPdf(options: LeaveFormOptions): Promise<v
     });
     y += 4.8;
 
-    drawDateBoxes(doc, margin, y + 1, tpl.adminCheckedDateLabel, app.admin_checked_at, 'admin_checked_date');
+    drawDateBoxes(doc, margin, y + 1, tpl.adminCheckedDateLabel, app.admin_checked_at, 'admin_checked_date', true);
     y += 8;
   }
 
@@ -935,17 +929,18 @@ export async function generateLeaveFormPdf(options: LeaveFormOptions): Promise<v
     doc.setFont('helvetica', 'bold');
     doc.setFontSize(7.4);
     const decisionX =
-      drawCheckItem(doc, margin, y, tpl.approvedLabel, decisionRendered === 'APPROVED', 'dept_head_approved') + 8;
+      drawCheckItem(doc, margin, y, tpl.approvedLabel, decisionRendered === 'APPROVED', 'dept_head_approved', true) + 8;
     drawCheckItem(
       doc,
       decisionX,
       y,
       tpl.notApprovedLabel,
       decisionRendered === 'NOT_APPROVED',
-      'dept_head_not_approved'
+      'dept_head_not_approved',
+      true
     );
 
-    drawDateBoxes(doc, pageWidth - margin - 52, y, tpl.dateLabel, app.dept_head_decided_at, 'dept_head_date');
+    drawDateBoxes(doc, pageWidth - margin - 52, y, tpl.dateLabel, app.dept_head_decided_at, 'dept_head_date', true);
     y += 9;
   }
 
@@ -959,14 +954,15 @@ export async function generateLeaveFormPdf(options: LeaveFormOptions): Promise<v
 
     const mgmt = String(app.management_decision || '').toUpperCase();
     const mgmtX =
-      drawCheckItem(doc, margin, y, tpl.approvedLabel, mgmt === 'APPROVED', 'management_approved') + 8;
+      drawCheckItem(doc, margin, y, tpl.approvedLabel, mgmt === 'APPROVED', 'management_approved', true) + 8;
     drawCheckItem(
       doc,
       mgmtX,
       y,
       tpl.notApprovedLabel,
       mgmt === 'NOT_APPROVED',
-      'management_not_approved'
+      'management_not_approved',
+      true
     );
     y += 8;
 
@@ -995,7 +991,7 @@ export async function generateLeaveFormPdf(options: LeaveFormOptions): Promise<v
     doc.setDrawColor(160, 160, 160);
     doc.line(margin + 38, y + 7, margin + 78, y + 7);
 
-    drawDateBoxes(doc, pageWidth - margin - 52, y, tpl.dateLabel, app.management_signed_at, 'management_date');
+    drawDateBoxes(doc, pageWidth - margin - 52, y, tpl.dateLabel, app.management_signed_at, 'management_date', true);
     y += 14;
   }
 

@@ -19,6 +19,7 @@ export interface Bindings {
   R2?: R2Bucket;
   ASSETS?: Fetcher;
   ENVIRONMENT?: string;
+  DEMO_MODE?: string;
   PURELYMAIL_API_TOKEN?: string;
   PURELYMAIL_DOMAIN?: string;
   PURELYMAIL_FROM_ADDRESS?: string;

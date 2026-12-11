@@ -35,6 +35,7 @@ export interface TaskReportPdfOptions {
     actor_name?: string;
     action_type?: string;
     note?: string;
+    meta_json?: string | null;
   }>;
   attachments?: Array<{
     file_name?: string;
@@ -89,6 +90,38 @@ function fmtDhm(totalMin?: number): string {
   const h = Math.floor((m % 1440) / 60);
   const mins = m % 60;
   return `${d}d ${h}h ${mins}m`;
+}
+
+function formatActivityNote(act: { action_type?: string; note?: string; meta_json?: string | null }): string {
+  const raw = String(act.note || '').trim();
+  if (act.action_type === 'reminder_sent') {
+    const stageMap: Record<string, string> = {
+      reminder: 'Due Soon Reminder',
+      alert1: 'Overdue Alert 1',
+      alert2: 'Overdue Escalation (Alert 2)',
+      warning: 'Final Overdue Warning',
+    };
+    if (act.meta_json) {
+      try {
+        const meta = JSON.parse(act.meta_json);
+        const label = stageMap[String(meta?.stage || '')];
+        if (label) {
+          const list = Array.isArray(meta.recipients) && meta.recipients.length > 0
+            ? meta.recipients.join(', ')
+            : '(no email)';
+          return `${label} sent to ${list}`;
+        }
+      } catch {
+        // fall through to text normalization
+      }
+    }
+    return raw
+      .replace(/^Pengingat Tenggat dikirim ke\b/i, 'Due Soon Reminder sent to')
+      .replace(/^Peringatan Terlambat \(Alert 1\) dikirim ke\b/i, 'Overdue Alert 1 sent to')
+      .replace(/^Eskalasi Terlambat \(Alert 2\) dikirim ke\b/i, 'Overdue Escalation (Alert 2) sent to')
+      .replace(/^Peringatan Akhir \(Warning\) dikirim ke\b/i, 'Final Overdue Warning sent to') || '-';
+  }
+  return raw || '-';
 }
 
 function titleCase(val?: string | null): string {
@@ -320,7 +353,7 @@ export function downloadTaskReportPdf(opts: TaskReportPdfOptions) {
       const actionLabel = String(act.action_type || '-').replace(/_/g, ' ').toUpperCase();
       const actorLines = doc.splitTextToSize(act.actor_name || '-', wActor);
       const actionLines = doc.splitTextToSize(actionLabel, wAction);
-      const noteLines = doc.splitTextToSize(act.note || '-', wNotes);
+      const noteLines = doc.splitTextToSize(formatActivityNote(act), wNotes);
       const maxLines = Math.max(1, actorLines.length, actionLines.length, noteLines.length);
       const rowH = Math.max(6.5, maxLines * 3.8 + 2.8);
       ensureSpace(rowH + 2);

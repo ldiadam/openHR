@@ -39,9 +39,6 @@ function readInitialTheme(): 'light' | 'dark' {
   try {
     const saved = localStorage.getItem('openhr_admin_theme');
     if (saved === 'dark' || saved === 'light') return saved;
-    if (typeof window !== 'undefined' && window.matchMedia?.('(prefers-color-scheme: dark)').matches) {
-      return 'dark';
-    }
   } catch {
     // ignore storage errors
   }

@@ -743,3 +743,317 @@ recruitmentRoutes.get('/onboarding', async (c) => {
 
   return c.json({ hires: Array.from(byEmp.values()) });
 });
+
+
+// ──────────────────────────────────────────────────────────────────────────────
+// New-hire data forms (public link with unique key) — direct hires / pre-contract details
+// ──────────────────────────────────────────────────────────────────────────────
+
+function newInviteToken(): string {
+  const bytes = new Uint8Array(24);
+  crypto.getRandomValues(bytes);
+  return Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join('');
+}
+
+function inviteLink(c: any, token: string): string {
+  return `${new URL(c.req.url).origin}/onboarding/${token}`;
+}
+
+function inviteEscape(v: string): string {
+  return String(v || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+}
+
+async function sendInviteEmail(c: any, invite: { full_name: string; email: string; job_title?: string | null; expires_at: string }, link: string) {
+  const comp = await c.env.DB.prepare(`SELECT name FROM companies LIMIT 1`).first();
+  const companyName = String(comp?.name || 'HR Team').trim();
+  const esc = inviteEscape;
+  sendEmailInBackground(c, c.env, {
+    to: invite.email,
+    subject: `[${companyName}] Lengkapi data karyawan Anda (Complete your details)`,
+    type: 'general',
+    text: `Halo ${invite.full_name},\n\nSelamat bergabung di ${companyName}${invite.job_title ? ` sebagai ${invite.job_title}` : ''}! Mohon lengkapi data diri Anda melalui tautan berikut:\n${link}\n\nTautan berlaku hingga ${invite.expires_at}.\n\n---\nHello ${invite.full_name},\n\nWelcome to ${companyName}! Please complete your personal details using the link above. It is valid until ${invite.expires_at}.`,
+    html: `<!DOCTYPE html><html><body style="margin:0;padding:24px;background:#f1f5f9;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;color:#0f172a;">
+      <div style="max-width:560px;margin:0 auto;background:#fff;border-radius:16px;border:1px solid #e2e8f0;overflow:hidden;">
+        <div style="background:#0f172a;padding:20px 28px;color:#fff;">
+          <div style="font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:0.08em;color:#93c5fd;">${esc(companyName)} · Onboarding</div>
+          <div style="margin-top:4px;font-size:18px;font-weight:800;">Lengkapi Data Karyawan</div>
+        </div>
+        <div style="padding:28px;font-size:14px;line-height:1.6;color:#334155;">
+          <p style="margin:0 0 12px;">Halo <strong>${esc(invite.full_name)}</strong>,</p>
+          <p style="margin:0 0 16px;">Selamat bergabung di <strong>${esc(companyName)}</strong>${invite.job_title ? ` sebagai <strong>${esc(invite.job_title)}</strong>` : ''}! Mohon lengkapi data diri dan unggah dokumen Anda (KTP/paspor, NPWP, rekening bank, kontak darurat).</p>
+          <div style="margin:24px 0;text-align:center;">
+            <a href="${esc(link)}" style="display:inline-block;padding:12px 24px;border-radius:10px;background:#2563eb;color:#fff;font-size:14px;font-weight:700;text-decoration:none;">Isi Data Saya</a>
+          </div>
+          <p style="margin:0 0 16px;font-size:12px;color:#64748b;">Tautan ini bersifat pribadi dan berlaku hingga ${esc(invite.expires_at)}. Jangan dibagikan ke orang lain.</p>
+          <hr style="border:none;border-top:1px solid #e2e8f0;margin:20px 0;" />
+          <p style="margin:0;font-size:13px;color:#475569;">Welcome aboard! Please use the button above to complete your personal details and upload your documents. This private link is valid until ${esc(invite.expires_at)}.</p>
+        </div>
+      </div>
+    </body></html>`,
+  });
+}
+
+function parseInviteRow(row: any) {
+  let data: any = null;
+  try {
+    data = row.data_json ? JSON.parse(row.data_json) : null;
+  } catch {
+    data = null;
+  }
+  const { data_json: _omit, ...rest } = row;
+  return { ...rest, data };
+}
+
+// List invites with submitted data + uploaded files
+recruitmentRoutes.get('/invites', async (c) => {
+  const [invRes, fileRes] = await Promise.all([
+    c.env.DB.prepare(`SELECT * FROM onboarding_invites ORDER BY created_at DESC LIMIT 200`).all<any>(),
+    c.env.DB.prepare(
+      `SELECT id, invite_id, doc_type, file_name, file_size FROM onboarding_invite_files ORDER BY uploaded_at ASC`
+    ).all<any>(),
+  ]);
+  const filesByInvite = new Map<string, any[]>();
+  for (const f of fileRes.results || []) {
+    if (!filesByInvite.has(f.invite_id)) filesByInvite.set(f.invite_id, []);
+    filesByInvite.get(f.invite_id)!.push(f);
+  }
+  const today = new Date().toISOString().slice(0, 10);
+  const invites = (invRes.results || []).map((row) => {
+    const parsed: any = parseInviteRow(row);
+    parsed.files = filesByInvite.get(row.id) || [];
+    parsed.link = inviteLink(c, row.token);
+    parsed.expired = row.status !== 'converted' && row.status !== 'cancelled' && row.expires_at < today;
+    return parsed;
+  });
+  return c.json({ invites });
+});
+
+// Create an invite (and optionally email the link)
+recruitmentRoutes.post('/invites', async (c) => {
+  const body = await c.req.json().catch(() => null);
+  if (!body) return c.json({ error: 'Body JSON tidak valid.' }, 400);
+
+  const fullName = String(body.full_name || '').trim();
+  if (!fullName) return c.json({ error: 'Nama wajib diisi.' }, 400);
+  const email = body.email ? String(body.email).trim() : '';
+  if (email && !/^\S+@\S+\.\S+$/.test(email)) return c.json({ error: 'Email tidak valid.' }, 400);
+  const days = Math.min(Math.max(Number(body.expires_days || 14) || 14, 1), 60);
+  const expiresAt = new Date(Date.now() + days * 86400000).toISOString().slice(0, 10);
+
+  const id = makeId('inv');
+  const token = newInviteToken();
+  const user = c.get('user') as any;
+  await c.env.DB.prepare(
+    `INSERT INTO onboarding_invites (id, token, full_name, email, phone, job_title, expires_at, created_by)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?)`
+  )
+    .bind(
+      id,
+      token,
+      fullName,
+      email || null,
+      body.phone ? String(body.phone).trim() : null,
+      body.job_title ? String(body.job_title).trim() : null,
+      expiresAt,
+      user?.employeeId || user?.userId || null
+    )
+    .run();
+
+  const link = inviteLink(c, token);
+  let emailQueued = false;
+  if (email && body.send_email !== false) {
+    await sendInviteEmail(
+      c,
+      { full_name: fullName, email, job_title: body.job_title ? String(body.job_title).trim() : null, expires_at: expiresAt },
+      link
+    );
+    emailQueued = true;
+  }
+  return c.json({ id, link, expires_at: expiresAt, email_queued: emailQueued }, 201);
+});
+
+// Resend the invite email (and extend validity)
+recruitmentRoutes.post('/invites/:id/resend', async (c) => {
+  const invite = await c.env.DB.prepare(`SELECT * FROM onboarding_invites WHERE id = ?`).bind(c.req.param('id')).first<any>();
+  if (!invite) return c.json({ error: 'Formulir tidak ditemukan.' }, 404);
+  if (invite.status === 'converted' || invite.status === 'cancelled') {
+    return c.json({ error: 'Formulir ini sudah tidak aktif.' }, 400);
+  }
+  if (!invite.email) return c.json({ error: 'Tidak ada alamat email pada formulir ini.' }, 400);
+  const expiresAt = new Date(Date.now() + 14 * 86400000).toISOString().slice(0, 10);
+  await c.env.DB.prepare(`UPDATE onboarding_invites SET expires_at = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?`)
+    .bind(expiresAt, invite.id)
+    .run();
+  await sendInviteEmail(c, { ...invite, expires_at: expiresAt }, inviteLink(c, invite.token));
+  return c.json({ email_queued: true, expires_at: expiresAt });
+});
+
+// Cancel an invite (link stops working)
+recruitmentRoutes.delete('/invites/:id', async (c) => {
+  const invite = await c.env.DB.prepare(`SELECT id, status FROM onboarding_invites WHERE id = ?`).bind(c.req.param('id')).first<any>();
+  if (!invite) return c.json({ error: 'Formulir tidak ditemukan.' }, 404);
+  if (invite.status === 'converted') return c.json({ error: 'Formulir sudah dikonversi menjadi karyawan.' }, 400);
+  await c.env.DB.prepare(`UPDATE onboarding_invites SET status = 'cancelled', updated_at = CURRENT_TIMESTAMP WHERE id = ?`)
+    .bind(invite.id)
+    .run();
+  return c.json({ cancelled: true });
+});
+
+// Download an uploaded document (HR)
+recruitmentRoutes.get('/invites/:id/files/:fileId', async (c) => {
+  const row = await c.env.DB.prepare(`SELECT * FROM onboarding_invite_files WHERE id = ? AND invite_id = ?`)
+    .bind(c.req.param('fileId'), c.req.param('id'))
+    .first<any>();
+  if (!row) return c.json({ error: 'Dokumen tidak ditemukan.' }, 404);
+  const file = await getFile(c.env, row.file_key);
+  if (!file) return c.json({ error: 'File tidak ditemukan.' }, 404);
+  const safeName = String(row.file_name || 'document').replace(/[^a-zA-Z0-9._-]/g, '_');
+  return new Response(file.data as any, {
+    headers: {
+      'Content-Type': row.mime_type || file.contentType || 'application/octet-stream',
+      'Content-Disposition': `inline; filename="${safeName}"`,
+      'X-Content-Type-Options': 'nosniff',
+      'Content-Security-Policy': 'sandbox',
+    },
+  });
+});
+
+// Convert a submitted invite into an employee (direct hire) + seed onboarding checklist
+recruitmentRoutes.post('/invites/:id/convert', async (c) => {
+  const body = await c.req.json().catch(() => ({} as any));
+  const invite = await c.env.DB.prepare(`SELECT * FROM onboarding_invites WHERE id = ?`).bind(c.req.param('id')).first<any>();
+  if (!invite) return c.json({ error: 'Formulir tidak ditemukan.' }, 404);
+  if (invite.status === 'converted') return c.json({ error: 'Sudah dikonversi menjadi karyawan.' }, 400);
+  if (invite.status !== 'submitted' || !invite.data_json) {
+    return c.json({ error: 'Karyawan baru belum mengisi formulir.' }, 400);
+  }
+
+  let d: Record<string, any> = {};
+  try {
+    d = JSON.parse(invite.data_json);
+  } catch {
+    return c.json({ error: 'Data formulir rusak.' }, 400);
+  }
+
+  const jobTitle = String(body.job_title || invite.job_title || '').trim();
+  if (!jobTitle) return c.json({ error: 'Posisi / jabatan wajib diisi.' }, 400);
+  const employmentStatus = String(body.employment_status || 'probation');
+  if (!['PKWTT', 'PKWT', 'probation', 'intern'].includes(employmentStatus)) {
+    return c.json({ error: 'Status kepegawaian tidak valid.' }, 400);
+  }
+  const joinDate = String(body.join_date || new Date().toISOString().slice(0, 10));
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(joinDate)) return c.json({ error: 'Tanggal bergabung tidak valid.' }, 400);
+  const salary = Math.max(Number(body.base_salary || 0) || 0, 0);
+
+  const [company, deptFallback, branchFallback] = await Promise.all([
+    c.env.DB.prepare(`SELECT id FROM companies WHERE tenant_id = 'default' LIMIT 1`).first<any>(),
+    c.env.DB.prepare(`SELECT id FROM departments LIMIT 1`).first<any>(),
+    c.env.DB.prepare(`SELECT id FROM branches LIMIT 1`).first<any>(),
+  ]);
+
+  const nik = String(body.nik || `EMP-${Date.now().toString().slice(-6)}`).trim();
+  const nikTaken = await c.env.DB.prepare(`SELECT id FROM employees WHERE nik = ?`).bind(nik).first();
+  if (nikTaken) return c.json({ error: 'NIK sudah digunakan karyawan lain.' }, 400);
+
+  const isForeign = Boolean(d.nationality && !/^(indonesia|indonesian|wni|id)$/i.test(String(d.nationality)));
+  const married = d.marital_status === 'married';
+  const dependents = Math.min(Math.max(parseInt(d.dependents || '0', 10) || 0, 0), 3);
+  const ptkp = `${married ? 'K' : 'TK'}/${dependents}`;
+  const identityNumber = String(d.ktp_number || d.passport_number || '').trim();
+  if (!identityNumber) return c.json({ error: 'No. KTP / paspor belum diisi.' }, 400);
+
+  const empId = makeId('emp');
+  const onboardingDefaults = [
+    { title: 'Collect KTP, NPWP, BPJS & Bank Account details', role: 'HR', done: true },
+    { title: 'Issue employment contract / offer letter', role: 'HR', done: false },
+    { title: 'Provision company email & openHR login', role: 'IT', done: false },
+    { title: 'Assign laptop / access card in Assets', role: 'IT', done: false },
+    { title: 'Team orientation & probation KPI setup', role: 'Manager', done: false },
+  ];
+
+  const filesRes = await c.env.DB.prepare(`SELECT * FROM onboarding_invite_files WHERE invite_id = ?`)
+    .bind(invite.id)
+    .all<any>();
+  const docTypeMap: Record<string, string> = {
+    ktp: 'ktp',
+    npwp: 'npwp',
+    kk: 'kk',
+    certificate: 'certificate',
+    passport: 'other',
+    other: 'other',
+  };
+
+  await c.env.DB.batch([
+    c.env.DB.prepare(
+      `INSERT INTO employees (
+        id, tenant_id, company_id, branch_id, department_id, nik, full_name,
+        ktp_number, npwp_number, date_of_birth, place_of_birth, gender, religion, marital_status,
+        ptkp_status, address, phone, personal_email,
+        nationality, is_foreign_worker, passport_number, passport_expiry_date,
+        bank_name, bank_account_number, bank_account_holder, bpjs_kesehatan_number, bpjs_tk_number,
+        emergency_contact_name, emergency_contact_phone, emergency_contact_relation,
+        employment_status, lifecycle_status, join_date, job_title, base_salary
+      ) VALUES (?, 'default', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+    ).bind(
+      empId,
+      company?.id || 'comp-001',
+      body.branch_id || branchFallback?.id || 'br-001',
+      body.department_id || deptFallback?.id || 'dept-001',
+      nik,
+      d.full_name || invite.full_name,
+      identityNumber,
+      d.npwp_number || null,
+      d.date_of_birth,
+      d.place_of_birth,
+      d.gender,
+      d.religion || 'Other',
+      d.marital_status,
+      ptkp,
+      d.address,
+      d.phone || invite.phone || '-',
+      d.personal_email,
+      d.nationality || 'Indonesia',
+      isForeign ? 1 : 0,
+      d.passport_number || null,
+      d.passport_expiry_date || null,
+      d.bank_name || 'BCA',
+      d.bank_account_number || '',
+      d.bank_account_holder || d.full_name || invite.full_name,
+      d.bpjs_kesehatan_number || null,
+      d.bpjs_tk_number || null,
+      d.emergency_contact_name || null,
+      d.emergency_contact_phone || null,
+      d.emergency_contact_relation || null,
+      employmentStatus,
+      employmentStatus === 'probation' ? 'probation' : 'active',
+      joinDate,
+      jobTitle,
+      salary
+    ),
+    c.env.DB.prepare(
+      `UPDATE onboarding_invites SET status = 'converted', employee_id = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?`
+    ).bind(empId, invite.id),
+    ...onboardingDefaults.map((t) =>
+      c.env.DB.prepare(
+        `INSERT INTO onboarding_tasks (id, employee_id, title, owner_role, is_completed, completed_at)
+         VALUES (?, ?, ?, ?, ?, ${t.done ? 'CURRENT_TIMESTAMP' : 'NULL'})`
+      ).bind(makeId('onb'), empId, t.title, t.role, t.done ? 1 : 0)
+    ),
+    ...(filesRes.results || []).map((f) =>
+      c.env.DB.prepare(
+        `INSERT INTO employee_documents (id, tenant_id, employee_id, document_type, file_name, file_key, file_size, mime_type)
+         VALUES (?, 'default', ?, ?, ?, ?, ?, ?)`
+      ).bind(
+        makeId('doc'),
+        empId,
+        docTypeMap[f.doc_type] || 'other',
+        f.file_name,
+        f.file_key,
+        f.file_size || 0,
+        f.mime_type || 'application/octet-stream'
+      )
+    ),
+  ]);
+
+  return c.json({ employee_id: empId, nik }, 201);
+});

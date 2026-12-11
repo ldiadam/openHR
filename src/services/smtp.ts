@@ -242,6 +242,10 @@ async function sendViaEmailApi(
 }
 
 export async function sendEmail(env: Bindings, options: EmailOptions): Promise<EmailResult> {
+  if (env.DEMO_MODE === 'true') {
+    return { success: true, simulated: true, messageId: `demo-${Date.now()}` };
+  }
+
   let domainName = options.domainName;
   let fromAddress = options.fromAddress;
   let smtpHostOpt = options.smtpHost;

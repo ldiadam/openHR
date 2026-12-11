@@ -11,9 +11,11 @@
     "test": "node --import tsx --test test/*.test.ts",
     "migrate:local": "wrangler d1 migrations apply DB --local",
     "migrate:remote": "wrangler d1 migrations apply DB --remote",
+    "migrate:demo": "wrangler d1 migrations apply DB --remote --env demo",
     "docuseal:register:template": "node --import tsx scripts/register-document-template.ts",
     "docuseal:purge": "node --import tsx scripts/purge-signed-documents.ts",
-    "deploy": "pnpm build && wrangler deploy"
+    "deploy": "pnpm build && wrangler deploy",
+    "deploy:demo": "pnpm build && wrangler deploy --env demo"
   },
   "keywords": [],
   "author": "",

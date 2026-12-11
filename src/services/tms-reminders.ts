@@ -296,7 +296,7 @@ export async function runTmsReminders(
             makeId('tact'),
             task.id,
             task.status,
-            `${lbl.id} dikirim ke ${Array.from(recipients).join(', ') || '(no email)'}`,
+            `${lbl.en} sent to ${Array.from(recipients).join(', ') || '(no email)'}`,
             JSON.stringify({ stage, trigger, recipients: Array.from(recipients) })
           )
           .run()

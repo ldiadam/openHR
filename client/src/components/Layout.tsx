@@ -33,7 +33,6 @@ import {
   Sparkles,
   BarChart3,
   LifeBuoy,
-  Monitor,
   Clock3,
   Plane,
   ChevronDown,
@@ -87,9 +86,6 @@ export const Layout: React.FC<{ children: React.ReactNode }> = ({ children }) =>
     try {
       const saved = localStorage.getItem('openhr_admin_theme');
       if (saved === 'dark' || saved === 'light') return saved;
-      if (typeof window !== 'undefined' && window.matchMedia?.('(prefers-color-scheme: dark)').matches) {
-        return 'dark';
-      }
       return 'light';
     } catch {
       return 'light';
@@ -100,22 +96,6 @@ export const Layout: React.FC<{ children: React.ReactNode }> = ({ children }) =>
   const [sidebarMode, setSidebarMode] = useState<'admin' | 'ess'>(() =>
     location.pathname.startsWith('/app') ? 'ess' : 'admin'
   );
-
-  useEffect(() => {
-    if (typeof window === 'undefined' || !window.matchMedia) return;
-    const mq = window.matchMedia('(prefers-color-scheme: dark)');
-    const onChange = (e: MediaQueryListEvent) => {
-      try {
-        if (!localStorage.getItem('openhr_admin_theme')) {
-          setAdminTheme(e.matches ? 'dark' : 'light');
-        }
-      } catch {
-        setAdminTheme(e.matches ? 'dark' : 'light');
-      }
-    };
-    mq.addEventListener?.('change', onChange);
-    return () => mq.removeEventListener?.('change', onChange);
-  }, []);
 
   useEffect(() => {
     const applyDark = !isEmployee && !location.pathname.startsWith('/app') && adminTheme === 'dark';
@@ -242,7 +222,6 @@ export const Layout: React.FC<{ children: React.ReactNode }> = ({ children }) =>
         { name: t.nav.shifts, path: '/shifts', icon: Layers, show: (isOwnerAdmin || isManager) && isModuleEnabled('shifts') },
         { name: tr('Timesheet Proyek', 'Timesheets'), path: '/timesheets', icon: Clock3, show: (isOwnerAdmin || isManager || isFinance) && isModuleEnabled('timesheets') },
         { name: tr('Perjalanan Dinas (SPPD)', 'Business Travel'), path: '/travel', icon: Plane, show: (isOwnerAdmin || isManager || isFinance) && isModuleEnabled('travel') },
-        { name: tr('Mode Kiosk Presensi', 'Kiosk Mode'), path: '/kiosk', icon: Monitor, show: (isOwnerAdmin || isManager) && isModuleEnabled('attendance') },
       ],
     },
     {

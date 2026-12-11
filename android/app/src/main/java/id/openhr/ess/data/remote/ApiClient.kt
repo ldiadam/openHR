@@ -49,7 +49,9 @@ class ApiClient(private val sessionStore: SessionStore) {
             .port(baseUrl.port)
             .build()
 
-        val builder = original.newBuilder().url(newUrl)
+        val builder = original.newBuilder()
+            .url(newUrl)
+            .header("X-Language", sessionStore.getLanguage())
         val path = original.url.encodedPath
         val skipAuth = path.contains("/api/auth/login") ||
             path.contains("/api/auth/refresh") ||

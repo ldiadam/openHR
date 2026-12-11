@@ -196,34 +196,12 @@ describe('Enterprise HRIS Expansion (Waves 1-4)', () => {
     assert.equal(hrReview.status, 200);
   });
 
-  it('supports kiosk lookup/clock, project timesheets, and travel SPPD per diem math', async () => {
+  it('supports project timesheets and travel SPPD per diem math', async () => {
     assert.equal(calculateTravelDays('2026-12-01', '2026-12-03'), 3);
     assert.equal(calculateTravelDays('2026-12-05', '2026-12-01'), 1);
 
     const { env } = createEnv();
     const admin = await tokenFor('usr-admin', 'emp-001', 'owner_admin', 'admin@nusantara.id');
-
-    const lookup = await req(env, '/api/attendance/kiosk/lookup', { method: 'POST', body: JSON.stringify({ identifier: 'EMP004' }) }, admin);
-    assert.equal(lookup.status, 200);
-    const lData = (await lookup.json()) as any;
-    assert.equal(lData.employee.id, 'emp-004');
-    assert.equal(lData.todayStatus, 'none');
-
-    const kIn = await req(
-      env,
-      '/api/attendance/kiosk/clock',
-      { method: 'POST', body: JSON.stringify({ employee_id: 'emp-004', type: 'in' }) },
-      admin
-    );
-    assert.equal(kIn.status, 200);
-
-    const kOut = await req(
-      env,
-      '/api/attendance/kiosk/clock',
-      { method: 'POST', body: JSON.stringify({ employee_id: 'emp-004', type: 'out' }) },
-      admin
-    );
-    assert.equal(kOut.status, 200);
 
     const prj = await req(
       env,
