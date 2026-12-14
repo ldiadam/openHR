@@ -1,0 +1,85 @@
+name: Release Android ESS (.apk)
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+    inputs:
+      release_tag:
+        description: 'Existing or new tag to attach APKs to (e.g. v1.0.0). Leave empty to only upload workflow artifact.'
+        required: false
+        default: ''
+
+permissions:
+  contents: write
+
+jobs:
+  build-android:
+    name: Build & Release Android APK
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+          cache: gradle
+
+      - name: Decode Android signing keystore
+        env:
+          KEYSTORE_B64: ${{ secrets.OPENHR_KEYSTORE_BASE64 }}
+          KEYSTORE_PASS: ${{ secrets.OPENHR_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.OPENHR_KEY_ALIAS }}
+          KEY_PASS: ${{ secrets.OPENHR_KEY_PASSWORD }}
+        run: |
+          if [ -z "$KEYSTORE_B64" ] || [ -z "$KEYSTORE_PASS" ] || [ -z "$KEY_ALIAS" ] || [ -z "$KEY_PASS" ]; then
+            echo "::error::Missing Android signing secrets. Add OPENHR_KEYSTORE_BASE64, OPENHR_KEYSTORE_PASSWORD, OPENHR_KEY_ALIAS, and OPENHR_KEY_PASSWORD in Settings -> Secrets and variables -> Actions."
+            exit 1
+          fi
+          echo "$KEYSTORE_B64" | base64 --decode > "$RUNNER_TEMP/release-keystore.jks"
+
+      - name: Build signed release APKs
+        working-directory: android
+        env:
+          OPENHR_KEYSTORE_PATH: ${{ runner.temp }}/release-keystore.jks
+          OPENHR_KEYSTORE_PASSWORD: ${{ secrets.OPENHR_KEYSTORE_PASSWORD }}
+          OPENHR_KEY_ALIAS: ${{ secrets.OPENHR_KEY_ALIAS }}
+          OPENHR_KEY_PASSWORD: ${{ secrets.OPENHR_KEY_PASSWORD }}
+        run: |
+          chmod +x gradlew
+          ./gradlew assembleRelease --no-daemon
+
+      - name: Prepare release APK assets & checksums
+        run: |
+          mkdir -p dist/android
+          cp android/app/build/outputs/apk/release/app-arm64-v8a-release.apk dist/android/openHR-ess-arm64-v8a.apk
+          cp android/app/build/outputs/apk/release/app-universal-release.apk dist/android/openHR-ess-universal.apk
+          (cd dist/android && sha256sum openHR-ess-arm64-v8a.apk openHR-ess-universal.apk > openHR-ess-checksums.sha256)
+          ls -lh dist/android/
+
+      - name: Clean up temporary keystore
+        if: always()
+        run: rm -f "$RUNNER_TEMP/release-keystore.jks"
+
+      - name: Upload Android APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: openHR-android-apk
+          path: |
+            dist/android/openHR-ess-arm64-v8a.apk
+            dist/android/openHR-ess-universal.apk
+            dist/android/openHR-ess-checksums.sha256
+
+      - name: Attach APKs to GitHub Release
+        if: startsWith(github.ref, 'refs/tags/v') || inputs.release_tag != ''
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ startsWith(github.ref, 'refs/tags/v') && github.ref_name || inputs.release_tag }}
+          files: |
+            dist/android/openHR-ess-arm64-v8a.apk
+            dist/android/openHR-ess-universal.apk
+            dist/android/openHR-ess-checksums.sha256
