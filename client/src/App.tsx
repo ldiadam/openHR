@@ -45,6 +45,7 @@ const SigningComplete = React.lazy(() => import('./pages/SigningComplete').then(
 const PublicPettyCashVerify = React.lazy(() => import('./pages/PublicPettyCashVerify').then((m) => ({ default: m.PublicPettyCashVerify })));
 const PublicIdVerify = React.lazy(() => import('./pages/PublicIdVerify').then((m) => ({ default: m.PublicIdVerify })));
 const PublicOnboardingPage = React.lazy(() => import('./pages/PublicOnboardingPage').then((m) => ({ default: m.PublicOnboardingPage })));
+const SetupWizardPage = React.lazy(() => import('./pages/SetupWizardPage').then((m) => ({ default: m.SetupWizardPage })));
 const HRReports = React.lazy(() => import('./pages/HRReports').then((m) => ({ default: m.HRReports })));
 const HRSettings = React.lazy(() => import('./pages/HRSettings').then((m) => ({ default: m.HRSettings })));
 const LevelBuilder = React.lazy(() => import('./pages/LevelBuilder').then((m) => ({ default: m.LevelBuilder })));
@@ -117,6 +118,7 @@ export const App: React.FC = () => {
             <Suspense fallback={<LoadingScreen />}>
             <Routes>
           {/* Public Authentication */}
+          <Route path="/setup" element={<SetupWizardPage />} />
           <Route path="/login" element={<Login />} />
           <Route path="/reset-password" element={<ResetPassword />} />
           <Route path="/accept-invite" element={<ResetPassword />} />

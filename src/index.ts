@@ -22,6 +22,7 @@ import { performanceRoutes } from './routes/performance';
 import { recruitmentRoutes } from './routes/recruitment';
 import { careersRoutes } from './routes/careers';
 import { onboardingPublicRoutes } from './routes/onboarding-public';
+import { setupRoutes, checkNeedsSetup } from './routes/setup';
 import { webhookRoutes } from './routes/webhooks';
 import { employeeLevelRoutes } from './routes/employee-levels';
 import { clientVisitRoutes } from './routes/client-visits';
@@ -179,9 +180,11 @@ app.get('/api/public/company', async (c) => {
       block_rooted_devices: Boolean(comp?.block_rooted_devices),
       enforce_device_binding: Boolean(comp?.enforce_device_binding),
     };
+    const needsSetup = await checkNeedsSetup(c.env);
     return c.json({
       company: comp ? { ...comp, modules, securityPolicy } : null,
       demoMode: isDemoEnv(c.env),
+      needsSetup,
     });
   } catch (err: any) {
     return c.json({ company: null });
@@ -744,6 +747,7 @@ app.route('/api/timesheets', timesheetRoutes);
 app.route('/api/travel', travelRoutes);
 app.route('/api/public/careers', careersRoutes);
 app.route('/api/public/onboarding', onboardingPublicRoutes);
+app.route('/api/public/setup', setupRoutes);
 app.route('/api/reports', reportRoutes);
 app.route('/api/settings', settingsRoutes);
 app.route('/api/levels', employeeLevelRoutes);

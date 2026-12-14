@@ -49,10 +49,14 @@ export const Login: React.FC = () => {
     fetch('/api/public/company')
       .then((r) => (r.ok ? r.json() : null))
       .then((data: any) => {
+        if (data?.needsSetup) {
+          navigate('/setup', { replace: true });
+          return;
+        }
         if (data?.demoMode) setIsDemoMode(true);
       })
       .catch(() => {});
-  }, []);
+  }, [navigate]);
 
   useEffect(() => {
     document.documentElement.classList.toggle('admin-dark', theme === 'dark');
