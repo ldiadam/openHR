@@ -7,6 +7,7 @@
     "dev": "wrangler dev",
     "dev:frontend": "vite",
     "build": "vite build",
+    "build:exe": "powershell -ExecutionPolicy Bypass -File scripts/build-windows-exe.ps1",
     "typecheck": "tsc --noEmit",
     "test": "node --import tsx --test test/*.test.ts",
     "migrate:local": "wrangler d1 migrations apply DB --local",

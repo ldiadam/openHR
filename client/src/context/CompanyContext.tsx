@@ -77,7 +77,14 @@ export const CompanyProvider: React.FC<{ children: React.ReactNode }> = ({ child
       const res = await fetch('/api/public/company');
       if (res.ok) {
         const data = (await res.json()) as any;
-        if (data && data.company) {
+        if (data?.needsSetup || !data?.company) {
+          setCompany(null);
+          try {
+            localStorage.removeItem('openhr_company_cache');
+          } catch {
+            // ignore storage errors
+          }
+        } else {
           setCompany(data.company);
         }
       }
@@ -126,7 +133,7 @@ export const CompanyProvider: React.FC<{ children: React.ReactNode }> = ({ child
   useEffect(() => {
     document.title = isCustomCompany
       ? `${companyName} - ${tr('Portal HR', 'HR Portal')}`
-      : tr('HR & Payroll - Sistem HR & Penggajian', 'HR & Payroll - HR & Payroll System');
+      : tr('openHR - Sistem HR & Penggajian', 'openHR - HR & Payroll System');
   }, [companyName, isCustomCompany, lang]);
 
   // Keep the Apple install title in sync with the company name

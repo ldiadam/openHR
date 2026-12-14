@@ -90,6 +90,11 @@ export const SetupWizardPage: React.FC = () => {
   }, [theme]);
 
   useEffect(() => {
+    if (checking) return;
+    document.title = `${companyName.trim() || 'openHR'} - ${tr('Pengaturan Awal', 'Initial Setup')}`;
+  }, [checking, companyName, tr]);
+
+  useEffect(() => {
     fetch('/api/public/setup/status')
       .then((r) => (r.ok ? r.json() : { needsSetup: false }))
       .then((data: any) => {

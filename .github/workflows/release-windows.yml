@@ -1,0 +1,109 @@
+name: Release Windows Server (.exe)
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+    inputs:
+      release_tag:
+        description: 'Optional tag to publish a GitHub Release (e.g. v1.0.0). Leave empty to only build artifact.'
+        required: false
+        default: ''
+
+permissions:
+  contents: write
+
+jobs:
+  build-windows:
+    name: Build & Release openHR.exe
+    runs-on: windows-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - name: Setup Bun
+        uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: latest
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Typecheck
+        run: pnpm typecheck
+
+      - name: Build single-file openHR.exe
+        shell: pwsh
+        run: pnpm build:exe
+
+      - name: Generate SHA256 checksum
+        shell: pwsh
+        run: |
+          $hash = (Get-FileHash -Algorithm SHA256 "dist\windows\openHR.exe").Hash.ToLowerInvariant()
+          "$hash  openHR.exe" | Out-File -FilePath "dist\windows\openHR.exe.sha256" -Encoding ascii -NoNewline
+
+      - name: Smoke-test standalone server
+        shell: pwsh
+        run: |
+          $tmpData = Join-Path $env:TEMP ("openhr-ci-" + [Guid]::NewGuid().ToString("N").Substring(0,8))
+          $env:OPENHR_PORT = "18787"
+          $env:OPENHR_DATA_DIR = $tmpData
+          $p = Start-Process -FilePath "dist\windows\openhr-server.exe" -PassThru -WindowStyle Hidden
+          try {
+            $ready = $false
+            for ($i = 0; $i -lt 40; $i++) {
+              Start-Sleep -Milliseconds 500
+              try {
+                $h = Invoke-RestMethod "http://127.0.0.1:18787/api/health" -TimeoutSec 2
+                if ($h.status -eq "ok") { $ready = $true; break }
+              } catch {}
+            }
+            if (-not $ready) { throw "Standalone server failed to become healthy." }
+            $setup = Invoke-RestMethod "http://127.0.0.1:18787/api/public/setup/status"
+            if (-not $setup.needsSetup) { throw "Expected needsSetup=true on fresh DB." }
+            $company = Invoke-RestMethod "http://127.0.0.1:18787/api/public/company"
+            if ($null -ne $company.company) { throw "Expected company=null before initial setup." }
+            Write-Host "Smoke test passed: health=ok, needsSetup=true, company=null"
+          } finally {
+            if ($p -and -not $p.HasExited) { Stop-Process -Id $p.Id -Force -ErrorAction SilentlyContinue }
+            Start-Sleep -Milliseconds 300
+            Remove-Item -Recurse -Force $tmpData -ErrorAction SilentlyContinue
+          }
+
+      - name: Upload Windows artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: openHR-windows-x64
+          path: |
+            dist/windows/openHR.exe
+            dist/windows/openHR.exe.sha256
+
+      - name: Publish GitHub Release
+        if: startsWith(github.ref, 'refs/tags/v') || inputs.release_tag != ''
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ startsWith(github.ref, 'refs/tags/v') && github.ref_name || inputs.release_tag }}
+          name: openHR ${{ startsWith(github.ref, 'refs/tags/v') && github.ref_name || inputs.release_tag }}
+          generate_release_notes: true
+          body: |
+            ### Windows Standalone Server (`openHR.exe`)
+            Single-file self-hosted openHR server for Windows (x64) with built-in SQLite database, file storage, and native Control Panel + System Tray.
+
+            **Quick Start**
+            1. Download `openHR.exe` into any folder (e.g. `C:\openHR\`).
+            2. Double-click `openHR.exe` — the server starts automatically on `http://localhost:8787`.
+            3. Click **Open in Browser** to complete the 3-step Initial Setup wizard.
+            4. Your database and uploaded files are stored locally in `./data/` beside `openHR.exe`.
+          files: |
+            dist/windows/openHR.exe
+            dist/windows/openHR.exe.sha256

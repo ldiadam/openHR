@@ -11,3 +11,6 @@ dist/
 
 # Local agent rules
 AGENTS.md
+
+# Standalone Windows build generated assets
+standalone/generated-assets.ts

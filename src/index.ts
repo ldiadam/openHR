@@ -181,6 +181,13 @@ app.get('/api/public/company', async (c) => {
       enforce_device_binding: Boolean(comp?.enforce_device_binding),
     };
     const needsSetup = await checkNeedsSetup(c.env);
+    if (needsSetup) {
+      return c.json({
+        company: null,
+        demoMode: false,
+        needsSetup: true,
+      });
+    }
     return c.json({
       company: comp ? { ...comp, modules, securityPolicy } : null,
       demoMode: isDemoEnv(c.env),
@@ -657,10 +664,13 @@ app.get('/api/public/petty-cash/:id/receipts/:receiptId', async (c) => {
 
 // Web app manifest (company-aware, required for a valid install prompt)
 app.get('/api/manifest.webmanifest', async (c) => {
-  let companyName = 'HR & Payroll';
+  let companyName = 'openHR';
   try {
-    const comp = await c.env.DB.prepare(`SELECT name FROM companies LIMIT 1`).first<any>();
-    if (comp?.name && String(comp.name).trim()) companyName = String(comp.name).trim();
+    const needsSetup = await checkNeedsSetup(c.env);
+    if (!needsSetup) {
+      const comp = await c.env.DB.prepare(`SELECT name FROM companies LIMIT 1`).first<any>();
+      if (comp?.name && String(comp.name).trim()) companyName = String(comp.name).trim();
+    }
   } catch {
     // Fall back to the generic name when the DB is unavailable
   }
