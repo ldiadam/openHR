@@ -38,7 +38,7 @@ const MoneyRow = ({ label, amount }: { label: string; amount: number }) => (
 
 export const PayslipModal: React.FC<PayslipModalProps> = ({ isOpen, onClose, payslip }) => {
   const { tr } = useLanguage();
-  const { logoUrl, palette } = useCompany();
+  const { documentLogoUrl: logoUrl, palette } = useCompany();
 
   if (!payslip) {
     return (

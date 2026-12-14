@@ -11,6 +11,7 @@ export interface LevelCapabilities {
   max_claim_approval_amount: number | null;
   max_petty_cash_approval_amount: number | null;
   can_assign_tasks_to: TaskAssignScope;
+  can_assign_on_behalf: boolean;
   can_view_all_tasks: boolean;
   can_reassign_tasks: boolean;
   can_force_close_tasks: boolean;
@@ -70,6 +71,7 @@ export const DEFAULT_LEVEL_CAPABILITIES: LevelCapabilities = {
   max_claim_approval_amount: null,
   max_petty_cash_approval_amount: null,
   can_assign_tasks_to: 'none',
+  can_assign_on_behalf: false,
   can_view_all_tasks: false,
   can_reassign_tasks: false,
   can_force_close_tasks: false,
@@ -113,6 +115,7 @@ export function normalizeLevelCapabilities(raw?: unknown): LevelCapabilities {
     max_claim_approval_amount: toNullablePositiveNumber(obj.max_claim_approval_amount),
     max_petty_cash_approval_amount: toNullablePositiveNumber(obj.max_petty_cash_approval_amount),
     can_assign_tasks_to: validAssign,
+    can_assign_on_behalf: Boolean(obj.can_assign_on_behalf),
     can_view_all_tasks: Boolean(obj.can_view_all_tasks),
     can_reassign_tasks: Boolean(obj.can_reassign_tasks),
     can_force_close_tasks: Boolean(obj.can_force_close_tasks),

@@ -62,7 +62,7 @@ import id.openhr.ess.util.Formatters
 import id.openhr.ess.util.ShiftReminderScheduler
 import kotlinx.coroutines.launch
 
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 fun ProfileScreen(
     repository: EssRepository,
@@ -309,10 +309,12 @@ fun ProfileScreen(
                             fontSize = 12.sp
                         )
 
-                        Row(
-                            modifier = Modifier.padding(top = 4.dp),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
-                            verticalAlignment = Alignment.CenterVertically
+                        FlowRow(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(top = 4.dp),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
+                            verticalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
                             Surface(
                                 shape = CircleShape,
@@ -327,15 +329,20 @@ fun ProfileScreen(
                                         text = companyName ?: "openHR",
                                         color = palette.onHero,
                                         fontSize = 11.5.sp,
-                                        fontWeight = FontWeight.SemiBold
+                                        fontWeight = FontWeight.SemiBold,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                        modifier = Modifier.widthIn(max = 180.dp)
                                     )
                                     if (!profile?.nik.isNullOrBlank()) {
-                                        Text("·", color = palette.onHero.copy(alpha = 0.7f), fontSize = 11.5.sp)
+                                        Text("·", color = palette.onHero.copy(alpha = 0.7f), fontSize = 11.5.sp, maxLines = 1)
                                         Text(
                                             text = profile?.nik ?: "",
                                             color = palette.onHero,
                                             fontSize = 11.5.sp,
-                                            fontWeight = FontWeight.Bold
+                                            fontWeight = FontWeight.Bold,
+                                            maxLines = 1,
+                                            softWrap = false
                                         )
                                     }
                                 }
@@ -363,7 +370,9 @@ fun ProfileScreen(
                                             text = tr(lang, "Kartu ID", "ID Card"),
                                             color = Color(0xFF0F172A),
                                             fontSize = 11.5.sp,
-                                            fontWeight = FontWeight.Bold
+                                            fontWeight = FontWeight.Bold,
+                                            maxLines = 1,
+                                            softWrap = false
                                         )
                                     }
                                 }

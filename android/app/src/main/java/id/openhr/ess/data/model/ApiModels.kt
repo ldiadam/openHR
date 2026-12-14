@@ -832,14 +832,18 @@ data class TaskItem(
     val reference_no: String = "",
     val title: String = "",
     val description: String? = null,
-    val category: String = "adhoc",
+    val category: String = "general",
+    val router: String = "adhoc",
     val priority: String = "medium",
     val status: String = "open",
     val assignor_id: String = "",
+    val created_by_id: String? = null,
     val assignee_id: String = "",
     val assignor_name: String? = null,
+    val created_by_name: String? = null,
     val assignee_name: String? = null,
     val due_at: String = "",
+    val remarks: String? = null,
     val completion_remarks: String? = null,
     val approval_remarks: String? = null,
     val created_at: String? = null
@@ -875,7 +879,10 @@ data class TaskEmployeeOption(
 data class TaskMetaResponse(
     val companyName: String = "",
     val nextReferenceNo: String = "TMS",
-    val employees: List<TaskEmployeeOption> = emptyList()
+    val employees: List<TaskEmployeeOption> = emptyList(),
+    val referenceFields: List<String> = emptyList(),
+    val canAssignOnBehalf: Boolean = false,
+    val onBehalfEmployeeIds: List<String> = emptyList()
 )
 
 @Serializable
@@ -883,9 +890,17 @@ data class CreateTaskBody(
     val title: String,
     val description: String? = null,
     val category: String = "general",
+    val router: String = "adhoc",
     val priority: String = "medium",
     val assignee_id: String,
+    val on_behalf_of_id: String? = null,
+    val watchers: List<String> = emptyList(),
+    val reference_meta: Map<String, String> = emptyMap(),
     val due_at: String,
+    val reminder_minutes: Int = 30,
+    val alert1_minutes: Int = 30,
+    val alert2_minutes: Int = 60,
+    val warning_minutes: Int = 120,
     val remarks: String? = null
 )
 

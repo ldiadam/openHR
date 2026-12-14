@@ -235,7 +235,7 @@ export function resolveLetterhead(company: any): Letterhead {
     email: String(company?.email || '').trim(),
     phone: String(company?.phone || '').trim(),
     regNo: String(company?.npwp || '').trim(),
-    logoUrl: company?.logo_url ? String(company.logo_url) : null,
+    logoUrl: (company?.document_logo_url || company?.logo_url) ? String(company.document_logo_url || company.logo_url) : null,
   };
 }
 
@@ -251,9 +251,16 @@ export function letterheadGaps(head: Letterhead): LetterheadFieldStatus {
 }
 
 export async function loadLetterhead(env: Bindings): Promise<Letterhead> {
-  const company = await env.DB.prepare(
-    `SELECT name, legal_name, address, phone, email, npwp, logo_url FROM companies LIMIT 1`
-  ).first<any>();
+  let company: any = null;
+  try {
+    company = await env.DB.prepare(
+      `SELECT name, legal_name, address, phone, email, npwp, logo_url, document_logo_url FROM companies LIMIT 1`
+    ).first<any>();
+  } catch {
+    company = await env.DB.prepare(
+      `SELECT name, legal_name, address, phone, email, npwp, logo_url FROM companies LIMIT 1`
+    ).first<any>();
+  }
   return resolveLetterhead(company);
 }
 

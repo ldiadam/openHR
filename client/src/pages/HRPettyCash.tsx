@@ -111,7 +111,7 @@ const REJECTED_STATUSES = ['rejected', 'report_rejected', 'cancelled'];
 
 export const HRPettyCash: React.FC = () => {
   const { tr, formatCurrency, formatDate } = useLanguage();
-  const { companyName, logoUrl, modules } = useCompany();
+  const { companyName, documentLogoUrl: logoUrl, modules } = useCompany();
   const [downloadingPdf, setDownloadingPdf] = useState(false);
   const [exportMonth, setExportMonth] = useState(() => getLocalMonthString());
   const [exportingLedger, setExportingLedger] = useState(false);

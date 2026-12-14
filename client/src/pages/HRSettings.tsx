@@ -28,6 +28,7 @@ import {
 import { apiFetch, downloadFile, invalidateApiMeta } from '../api';
 import { useLanguage } from '../context/LanguageContext';
 import { useCompany } from '../context/CompanyContext';
+import { LOGIN_BANNER_PRESETS, isCustomBannerUrl } from '../components/LoginCoverPanel';
 import { LocationPickerMap } from '../components/LocationPickerMap';
 import { FormTemplatesManager } from '../components/FormTemplatesManager';
 import { ErrorLogsPanel } from '../components/ErrorLogsPanel';
@@ -121,6 +122,8 @@ export const HRSettings: React.FC = () => {
   const [loading, setLoading] = useState(true);
   const [savingCompany, setSavingCompany] = useState(false);
   const [uploadingLogo, setUploadingLogo] = useState(false);
+  const [uploadingDocLogo, setUploadingDocLogo] = useState(false);
+  const [uploadingBanner, setUploadingBanner] = useState(false);
   const [testingSmtp, setTestingSmtp] = useState(false);
   const [testingPurelymailApi, setTestingPurelymailApi] = useState(false);
   const [smtpTestResult, setSmtpTestResult] = useState<{ status: string; message: string } | null>(null);
@@ -422,45 +425,134 @@ export const HRSettings: React.FC = () => {
     }
   };
 
-  const handleUploadLogo = async (e: React.ChangeEvent<HTMLInputElement>) => {
+  const handleUploadLogoVariant = async (
+    variant: 'icon' | 'document',
+    e: React.ChangeEvent<HTMLInputElement>
+  ) => {
     const file = e.target.files?.[0];
     if (!file) return;
-    setUploadingLogo(true);
+    const setBusy = variant === 'document' ? setUploadingDocLogo : setUploadingLogo;
+    const endpoint = variant === 'document' ? '/settings/company/document-logo' : '/settings/company/logo';
+    const field = variant === 'document' ? 'document_logo_url' : 'logo_url';
+    setBusy(true);
     setMsg(null);
     try {
       const formData = new FormData();
       formData.append('file', file);
-      const res = await apiFetch<any>('/settings/company/logo', {
+      const res = await apiFetch<any>(endpoint, {
         method: 'POST',
         body: formData,
       });
-      const updated = { ...company, logo_url: res.logo_url };
+      const updated = { ...company, [field]: res[field] };
       setCompany(updated);
-      updateCompanyLocal({ logo_url: res.logo_url });
+      updateCompanyLocal({ [field]: res[field] });
       await refreshCompany();
-      setMsg({ type: 'success', text: res.message || tr('Logo perusahaan berhasil diunggah.', 'Company logo uploaded successfully.') });
+      setMsg({
+        type: 'success',
+        text:
+          res.message ||
+          (variant === 'document'
+            ? tr('Logo dokumen berhasil diunggah.', 'Full document logo uploaded successfully.')
+            : tr('Logo perusahaan berhasil diunggah.', 'Company logo uploaded successfully.')),
+      });
     } catch (err: any) {
       setMsg({ type: 'error', text: err.message || tr('Gagal mengunggah logo.', 'Failed to upload logo.') });
     } finally {
-      setUploadingLogo(false);
+      setBusy(false);
       e.target.value = '';
     }
   };
 
-  const handleRemoveLogo = async () => {
-    setUploadingLogo(true);
+  const handleRemoveLogoVariant = async (variant: 'icon' | 'document') => {
+    const setBusy = variant === 'document' ? setUploadingDocLogo : setUploadingLogo;
+    const endpoint = variant === 'document' ? '/settings/company/document-logo' : '/settings/company/logo';
+    const field = variant === 'document' ? 'document_logo_url' : 'logo_url';
+    setBusy(true);
     setMsg(null);
     try {
-      const res = await apiFetch<any>('/settings/company/logo', { method: 'DELETE' });
-      const updated = { ...company, logo_url: null };
+      const res = await apiFetch<any>(endpoint, { method: 'DELETE' });
+      const updated = { ...company, [field]: null };
       setCompany(updated);
-      updateCompanyLocal({ logo_url: undefined });
+      updateCompanyLocal({ [field]: undefined });
       await refreshCompany();
-      setMsg({ type: 'success', text: res.message || tr('Logo perusahaan berhasil dihapus.', 'Company logo removed successfully.') });
+      setMsg({
+        type: 'success',
+        text:
+          res.message ||
+          (variant === 'document'
+            ? tr('Logo dokumen berhasil dihapus.', 'Full document logo removed successfully.')
+            : tr('Logo perusahaan berhasil dihapus.', 'Company logo removed successfully.')),
+      });
     } catch (err: any) {
       setMsg({ type: 'error', text: err.message || tr('Gagal menghapus logo.', 'Failed to remove logo.') });
     } finally {
-      setUploadingLogo(false);
+      setBusy(false);
+    }
+  };
+
+  const handleSelectBannerPreset = async (presetId: string) => {
+    setUploadingBanner(true);
+    setMsg(null);
+    try {
+      await apiFetch('/settings/company', {
+        method: 'PUT',
+        body: JSON.stringify({ ...company, login_banner_url: presetId || null }),
+      });
+      const updated = { ...company, login_banner_url: presetId || null };
+      setCompany(updated);
+      updateCompanyLocal({ login_banner_url: presetId || undefined });
+      await refreshCompany();
+      toast.success(tr('Banner login diperbarui.', 'Login banner updated.'));
+    } catch (err: any) {
+      toast.error(err.message || tr('Gagal menyimpan banner login.', 'Failed to save login banner.'));
+    } finally {
+      setUploadingBanner(false);
+    }
+  };
+
+  const handleUploadLoginBanner = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    if (file.size > 4 * 1024 * 1024) {
+      toast.error(tr('Ukuran gambar maksimal 4 MB.', 'Maximum image size is 4 MB.'));
+      e.target.value = '';
+      return;
+    }
+    setUploadingBanner(true);
+    setMsg(null);
+    try {
+      const formData = new FormData();
+      formData.append('file', file);
+      const res = await apiFetch<any>('/settings/company/login-banner', {
+        method: 'POST',
+        body: formData,
+      });
+      const updated = { ...company, login_banner_url: res.login_banner_url };
+      setCompany(updated);
+      updateCompanyLocal({ login_banner_url: res.login_banner_url });
+      await refreshCompany();
+      toast.success(tr('Banner login kustom berhasil diunggah.', 'Custom login banner uploaded.'));
+    } catch (err: any) {
+      toast.error(err.message || tr('Gagal mengunggah banner login.', 'Failed to upload login banner.'));
+    } finally {
+      setUploadingBanner(false);
+      e.target.value = '';
+    }
+  };
+
+  const handleRemoveLoginBanner = async () => {
+    setUploadingBanner(true);
+    try {
+      await apiFetch('/settings/company/login-banner', { method: 'DELETE' });
+      const updated = { ...company, login_banner_url: null };
+      setCompany(updated);
+      updateCompanyLocal({ login_banner_url: undefined });
+      await refreshCompany();
+      toast.success(tr('Banner login dikembalikan ke default.', 'Login banner reset to default.'));
+    } catch (err: any) {
+      toast.error(err.message || tr('Gagal menghapus banner login.', 'Failed to remove login banner.'));
+    } finally {
+      setUploadingBanner(false);
     }
   };
 
@@ -1814,55 +1906,188 @@ export const HRSettings: React.FC = () => {
                 </Button>
               </div>
 
-              <div className="p-4 rounded-2xl border border-border bg-muted/30 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-                <div className="flex items-center gap-4 min-w-0">
-                  <div className="h-14 min-w-[120px] max-w-[220px] px-3 bg-card rounded-xl border border-border flex items-center justify-center overflow-hidden shrink-0">
-                    {company.logo_url ? (
-                      <img src={company.logo_url} alt={company.name || 'Company Logo'} className="max-h-10 w-auto object-contain" />
-                    ) : (
-                      <div className="flex items-center gap-2 text-muted-foreground text-[11px]">
+              <div className="grid grid-cols-1 gap-3 lg:grid-cols-2">
+                <div className="p-4 rounded-2xl border border-border bg-muted/30 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                  <div className="flex items-center gap-3.5 min-w-0">
+                    <div className="h-14 w-16 px-2 bg-card rounded-xl border border-border flex items-center justify-center overflow-hidden shrink-0">
+                      {company.logo_url ? (
+                        <img src={company.logo_url} alt={company.name || 'Company Icon'} className="max-h-10 w-auto object-contain" />
+                      ) : (
                         <img src="/openhr-icon.png" alt="openHR" className="h-9 w-9 object-contain" />
-                        <span>{tr('Default', 'Default')}</span>
-                      </div>
+                      )}
+                    </div>
+                    <div className="min-w-0 text-xs">
+                      <p className="font-bold text-foreground">{tr('Ikon Aplikasi / Logo Ringkas', 'App Icon / Compact Logo')}</p>
+                      <p className="text-[11px] text-muted-foreground mt-0.5">
+                        {tr(
+                          'Untuk Sidebar, Login, Favicon & Kartu ID. Maks 2 MB.',
+                          'For Sidebar, Login, Favicon & ID Card. Max 2 MB.'
+                        )}
+                      </p>
+                    </div>
+                  </div>
+                  <div className="flex items-center gap-2 shrink-0">
+                    <Button asChild size="sm">
+                      <label className="cursor-pointer">
+                        <Upload size={14} />
+                        <span>{uploadingLogo ? tr('Mengunggah...', 'Uploading...') : tr('Unggah', 'Upload')}</span>
+                        <input
+                          type="file"
+                          accept="image/png,image/jpeg,image/webp,image/svg+xml"
+                          onChange={(e) => handleUploadLogoVariant('icon', e)}
+                          disabled={uploadingLogo}
+                          className="hidden"
+                        />
+                      </label>
+                    </Button>
+                    {company.logo_url && (
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        onClick={() => handleRemoveLogoVariant('icon')}
+                        disabled={uploadingLogo}
+                        className="border-destructive/30 text-destructive hover:bg-destructive/10 hover:text-destructive"
+                      >
+                        <Trash2 size={13} />
+                      </Button>
                     )}
                   </div>
-                  <div className="min-w-0 text-xs">
-                    <p className="font-bold text-foreground">{tr('Logo Perusahaan', 'Company Logo')}</p>
-                    <p className="text-[11px] text-muted-foreground mt-0.5">
-                      {tr(
-                        'Ditampilkan di Sidebar, Halaman Login, Slip Gaji (PDF), dan Favicon. Maks 2 MB (PNG, JPG, WEBP, SVG).',
-                        'Displayed on the Sidebar, Login screen, Payslip PDF, and Favicon. Max 2 MB (PNG, JPG, WEBP, SVG).'
+                </div>
+
+                <div className="p-4 rounded-2xl border border-border bg-muted/30 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                  <div className="flex items-center gap-3.5 min-w-0">
+                    <div className="h-14 min-w-[120px] max-w-[180px] px-3 bg-white rounded-xl border border-border flex items-center justify-center overflow-hidden shrink-0">
+                      {company.document_logo_url ? (
+                        <img src={company.document_logo_url} alt={company.name || 'Full Logo'} className="max-h-10 w-auto object-contain" />
+                      ) : company.logo_url ? (
+                        <img src={company.logo_url} alt={company.name || 'Fallback Logo'} className="max-h-9 w-auto object-contain opacity-60" />
+                      ) : (
+                        <span className="text-[11px] text-slate-400">{tr('Opsional', 'Optional')}</span>
                       )}
-                    </p>
+                    </div>
+                    <div className="min-w-0 text-xs">
+                      <p className="font-bold text-foreground">{tr('Logo Lengkap / Kop Surat (PDF)', 'Full Logo / Letterhead (PDFs)')}</p>
+                      <p className="text-[11px] text-muted-foreground mt-0.5">
+                        {tr(
+                          'Logo horizontal untuk Offer Letter, Slip Gaji & Form Cuti.',
+                          'Wide banner logo for Offer Letters, Payslips & Leave Forms.'
+                        )}
+                      </p>
+                    </div>
+                  </div>
+                  <div className="flex items-center gap-2 shrink-0">
+                    <Button asChild size="sm">
+                      <label className="cursor-pointer">
+                        <Upload size={14} />
+                        <span>{uploadingDocLogo ? tr('Mengunggah...', 'Uploading...') : tr('Unggah', 'Upload')}</span>
+                        <input
+                          type="file"
+                          accept="image/png,image/jpeg,image/webp,image/svg+xml"
+                          onChange={(e) => handleUploadLogoVariant('document', e)}
+                          disabled={uploadingDocLogo}
+                          className="hidden"
+                        />
+                      </label>
+                    </Button>
+                    {company.document_logo_url && (
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        onClick={() => handleRemoveLogoVariant('document')}
+                        disabled={uploadingDocLogo}
+                        className="border-destructive/30 text-destructive hover:bg-destructive/10 hover:text-destructive"
+                      >
+                        <Trash2 size={13} />
+                      </Button>
+                    )}
                   </div>
                 </div>
-                <div className="flex items-center gap-2 shrink-0">
-                  <Button asChild size="sm">
-                    <label className="cursor-pointer">
-                      <Upload size={14} />
-                      <span>{uploadingLogo ? tr('Mengunggah...', 'Uploading...') : tr('Unggah Logo', 'Upload Logo')}</span>
-                      <input
-                        type="file"
-                        accept="image/png,image/jpeg,image/webp,image/svg+xml"
-                        onChange={handleUploadLogo}
-                        disabled={uploadingLogo}
-                        className="hidden"
+
+                {/* Login Page Side Banner Selector */}
+                <div className="p-4 rounded-2xl border border-border bg-muted/30 space-y-3">
+                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                    <div className="text-xs">
+                      <p className="font-bold text-foreground">
+                        {tr('Banner Samping Halaman Login', 'Login Page Side Banner')}
+                      </p>
+                      <p className="text-[11px] text-muted-foreground mt-0.5">
+                        {tr(
+                          'Pilih tema bawaan atau unggah gambar kustom untuk sisi kanan halaman Login & Reset Password (Maks 4 MB).',
+                          'Choose a stock theme or upload a custom image for the Login & Reset Password side panel (Max 4 MB).'
+                        )}
+                      </p>
+                    </div>
+                    <div className="flex items-center gap-2 shrink-0">
+                      <Button asChild size="sm" variant="outline">
+                        <label className="cursor-pointer">
+                          <Upload size={14} />
+                          <span>{uploadingBanner ? tr('Mengunggah...', 'Uploading...') : tr('Gambar Kustom', 'Custom Image')}</span>
+                          <input
+                            type="file"
+                            accept="image/png,image/jpeg,image/webp,image/svg+xml"
+                            onChange={handleUploadLoginBanner}
+                            disabled={uploadingBanner}
+                            className="hidden"
+                          />
+                        </label>
+                      </Button>
+                      {isCustomBannerUrl(company.login_banner_url) && (
+                        <Button
+                          type="button"
+                          variant="outline"
+                          size="sm"
+                          onClick={handleRemoveLoginBanner}
+                          disabled={uploadingBanner}
+                          className="border-destructive/30 text-destructive hover:bg-destructive/10 hover:text-destructive"
+                        >
+                          <Trash2 size={13} />
+                        </Button>
+                      )}
+                    </div>
+                  </div>
+
+                  {isCustomBannerUrl(company.login_banner_url) && (
+                    <div className="relative h-28 w-full overflow-hidden rounded-xl border border-primary ring-2 ring-primary/30">
+                      <img
+                        src={company.login_banner_url}
+                        alt="Login Banner"
+                        className="h-full w-full object-cover"
                       />
-                    </label>
-                  </Button>
-                  {company.logo_url && (
-                    <Button
-                      type="button"
-                      variant="outline"
-                      size="sm"
-                      onClick={handleRemoveLogo}
-                      disabled={uploadingLogo}
-                      className="border-destructive/30 text-destructive hover:bg-destructive/10 hover:text-destructive"
-                    >
-                      <Trash2 size={13} />
-                      <span>{tr('Hapus', 'Remove')}</span>
-                    </Button>
+                      <span className="absolute bottom-2 left-2 rounded-md bg-black/65 px-2 py-0.5 text-[10px] font-semibold text-white">
+                        {tr('Gambar Kustom Aktif', 'Active Custom Image')}
+                      </span>
+                    </div>
                   )}
+
+                  <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-6 gap-2">
+                    {LOGIN_BANNER_PRESETS.map((preset) => {
+                      const currentVal = String(company.login_banner_url || '').trim();
+                      const isActive = !isCustomBannerUrl(currentVal) && currentVal === preset.id;
+                      return (
+                        <button
+                          key={preset.id || 'default'}
+                          type="button"
+                          disabled={uploadingBanner}
+                          onClick={() => handleSelectBannerPreset(preset.id)}
+                          className={`group relative overflow-hidden rounded-xl border text-left transition-all cursor-pointer ${
+                            isActive
+                              ? 'border-primary ring-2 ring-primary/30'
+                              : 'border-border hover:border-foreground/40'
+                          }`}
+                        >
+                          <div
+                            className={`h-14 w-full ${preset.id ? '' : 'bg-muted'}`}
+                            style={preset.id ? preset.backgroundStyle : undefined}
+                          />
+                          <div className="bg-background px-2 py-1 text-[10px] font-semibold text-foreground truncate">
+                            {tr(preset.labelId, preset.labelEn)}
+                          </div>
+                        </button>
+                      );
+                    })}
+                  </div>
                 </div>
               </div>
 

@@ -13,6 +13,7 @@ import { useLanguage } from '../context/LanguageContext';
 import { useCompany } from '../context/CompanyContext';
 import { ConnectAndroidQrModal } from '../components/ConnectAndroidQrModal';
 import { LanguageSwitcher } from '../components/LanguageSwitcher';
+import { LoginCoverPanel } from '../components/LoginCoverPanel';
 import { PLAY_STORE_URL, PlayStoreIcon } from '../components/PlayStoreBadge';
 import { Button } from '../components/ui/button';
 import { Input } from '../components/ui/input';
@@ -31,7 +32,7 @@ function readInitialTheme(): 'light' | 'dark' {
 export const Login: React.FC = () => {
   const { loginWith2fa, verify2fa } = useAuth();
   const { t, tr } = useLanguage();
-  const { companyName, isCustomCompany, initials, legalName, logoUrl } = useCompany();
+  const { companyName, isCustomCompany, initials, legalName, documentLogoUrl, hasCustomDocumentLogo, loginBannerUrl } = useCompany();
   const navigate = useNavigate();
 
   const [email, setEmail] = useState('');
@@ -120,11 +121,15 @@ export const Login: React.FC = () => {
         {/* Top Row: Brand & Controls */}
         <div className="flex items-center justify-between gap-2">
           <div className="flex items-center gap-2 font-medium">
-            {logoUrl ? (
+            {documentLogoUrl ? (
               <img
-                src={logoUrl}
+                src={documentLogoUrl}
                 alt={companyName}
-                className="h-7 w-auto max-w-[180px] object-contain"
+                className={
+                  hasCustomDocumentLogo
+                    ? 'h-9 w-auto max-w-[220px] object-contain dark:rounded-md dark:bg-white dark:px-2 dark:py-1'
+                    : 'h-7 w-auto max-w-[180px] object-contain'
+                }
               />
             ) : (
               <>
@@ -351,43 +356,13 @@ export const Login: React.FC = () => {
         </p>
       </div>
 
-      {/* Right Column: Cover Panel (shadcn login-02) */}
-      <div className="relative hidden overflow-hidden border-l border-border bg-muted lg:block">
-        <svg
-          className="absolute inset-0 h-full w-full text-foreground/[0.06]"
-          xmlns="http://www.w3.org/2000/svg"
-          aria-hidden="true"
-        >
-          <defs>
-            <pattern id="login-02-grid" width="48" height="48" patternUnits="userSpaceOnUse">
-              <path d="M 48 0 L 0 0 0 48" fill="none" stroke="currentColor" strokeWidth="1" />
-            </pattern>
-          </defs>
-          <rect width="100%" height="100%" fill="url(#login-02-grid)" />
-        </svg>
-
-        <div className="relative flex h-full flex-col justify-between p-10">
-          <div className="flex justify-end">
-            <span className="rounded-md border border-border bg-background/80 px-2.5 py-1 font-mono text-[11px] font-medium text-muted-foreground">
-              {tr('Portal HR & Payroll', 'HR & Payroll Portal')}
-            </span>
-          </div>
-
-          <div className="max-w-md space-y-2">
-            <p className="text-lg font-semibold tracking-tight text-foreground">
-              {companyName}
-            </p>
-            <p className="text-sm text-muted-foreground">
-              {isCustomCompany
-                ? legalName
-                : tr(
-                    'Absensi, cuti, penggajian, dan administrasi karyawan dalam satu ruang kerja.',
-                    'Attendance, leave, payroll, and employee administration in one workspace.'
-                  )}
-            </p>
-          </div>
-        </div>
-      </div>
+      {/* Right Column: Cover Panel */}
+      <LoginCoverPanel
+        companyName={companyName}
+        legalName={legalName}
+        isCustomCompany={isCustomCompany}
+        loginBannerUrl={loginBannerUrl}
+      />
 
       <ConnectAndroidQrModal open={qrOpen} onClose={() => setQrOpen(false)} />
     </div>

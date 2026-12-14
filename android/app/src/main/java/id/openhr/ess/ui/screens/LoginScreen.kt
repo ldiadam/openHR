@@ -112,6 +112,7 @@ fun LoginScreen(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(innerPadding)
+                .imePadding()
                 .verticalScroll(rememberScrollState())
         ) {
             // Modern Hero Brand Header
@@ -563,6 +564,7 @@ fun LoginScreen(
                     }
                 }
             }
+            Spacer(modifier = Modifier.height(24.dp))
         }
     }
 

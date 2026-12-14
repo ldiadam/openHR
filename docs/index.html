@@ -1,0 +1,1084 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>openHR — Free HR, Attendance &amp; Payroll for Growing Teams</title>
+  <meta name="description" content="Complete HR, GPS attendance, payroll, leave, claims, tasks, and onboarding software. Free to self-host forever, or let us set up your private workspace for you." />
+  <link rel="icon" type="image/png" href="./assets/openhr-icon.png" />
+  <meta property="og:title" content="openHR — Free HR, Attendance & Payroll Software" />
+  <meta property="og:description" content="Zero per-employee subscription fees. Self-host for free or book a Done-For-You setup." />
+  <meta property="og:image" content="./assets/feature-graphic.png" />
+  <meta property="og:type" content="website" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --navy: #10293D;
+      --navy-deep: #091926;
+      --teal: #14D8B4;
+      --teal-dark: #0F766E;
+      --teal-soft: #E6FBF6;
+      --bg: #F8FAFC;
+      --surface: #FFFFFF;
+      --border: #E2E8F0;
+      --text: #0F172A;
+      --muted: #475569;
+      --muted-light: #64748B;
+      --radius: 16px;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html { scroll-behavior: smooth; }
+    body {
+      font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.6;
+      -webkit-font-smoothing: antialiased;
+    }
+    a { color: inherit; text-decoration: none; }
+    img { max-width: 100%; display: block; }
+
+    .container {
+      width: 100%;
+      max-width: 1140px;
+      margin: 0 auto;
+      padding: 0 24px;
+    }
+
+    /* Navbar */
+    .nav {
+      position: sticky;
+      top: 0;
+      z-index: 40;
+      background: rgba(248, 250, 252, 0.88);
+      backdrop-filter: blur(12px);
+      border-bottom: 1px solid var(--border);
+    }
+    .nav-inner {
+      height: 68px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+    }
+    .brand {
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+      font-weight: 800;
+      font-size: 18px;
+      letter-spacing: -0.02em;
+      color: var(--navy);
+    }
+    .brand img {
+      width: 34px;
+      height: 34px;
+      border-radius: 9px;
+    }
+    .nav-links {
+      display: flex;
+      align-items: center;
+      gap: 24px;
+      font-size: 14px;
+      font-weight: 600;
+      color: var(--muted);
+    }
+    .nav-links a:hover { color: var(--navy); }
+    .nav-actions {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .lang-toggle {
+      display: inline-flex;
+      background: #E2E8F0;
+      padding: 3px;
+      border-radius: 999px;
+      gap: 2px;
+    }
+    .lang-toggle button {
+      border: none;
+      background: transparent;
+      padding: 5px 11px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--muted);
+      cursor: pointer;
+      font-family: inherit;
+      transition: all 0.15s ease;
+    }
+    .lang-toggle button.active {
+      background: var(--surface);
+      color: var(--navy);
+      box-shadow: 0 1px 3px rgba(15, 23, 42, 0.12);
+    }
+
+    /* Buttons */
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      font-family: inherit;
+      font-weight: 700;
+      font-size: 14px;
+      padding: 11px 20px;
+      border-radius: 12px;
+      border: 1px solid transparent;
+      cursor: pointer;
+      transition: transform 0.12s ease, box-shadow 0.15s ease, background 0.15s ease;
+      white-space: nowrap;
+    }
+    .btn:hover { transform: translateY(-1px); }
+    .btn-primary {
+      background: var(--teal);
+      color: var(--navy-deep);
+      box-shadow: 0 8px 20px rgba(20, 216, 180, 0.28);
+    }
+    .btn-primary:hover { background: #1CE5BF; }
+    .btn-navy {
+      background: var(--navy);
+      color: #FFFFFF;
+    }
+    .btn-navy:hover { background: #163752; }
+    .btn-outline-light {
+      background: rgba(255, 255, 255, 0.08);
+      border-color: rgba(255, 255, 255, 0.22);
+      color: #FFFFFF;
+    }
+    .btn-outline-light:hover { background: rgba(255, 255, 255, 0.15); }
+    .btn-outline {
+      background: var(--surface);
+      border-color: var(--border);
+      color: var(--text);
+    }
+    .btn-outline:hover { border-color: #94A3B8; }
+    .btn-sm { padding: 8px 14px; font-size: 13px; border-radius: 10px; }
+
+    /* Hero */
+    .hero {
+      position: relative;
+      overflow: hidden;
+      background: linear-gradient(135deg, var(--navy-deep) 0%, var(--navy) 55%, #0E4D5C 100%);
+      color: #FFFFFF;
+      padding: 76px 0 88px;
+    }
+    .hero::before {
+      content: '';
+      position: absolute;
+      inset: 0;
+      background-image:
+        linear-gradient(rgba(255,255,255,0.035) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(255,255,255,0.035) 1px, transparent 1px);
+      background-size: 40px 40px;
+      pointer-events: none;
+    }
+    .hero-glow {
+      position: absolute;
+      width: 560px;
+      height: 560px;
+      border-radius: 50%;
+      background: radial-gradient(circle, rgba(20, 216, 180, 0.22) 0%, transparent 70%);
+      top: -140px;
+      right: -80px;
+      pointer-events: none;
+    }
+    .hero-grid {
+      position: relative;
+      z-index: 2;
+      display: grid;
+      grid-template-columns: 1.15fr 0.85fr;
+      gap: 48px;
+      align-items: center;
+    }
+    .eyebrow {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 6px 14px;
+      border-radius: 999px;
+      background: rgba(20, 216, 180, 0.14);
+      border: 1px solid rgba(20, 216, 180, 0.35);
+      color: #5EEAD4;
+      font-size: 12px;
+      font-weight: 700;
+      letter-spacing: 0.04em;
+      margin-bottom: 18px;
+    }
+    .eyebrow-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: var(--teal);
+    }
+    .hero h1 {
+      font-size: clamp(32px, 4.4vw, 52px);
+      font-weight: 800;
+      line-height: 1.08;
+      letter-spacing: -0.03em;
+      margin-bottom: 18px;
+    }
+    .hero h1 .accent { color: var(--teal); }
+    .hero-sub {
+      font-size: 17px;
+      color: rgba(226, 232, 240, 0.88);
+      max-width: 560px;
+      margin-bottom: 28px;
+    }
+    .hero-ctas {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 12px;
+      margin-bottom: 26px;
+    }
+    .hero-meta {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 18px;
+      font-size: 13px;
+      color: rgba(226, 232, 240, 0.8);
+    }
+    .hero-meta span {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    /* Phone Mockup */
+    .phone-stage {
+      display: flex;
+      justify-content: center;
+      position: relative;
+    }
+    .phone-frame {
+      width: 276px;
+      border-radius: 36px;
+      background: #0F172A;
+      padding: 10px;
+      box-shadow: 0 30px 70px rgba(0, 0, 0, 0.55), 0 0 0 1.5px rgba(255, 255, 255, 0.16);
+    }
+    .phone-screen {
+      border-radius: 26px;
+      overflow: hidden;
+      background: #F8FAFC;
+      aspect-ratio: 9 / 16;
+    }
+    .phone-screen img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      object-position: top;
+    }
+
+    /* Sections */
+    section { padding: 80px 0; }
+    .section-head {
+      text-align: center;
+      max-width: 680px;
+      margin: 0 auto 48px;
+    }
+    .section-tag {
+      display: inline-block;
+      font-size: 12px;
+      font-weight: 800;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: var(--teal-dark);
+      margin-bottom: 10px;
+    }
+    .section-head h2 {
+      font-size: clamp(26px, 3.2vw, 38px);
+      font-weight: 800;
+      letter-spacing: -0.025em;
+      color: var(--navy);
+      line-height: 1.18;
+      margin-bottom: 12px;
+    }
+    .section-head p {
+      font-size: 16px;
+      color: var(--muted);
+    }
+
+    /* Features */
+    .features-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 20px;
+    }
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 26px;
+      transition: border-color 0.15s ease, box-shadow 0.15s ease;
+    }
+    .card:hover {
+      border-color: #CBD5E1;
+      box-shadow: 0 10px 28px rgba(15, 23, 42, 0.06);
+    }
+    .icon-box {
+      width: 44px;
+      height: 44px;
+      border-radius: 12px;
+      background: var(--teal-soft);
+      color: var(--teal-dark);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      margin-bottom: 16px;
+    }
+    .card h3 {
+      font-size: 17px;
+      font-weight: 700;
+      color: var(--navy);
+      margin-bottom: 8px;
+    }
+    .card p {
+      font-size: 14px;
+      color: var(--muted);
+    }
+
+    /* Mobile Showcase */
+    .mobile-section {
+      background: var(--surface);
+      border-top: 1px solid var(--border);
+      border-bottom: 1px solid var(--border);
+    }
+    .phones-row {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 28px;
+      max-width: 880px;
+      margin: 0 auto 36px;
+    }
+    .phone-card {
+      text-align: center;
+    }
+    .phone-card .phone-mini {
+      border-radius: 26px;
+      background: #0F172A;
+      padding: 8px;
+      box-shadow: 0 16px 36px rgba(15, 23, 42, 0.16);
+      margin-bottom: 14px;
+    }
+    .phone-card .phone-mini img {
+      border-radius: 19px;
+      width: 100%;
+      aspect-ratio: 9 / 16;
+      object-fit: cover;
+      object-position: top;
+    }
+    .phone-card h4 {
+      font-size: 15px;
+      font-weight: 700;
+      color: var(--navy);
+      margin-bottom: 4px;
+    }
+    .phone-card p {
+      font-size: 13px;
+      color: var(--muted);
+    }
+    .center-actions {
+      display: flex;
+      justify-content: center;
+      flex-wrap: wrap;
+      gap: 12px;
+    }
+
+    /* Self-Host vs Done-For-You */
+    .compare-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 24px;
+      max-width: 920px;
+      margin: 0 auto;
+    }
+    .plan-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 22px;
+      padding: 34px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 24px;
+    }
+    .plan-card.featured {
+      background: linear-gradient(155deg, var(--navy-deep) 0%, var(--navy) 65%, #0E4D5C 100%);
+      color: #FFFFFF;
+      border-color: rgba(20, 216, 180, 0.45);
+      box-shadow: 0 22px 48px rgba(16, 41, 61, 0.25);
+    }
+    .plan-badge {
+      display: inline-block;
+      font-size: 11px;
+      font-weight: 800;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      padding: 5px 11px;
+      border-radius: 999px;
+      margin-bottom: 14px;
+    }
+    .plan-card:not(.featured) .plan-badge {
+      background: #F1F5F9;
+      color: var(--muted);
+    }
+    .plan-card.featured .plan-badge {
+      background: rgba(20, 216, 180, 0.18);
+      color: var(--teal);
+      border: 1px solid rgba(20, 216, 180, 0.35);
+    }
+    .plan-title {
+      font-size: 24px;
+      font-weight: 800;
+      letter-spacing: -0.02em;
+      margin-bottom: 6px;
+    }
+    .plan-price {
+      font-size: 32px;
+      font-weight: 800;
+      margin: 10px 0 8px;
+      letter-spacing: -0.03em;
+    }
+    .plan-card.featured .plan-price { color: var(--teal); }
+    .plan-desc {
+      font-size: 14px;
+      color: var(--muted);
+      margin-bottom: 20px;
+    }
+    .plan-card.featured .plan-desc { color: rgba(226, 232, 240, 0.85); }
+    .check-list {
+      list-style: none;
+      display: flex;
+      flex-direction: column;
+      gap: 11px;
+      font-size: 14px;
+    }
+    .check-list li {
+      display: flex;
+      align-items: flex-start;
+      gap: 10px;
+    }
+    .check-icon {
+      flex-shrink: 0;
+      width: 20px;
+      height: 20px;
+      border-radius: 50%;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 12px;
+      font-weight: 800;
+      margin-top: 2px;
+      background: var(--teal-soft);
+      color: var(--teal-dark);
+    }
+    .plan-card.featured .check-icon {
+      background: rgba(20, 216, 180, 0.2);
+      color: var(--teal);
+    }
+
+    /* Demo Banner */
+    .demo-banner {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 22px;
+      padding: 36px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 28px;
+      flex-wrap: wrap;
+    }
+    .demo-banner h3 {
+      font-size: 22px;
+      font-weight: 800;
+      color: var(--navy);
+      margin-bottom: 6px;
+    }
+    .demo-banner p {
+      font-size: 14px;
+      color: var(--muted);
+      max-width: 580px;
+    }
+    .role-pills {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-top: 14px;
+    }
+    .role-pill {
+      font-size: 12px;
+      font-weight: 600;
+      padding: 5px 11px;
+      border-radius: 999px;
+      background: #F1F5F9;
+      color: var(--navy);
+    }
+
+    /* FAQ */
+    .faq-list {
+      max-width: 780px;
+      margin: 0 auto;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+    details.faq-item {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 18px 22px;
+    }
+    details.faq-item summary {
+      font-weight: 700;
+      font-size: 15px;
+      color: var(--navy);
+      cursor: pointer;
+      list-style: none;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+    details.faq-item summary::-webkit-details-marker { display: none; }
+    details.faq-item summary::after {
+      content: '+';
+      font-size: 20px;
+      font-weight: 600;
+      color: var(--teal-dark);
+      flex-shrink: 0;
+    }
+    details.faq-item[open] summary::after { content: '−'; }
+    details.faq-item p {
+      margin-top: 12px;
+      font-size: 14px;
+      color: var(--muted);
+    }
+
+    /* Footer */
+    footer {
+      background: var(--navy-deep);
+      color: rgba(226, 232, 240, 0.78);
+      padding: 44px 0;
+      font-size: 13px;
+    }
+    .footer-inner {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 20px;
+    }
+    .footer-links {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 20px;
+    }
+    .footer-links a:hover { color: var(--teal); }
+
+    @media (max-width: 900px) {
+      .hero-grid { grid-template-columns: 1fr; text-align: center; }
+      .hero-sub { margin-left: auto; margin-right: auto; }
+      .hero-ctas, .hero-meta { justify-content: center; }
+      .features-grid { grid-template-columns: repeat(2, 1fr); }
+      .compare-grid { grid-template-columns: 1fr; }
+      .nav-links { display: none; }
+    }
+    @media (max-width: 640px) {
+      section { padding: 56px 0; }
+      .hero { padding: 52px 0 64px; }
+      .features-grid, .phones-row { grid-template-columns: 1fr; }
+      .phones-row { max-width: 300px; }
+      .demo-banner { padding: 24px; }
+      .plan-card { padding: 26px; }
+    }
+  </style>
+</head>
+<body>
+  <!-- Navbar -->
+  <header class="nav">
+    <div class="container nav-inner">
+      <a href="#" class="brand">
+        <img src="./assets/openhr-icon.png" alt="openHR" />
+        <span>openHR</span>
+      </a>
+      <nav class="nav-links">
+        <a href="#features" data-i18n="nav_features">Fitur</a>
+        <a href="#mobile" data-i18n="nav_mobile">Aplikasi Android</a>
+        <a href="#setup" data-i18n="nav_setup">Self-Host vs Setup</a>
+        <a href="#faq" data-i18n="nav_faq">FAQ</a>
+      </nav>
+      <div class="nav-actions">
+        <div class="lang-toggle" role="group" aria-label="Language">
+          <button type="button" id="btn-id" class="active">ID</button>
+          <button type="button" id="btn-en">EN</button>
+        </div>
+        <a href="https://openhr-demo.madadigital.workers.dev" target="_blank" rel="noopener noreferrer" class="btn btn-navy btn-sm" data-i18n="nav_demo">Coba Demo</a>
+      </div>
+    </div>
+  </header>
+
+  <!-- Hero -->
+  <section class="hero">
+    <div class="hero-glow"></div>
+    <div class="container hero-grid">
+      <div>
+        <div class="eyebrow">
+          <span class="eyebrow-dot"></span>
+          <span data-i18n="hero_eyebrow">Software HR Gratis · Tanpa Biaya Per Karyawan</span>
+        </div>
+        <h1 data-i18n-html="hero_title">
+          HR, Absensi &amp; Payroll Lengkap — <span class="accent">Gratis Selamanya.</span>
+        </h1>
+        <p class="hero-sub" data-i18n="hero_sub">
+          Kelola absensi GPS, penggajian, cuti, klaim, tugas tim, hingga onboarding karyawan dalam satu sistem milik perusahaan Anda sendiri. Pasang sendiri secara gratis, atau serahkan seluruh setup kepada kami.
+        </p>
+        <div class="hero-ctas">
+          <a href="#setup" class="btn btn-primary" data-i18n="hero_cta_setup">Pesan Layanan Setup</a>
+          <a href="https://openhr-demo.madadigital.workers.dev" target="_blank" rel="noopener noreferrer" class="btn btn-outline-light" data-i18n="hero_cta_demo">Coba Demo Langsung</a>
+          <a href="https://github.com/ldiadam/openHR" target="_blank" rel="noopener noreferrer" class="btn btn-outline-light">GitHub</a>
+        </div>
+        <div class="hero-meta">
+          <span>✓ <span data-i18n="hero_meta_1">Tanpa biaya langganan bulanan</span></span>
+          <span>✓ <span data-i18n="hero_meta_2">Aplikasi Android di Google Play</span></span>
+          <span>✓ <span data-i18n="hero_meta_3">Data 100% milik perusahaan Anda</span></span>
+        </div>
+      </div>
+
+      <div class="phone-stage">
+        <div class="phone-frame">
+          <div class="phone-screen">
+            <img src="./assets/screenshot-home.png" alt="openHR ESS Android App" />
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Features -->
+  <section id="features">
+    <div class="container">
+      <div class="section-head">
+        <div class="section-tag" data-i18n="feat_tag">Semua dalam Satu Ruang Kerja</div>
+        <h2 data-i18n="feat_title">Fitur HR lengkap untuk bisnis yang sedang bertumbuh</h2>
+        <p data-i18n="feat_sub">Dibangun untuk operasional HR sehari-hari — bersih, cepat, dan mudah dipakai admin maupun karyawan.</p>
+      </div>
+
+      <div class="features-grid">
+        <div class="card">
+          <div class="icon-box">
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0Z"/><circle cx="12" cy="10" r="3"/></svg>
+          </div>
+          <h3 data-i18n="f1_title">Absensi GPS &amp; Verifikasi Wajah</h3>
+          <p data-i18n="f1_desc">Clock-in dan clock-out dengan radius kantor (geofence), swafoto, deteksi lokasi palsu, jadwal shift, dan catatan lembur.</p>
+        </div>
+
+        <div class="card">
+          <div class="icon-box">
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="20" height="14" x="2" y="5" rx="2"/><line x1="2" x2="22" y1="10" y2="10"/></svg>
+          </div>
+          <h3 data-i18n="f2_title">Payroll, PPh 21 &amp; BPJS</h3>
+          <p data-i18n="f2_desc">Hitung gaji bulanan otomatis lengkap dengan tunjangan, potongan, PPh 21, BPJS, slip gaji PDF, serta ekspor transfer bank.</p>
+        </div>
+
+        <div class="card">
+          <div class="icon-box">
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 2v4"/><path d="M16 2v4"/><rect width="18" height="18" x="3" y="4" rx="2"/><path d="M3 10h18"/></svg>
+          </div>
+          <h3 data-i18n="f3_title">Cuti, Klaim &amp; Petty Cash</h3>
+          <p data-i18n="f3_desc">Pengajuan cuti, reimburse, kasbon, dan petty cash dengan alur persetujuan berjenjang, bukti foto, serta laporan Excel.</p>
+        </div>
+
+        <div class="card">
+          <div class="icon-box">
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 11 3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg>
+          </div>
+          <h3 data-i18n="f4_title">Manajemen Tugas (TMS)</h3>
+          <p data-i18n="f4_desc">Delegasikan tugas dengan pengingat tenggat otomatis, eskalasi keterlambatan, penugasan atas nama atasan, dan laporan PDF.</p>
+        </div>
+
+        <div class="card">
+          <div class="icon-box">
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+          </div>
+          <h3 data-i18n="f5_title">Rekrutmen &amp; Onboarding</h3>
+          <p data-i18n="f5_desc">Portal karir publik, formulir data karyawan baru lewat tautan unik, surat penawaran kerja PDF yang dapat disesuaikan, dan checklist onboarding.</p>
+        </div>
+
+        <div class="card">
+          <div class="icon-box">
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="14" height="20" x="5" y="2" rx="2" ry="2"/><path d="M12 18h.01"/></svg>
+          </div>
+          <h3 data-i18n="f6_title">Portal Karyawan &amp; Aplikasi Android</h3>
+          <p data-i18n="f6_desc">Karyawan cukup scan QR untuk terhubung. Tersedia slip gaji digital, kartu ID digital, kalender kerja, dan direktori tim.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Mobile App Showcase -->
+  <section id="mobile" class="mobile-section">
+    <div class="container">
+      <div class="section-head">
+        <div class="section-tag" data-i18n="mob_tag">openHR ESS di Google Play</div>
+        <h2 data-i18n="mob_title">Pengalaman mobile yang cepat untuk seluruh karyawan</h2>
+        <p data-i18n="mob_sub">Unduh aplikasi openHR ESS dari Google Play, scan QR perusahaan Anda, dan langsung siap digunakan.</p>
+      </div>
+
+      <div class="phones-row">
+        <div class="phone-card">
+          <div class="phone-mini"><img src="./assets/screenshot-home.png" alt="Home & Attendance" /></div>
+          <h4 data-i18n="mob_1_t">Beranda &amp; Absensi</h4>
+          <p data-i18n="mob_1_d">Clock-in GPS sekali ketuk dan akses cepat seluruh modul harian.</p>
+        </div>
+        <div class="phone-card">
+          <div class="phone-mini"><img src="./assets/screenshot-requests.png" alt="Requests & Approvals" /></div>
+          <h4 data-i18n="mob_2_t">Pengajuan &amp; Persetujuan</h4>
+          <p data-i18n="mob_2_d">Ajukan cuti, klaim, lembur, dan pantau status persetujuan secara real-time.</p>
+        </div>
+        <div class="phone-card">
+          <div class="phone-mini"><img src="./assets/screenshot-payslips.png" alt="Digital Payslips" /></div>
+          <h4 data-i18n="mob_3_t">Slip Gaji Digital</h4>
+          <p data-i18n="mob_3_d">Lihat rincian gaji dengan aman dan unduh PDF kapan saja.</p>
+        </div>
+      </div>
+
+      <div class="center-actions">
+        <a href="https://play.google.com/store/apps/details?id=id.openhr.ess" target="_blank" rel="noopener noreferrer" class="btn btn-navy" data-i18n="mob_cta_play">Unduh di Google Play</a>
+        <a href="https://openhr-demo.madadigital.workers.dev" target="_blank" rel="noopener noreferrer" class="btn btn-outline" data-i18n="mob_cta_demo">Buka Web Demo</a>
+      </div>
+    </div>
+  </section>
+
+  <!-- Two Paths: Self-Host vs Done-For-You -->
+  <section id="setup">
+    <div class="container">
+      <div class="section-head">
+        <div class="section-tag" data-i18n="plan_tag">Gratis Dipakai · Mudah Dimulai</div>
+        <h2 data-i18n="plan_title">Pasang sendiri secara gratis, atau biar kami yang urus sampai beres</h2>
+        <p data-i18n="plan_sub">Software openHR sepenuhnya gratis tanpa batas karyawan. Bagi pemilik bisnis yang sibuk, kami menyediakan layanan instalasi &amp; konfigurasi terima beres.</p>
+      </div>
+
+      <div class="compare-grid">
+        <!-- Free Self-Host -->
+        <div class="plan-card">
+          <div>
+            <span class="plan-badge" data-i18n="p1_badge">Untuk Tim dengan IT</span>
+            <div class="plan-title" data-i18n="p1_title">Self-Host Mandiri</div>
+            <div class="plan-price" data-i18n="p1_price">Gratis</div>
+            <p class="plan-desc" data-i18n="p1_desc">Unduh kode sumber dari GitHub dan jalankan di infrastruktur Anda sendiri tanpa biaya lisensi.</p>
+            <ul class="check-list">
+              <li><span class="check-icon">✓</span><span data-i18n="p1_l1">Seluruh modul HR, Payroll, Absensi &amp; TMS terbuka penuh</span></li>
+              <li><span class="check-icon">✓</span><span data-i18n="p1_l2">Tanpa batas jumlah karyawan &amp; tanpa biaya per kursi</span></li>
+              <li><span class="check-icon">✓</span><span data-i18n="p1_l3">Terhubung langsung ke aplikasi Android Google Play via QR</span></li>
+              <li><span class="check-icon">✓</span><span data-i18n="p1_l4">Kontrol penuh atas database dan privasi data perusahaan</span></li>
+            </ul>
+          </div>
+          <a href="https://github.com/ldiadam/openHR" target="_blank" rel="noopener noreferrer" class="btn btn-outline" style="width:100%" data-i18n="p1_cta">Buka Repositori GitHub</a>
+        </div>
+
+        <!-- Done-For-You Setup -->
+        <div class="plan-card featured">
+          <div>
+            <span class="plan-badge" data-i18n="p2_badge">Paling Diminati Pemilik Bisnis</span>
+            <div class="plan-title" data-i18n="p2_title">Jasa Setup Terima Beres</div>
+            <div class="plan-price" data-i18n="p2_price">Sekali Bayar</div>
+            <p class="plan-desc" data-i18n="p2_desc">Tidak perlu repot urus teknis. Kami siapkan sistem HR pribadi perusahaan Anda dari nol hingga siap pakai.</p>
+            <ul class="check-list">
+              <li><span class="check-icon">✓</span><span data-i18n="p2_l1">Instalasi sistem HR pribadi dengan domain &amp; branding perusahaan Anda</span></li>
+              <li><span class="check-icon">✓</span><span data-i18n="p2_l2">Pengaturan logo, kop surat Offer Letter &amp; slip gaji, serta email notifikasi</span></li>
+              <li><span class="check-icon">✓</span><span data-i18n="p2_l3">Konfigurasi lokasi kantor (GPS geofence), shift, level approval &amp; pajak</span></li>
+              <li><span class="check-icon">✓</span><span data-i18n="p2_l4">Impor data karyawan awal &amp; sesi panduan singkat untuk HR / admin</span></li>
+              <li><span class="check-icon">✓</span><span data-i18n="p2_l5">Opsi dukungan &amp; pemeliharaan bulanan jika dibutuhkan</span></li>
+            </ul>
+          </div>
+          <a href="#" id="setup-cta-btn" target="_blank" rel="noopener noreferrer" class="btn btn-primary" style="width:100%" data-i18n="p2_cta">Konsultasi Setup Sekarang</a>
+        </div>
+      </div>
+
+      <!-- Live Demo Strip -->
+      <div style="margin-top: 32px;">
+        <div class="demo-banner">
+          <div>
+            <h3 data-i18n="demo_title">Ingin mencoba dulu sebelum memutuskan?</h3>
+            <p data-i18n="demo_desc">Buka demo interaktif kami — masuk sekali klik sebagai Karyawan, Manajer, Admin/HR, atau Keuangan. Data demo direset otomatis setiap hari.</p>
+            <div class="role-pills">
+              <span class="role-pill" data-i18n="role_emp">Karyawan</span>
+              <span class="role-pill" data-i18n="role_mgr">Manajer</span>
+              <span class="role-pill">Admin / HR</span>
+              <span class="role-pill" data-i18n="role_fin">Keuangan</span>
+            </div>
+          </div>
+          <a href="https://openhr-demo.madadigital.workers.dev" target="_blank" rel="noopener noreferrer" class="btn btn-navy" data-i18n="demo_cta">Buka Demo Interaktif →</a>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- FAQ -->
+  <section id="faq" style="padding-top: 24px;">
+    <div class="container">
+      <div class="section-head">
+        <div class="section-tag">FAQ</div>
+        <h2 data-i18n="faq_title">Pertanyaan yang sering diajukan</h2>
+      </div>
+
+      <div class="faq-list">
+        <details class="faq-item" open>
+          <summary data-i18n="q1">Apakah software openHR benar-benar gratis?</summary>
+          <p data-i18n="a1">Ya. Kode sumber openHR gratis dan tidak mengenakan biaya langganan bulanan per karyawan. Anda dapat memasangnya sendiri secara gratis, atau memakai jasa setup kami jika ingin langsung terima beres.</p>
+        </details>
+        <details class="faq-item">
+          <summary data-i18n="q2">Di mana data perusahaan saya disimpan?</summary>
+          <p data-i18n="a2">Setiap perusahaan memiliki instance dan database tersendiri — tidak digabung dengan perusahaan lain. Data absensi, gaji, dan dokumen karyawan tetap menjadi milik penuh perusahaan Anda.</p>
+        </details>
+        <details class="faq-item">
+          <summary data-i18n="q3">Apakah aplikasi Android perlu dibangun ulang untuk setiap perusahaan?</summary>
+          <p data-i18n="a3">Tidak perlu. Karyawan cukup mengunduh aplikasi openHR ESS dari Google Play lalu memindai QR Code dari portal web perusahaan Anda untuk langsung terhubung dengan logo dan warna perusahaan Anda.</p>
+        </details>
+        <details class="faq-item">
+          <summary data-i18n="q4">Berapa lama proses Jasa Setup Terima Beres?</summary>
+          <p data-i18n="a4">Umumnya 1–3 hari kerja sejak logo, daftar karyawan, dan aturan shift/cuti perusahaan Anda diterima.</p>
+        </details>
+      </div>
+    </div>
+  </section>
+
+  <!-- Footer -->
+  <footer>
+    <div class="container footer-inner">
+      <div class="brand" style="color:#FFFFFF;">
+        <img src="./assets/openhr-icon.png" alt="openHR" />
+        <span>openHR</span>
+      </div>
+      <div class="footer-links">
+        <a href="https://openhr-demo.madadigital.workers.dev" target="_blank" rel="noopener noreferrer" data-i18n="foot_demo">Demo Langsung</a>
+        <a href="https://play.google.com/store/apps/details?id=id.openhr.ess" target="_blank" rel="noopener noreferrer">Google Play</a>
+        <a href="https://github.com/ldiadam/openHR" target="_blank" rel="noopener noreferrer">GitHub</a>
+        <a href="https://openhr-demo.madadigital.workers.dev/privacy-policy" target="_blank" rel="noopener noreferrer" data-i18n="foot_privacy">Kebijakan Privasi</a>
+      </div>
+      <div>© <span id="year"></span> openHR</div>
+    </div>
+  </footer>
+
+  <script>
+    // Update your WhatsApp number (international format, no + or spaces, e.g. '6281234567890') or email here:
+    const CONTACT_CONFIG = {
+      whatsappNumber: '',
+      email: '',
+      fallbackUrl: 'https://github.com/ldiadam/openHR/issues/new?title=Setup%20Service%20Inquiry'
+    };
+
+    const COPY = {
+      id: {
+        nav_features: 'Fitur',
+        nav_mobile: 'Aplikasi Android',
+        nav_setup: 'Self-Host vs Setup',
+        nav_faq: 'FAQ',
+        nav_demo: 'Coba Demo',
+        hero_eyebrow: 'Software HR Gratis · Tanpa Biaya Per Karyawan',
+        hero_title: 'HR, Absensi &amp; Payroll Lengkap — <span class="accent">Gratis Selamanya.</span>',
+        hero_sub: 'Kelola absensi GPS, penggajian, cuti, klaim, tugas tim, hingga onboarding karyawan dalam satu sistem milik perusahaan Anda sendiri. Pasang sendiri secara gratis, atau serahkan seluruh setup kepada kami.',
+        hero_cta_setup: 'Pesan Layanan Setup',
+        hero_cta_demo: 'Coba Demo Langsung',
+        hero_meta_1: 'Tanpa biaya langganan bulanan',
+        hero_meta_2: 'Aplikasi Android di Google Play',
+        hero_meta_3: 'Data 100% milik perusahaan Anda',
+        feat_tag: 'Semua dalam Satu Ruang Kerja',
+        feat_title: 'Fitur HR lengkap untuk bisnis yang sedang bertumbuh',
+        feat_sub: 'Dibangun untuk operasional HR sehari-hari — bersih, cepat, dan mudah dipakai admin maupun karyawan.',
+        f1_title: 'Absensi GPS & Verifikasi Wajah',
+        f1_desc: 'Clock-in dan clock-out dengan radius kantor (geofence), swafoto, deteksi lokasi palsu, jadwal shift, dan catatan lembur.',
+        f2_title: 'Payroll, PPh 21 & BPJS',
+        f2_desc: 'Hitung gaji bulanan otomatis lengkap dengan tunjangan, potongan, PPh 21, BPJS, slip gaji PDF, serta ekspor transfer bank.',
+        f3_title: 'Cuti, Klaim & Petty Cash',
+        f3_desc: 'Pengajuan cuti, reimburse, kasbon, dan petty cash dengan alur persetujuan berjenjang, bukti foto, serta laporan Excel.',
+        f4_title: 'Manajemen Tugas (TMS)',
+        f4_desc: 'Delegasikan tugas dengan pengingat tenggat otomatis, eskalasi keterlambatan, penugasan atas nama atasan, dan laporan PDF.',
+        f5_title: 'Rekrutmen & Onboarding',
+        f5_desc: 'Portal karir publik, formulir data karyawan baru lewat tautan unik, surat penawaran kerja PDF yang dapat disesuaikan, dan checklist onboarding.',
+        f6_title: 'Portal Karyawan & Aplikasi Android',
+        f6_desc: 'Karyawan cukup scan QR untuk terhubung. Tersedia slip gaji digital, kartu ID digital, kalender kerja, dan direktori tim.',
+        mob_tag: 'openHR ESS di Google Play',
+        mob_title: 'Pengalaman mobile yang cepat untuk seluruh karyawan',
+        mob_sub: 'Unduh aplikasi openHR ESS dari Google Play, scan QR perusahaan Anda, dan langsung siap digunakan.',
+        mob_1_t: 'Beranda & Absensi',
+        mob_1_d: 'Clock-in GPS sekali ketuk dan akses cepat seluruh modul harian.',
+        mob_2_t: 'Pengajuan & Persetujuan',
+        mob_2_d: 'Ajukan cuti, klaim, lembur, dan pantau status persetujuan secara real-time.',
+        mob_3_t: 'Slip Gaji Digital',
+        mob_3_d: 'Lihat rincian gaji dengan aman dan unduh PDF kapan saja.',
+        mob_cta_play: 'Unduh di Google Play',
+        mob_cta_demo: 'Buka Web Demo',
+        plan_tag: 'Gratis Dipakai · Mudah Dimulai',
+        plan_title: 'Pasang sendiri secara gratis, atau biar kami yang urus sampai beres',
+        plan_sub: 'Software openHR sepenuhnya gratis tanpa batas karyawan. Bagi pemilik bisnis yang sibuk, kami menyediakan layanan instalasi & konfigurasi terima beres.',
+        p1_badge: 'Untuk Tim dengan IT',
+        p1_title: 'Self-Host Mandiri',
+        p1_price: 'Gratis',
+        p1_desc: 'Unduh kode sumber dari GitHub dan jalankan di infrastruktur Anda sendiri tanpa biaya lisensi.',
+        p1_l1: 'Seluruh modul HR, Payroll, Absensi & TMS terbuka penuh',
+        p1_l2: 'Tanpa batas jumlah karyawan & tanpa biaya per kursi',
+        p1_l3: 'Terhubung langsung ke aplikasi Android Google Play via QR',
+        p1_l4: 'Kontrol penuh atas database dan privasi data perusahaan',
+        p1_cta: 'Buka Repositori GitHub',
+        p2_badge: 'Paling Diminati Pemilik Bisnis',
+        p2_title: 'Jasa Setup Terima Beres',
+        p2_price: 'Sekali Bayar',
+        p2_desc: 'Tidak perlu repot urus teknis. Kami siapkan sistem HR pribadi perusahaan Anda dari nol hingga siap pakai.',
+        p2_l1: 'Instalasi sistem HR pribadi dengan domain & branding perusahaan Anda',
+        p2_l2: 'Pengaturan logo, kop surat Offer Letter & slip gaji, serta email notifikasi',
+        p2_l3: 'Konfigurasi lokasi kantor (GPS geofence), shift, level approval & pajak',
+        p2_l4: 'Impor data karyawan awal & sesi panduan singkat untuk HR / admin',
+        p2_l5: 'Opsi dukungan & pemeliharaan bulanan jika dibutuhkan',
+        p2_cta: 'Konsultasi Setup Sekarang',
+        demo_title: 'Ingin mencoba dulu sebelum memutuskan?',
+        demo_desc: 'Buka demo interaktif kami — masuk sekali klik sebagai Karyawan, Manajer, Admin/HR, atau Keuangan. Data demo direset otomatis setiap hari.',
+        role_emp: 'Karyawan',
+        role_mgr: 'Manajer',
+        role_fin: 'Keuangan',
+        demo_cta: 'Buka Demo Interaktif →',
+        faq_title: 'Pertanyaan yang sering diajukan',
+        q1: 'Apakah software openHR benar-benar gratis?',
+        a1: 'Ya. Kode sumber openHR gratis dan tidak mengenakan biaya langganan bulanan per karyawan. Anda dapat memasangnya sendiri secara gratis, atau memakai jasa setup kami jika ingin langsung terima beres.',
+        q2: 'Di mana data perusahaan saya disimpan?',
+        a2: 'Setiap perusahaan memiliki instance dan database tersendiri — tidak digabung dengan perusahaan lain. Data absensi, gaji, dan dokumen karyawan tetap menjadi milik penuh perusahaan Anda.',
+        q3: 'Apakah aplikasi Android perlu dibangun ulang untuk setiap perusahaan?',
+        a3: 'Tidak perlu. Karyawan cukup mengunduh aplikasi openHR ESS dari Google Play lalu memindai QR Code dari portal web perusahaan Anda untuk langsung terhubung dengan logo dan warna perusahaan Anda.',
+        q4: 'Berapa lama proses Jasa Setup Terima Beres?',
+        a4: 'Umumnya 1–3 hari kerja sejak logo, daftar karyawan, dan aturan shift/cuti perusahaan Anda diterima.',
+        foot_demo: 'Demo Langsung',
+        foot_privacy: 'Kebijakan Privasi',
+        wa_msg: 'Halo, saya tertarik dengan jasa setup openHR untuk perusahaan saya.'
+      },
+      en: {
+        nav_features: 'Features',
+        nav_mobile: 'Android App',
+        nav_setup: 'Self-Host vs Setup',
+        nav_faq: 'FAQ',
+        nav_demo: 'Try Demo',
+        hero_eyebrow: 'Free Open-Source HRIS · Zero Per-Employee Fees',
+        hero_title: 'Complete HR, Attendance &amp; Payroll — <span class="accent">Free Forever.</span>',
+        hero_sub: 'Run GPS attendance, payroll, leave, claims, team tasks, and employee onboarding in your own private workspace. Self-host for free, or let us handle the entire setup for you.',
+        hero_cta_setup: 'Book Done-For-You Setup',
+        hero_cta_demo: 'Try Live Demo',
+        hero_meta_1: 'No monthly per-employee fees',
+        hero_meta_2: 'Android app on Google Play',
+        hero_meta_3: '100% private company data',
+        feat_tag: 'All-in-One HR Workspace',
+        feat_title: 'Everything your growing team needs to run HR smoothly',
+        feat_sub: 'Built for everyday HR operations — clean, fast, and effortless for both admins and employees.',
+        f1_title: 'GPS & Face Verification Attendance',
+        f1_desc: 'Geofenced clock-in/out with selfie verification, anti-spoof GPS protection, shift scheduling, and overtime tracking.',
+        f2_title: 'Payroll, Tax & Statutory Compliance',
+        f2_desc: 'Automated monthly payroll with allowances, deductions, tax & BPJS calculations, PDF payslips, and bank export.',
+        f3_title: 'Leave, Claims & Petty Cash',
+        f3_desc: 'Multi-stage approvals for leave, reimbursements, salary advances, and petty cash with receipt uploads and Excel reports.',
+        f4_title: 'Task Management (TMS)',
+        f4_desc: 'Assign tasks with automatic deadline reminders, overdue escalation, on-behalf-of delegation, and PDF reports.',
+        f5_title: 'Recruitment & Onboarding',
+        f5_desc: 'Public careers portal, direct-hire self-service data forms, customizable Offer Letter PDFs, and onboarding checklists.',
+        f6_title: 'Employee Portal & Android App',
+        f6_desc: 'Employees scan one QR code to connect — with digital payslips, digital ID cards, work calendar, and team directory.',
+        mob_tag: 'openHR ESS on Google Play',
+        mob_title: 'A fast mobile experience your team will actually enjoy',
+        mob_sub: 'Install openHR ESS from Google Play, scan your company QR code, and your team is ready in seconds.',
+        mob_1_t: 'Home & Attendance',
+        mob_1_d: 'One-tap GPS clock-in and quick access to everyday HR actions.',
+        mob_2_t: 'Requests & Approvals',
+        mob_2_d: 'Submit leave, claims, and overtime and track approvals in real time.',
+        mob_3_t: 'Digital Payslips',
+        mob_3_d: 'View salary breakdowns securely and download PDF payslips anytime.',
+        mob_cta_play: 'Get it on Google Play',
+        mob_cta_demo: 'Open Web Demo',
+        plan_tag: 'Free Software · Effortless Setup',
+        plan_title: 'Set it up yourself for free, or let us do it all for you',
+        plan_sub: 'openHR is free forever with unlimited employees. Too busy to handle the setup? We deploy and configure your private HR workspace end-to-end.',
+        p1_badge: 'For Tech-Savvy Teams',
+        p1_title: 'Self-Host Yourself',
+        p1_price: 'Free',
+        p1_desc: 'Clone the source code from GitHub and run it on your own infrastructure with zero licensing fees.',
+        p1_l1: 'Every HR, Payroll, Attendance & Task module included',
+        p1_l2: 'Unlimited employees with zero per-seat subscription',
+        p1_l3: 'Works with the Google Play Android app via QR connect',
+        p1_l4: 'Full ownership of your database and company privacy',
+        p1_cta: 'View on GitHub',
+        p2_badge: 'Most Popular for Business Owners',
+        p2_title: 'Done-For-You Setup',
+        p2_price: 'One-Time Fee',
+        p2_desc: 'Skip the technical work. We set up your private company HR system from scratch until your team is live.',
+        p2_l1: 'Private deployment with your custom domain & company branding',
+        p2_l2: 'Logo, Offer Letter & payslip letterhead, and email notification setup',
+        p2_l3: 'Office GPS geofences, shifts, approval levels & payroll configuration',
+        p2_l4: 'Initial employee data import & quick walkthrough for your HR/admin',
+        p2_l5: 'Optional monthly care & support plan whenever you need it',
+        p2_cta: 'Book Your Setup Now',
+        demo_title: 'Want to test-drive it first?',
+        demo_desc: 'Open our live interactive demo — sign in with one click as Employee, Manager, Admin/HR, or Finance. Demo data resets daily.',
+        role_emp: 'Employee',
+        role_mgr: 'Manager',
+        role_fin: 'Finance',
+        demo_cta: 'Open Interactive Demo →',
+        faq_title: 'Frequently asked questions',
+        q1: 'Is openHR really free?',
+        a1: 'Yes. The openHR software is free with no monthly per-employee subscription fees. You can self-host it yourself for free, or hire us for a Done-For-You setup if you prefer not to deal with technical configuration.',
+        q2: 'Where is my company data stored?',
+        a2: 'Each company runs its own isolated workspace and database — never mixed with other companies. You retain 100% ownership of your employee records, payroll, and documents.',
+        q3: 'Do we need to publish a separate Android app for our company?',
+        a3: 'No. Employees simply install openHR ESS from Google Play and scan your company QR code to connect — the app automatically adopts your company name, logo, and theme color.',
+        q4: 'How long does Done-For-You Setup take?',
+        a4: 'Typically 1–3 business days once we receive your company logo, initial employee list, and shift/leave policies.',
+        foot_demo: 'Live Demo',
+        foot_privacy: 'Privacy Policy',
+        wa_msg: 'Hi, I am interested in the Done-For-You openHR setup service for my company.'
+      }
+    };
+
+    function buildSetupUrl(lang) {
+      const msg = encodeURIComponent(COPY[lang].wa_msg);
+      if (CONTACT_CONFIG.whatsappNumber) {
+        return `https://wa.me/${CONTACT_CONFIG.whatsappNumber}?text=${msg}`;
+      }
+      if (CONTACT_CONFIG.email) {
+        return `mailto:${CONTACT_CONFIG.email}?subject=${encodeURIComponent('openHR Setup Inquiry')}&body=${msg}`;
+      }
+      return CONTACT_CONFIG.fallbackUrl;
+    }
+
+    function applyLang(lang) {
+      const dict = COPY[lang] || COPY.id;
+      document.documentElement.lang = lang;
+      document.querySelectorAll('[data-i18n]').forEach((el) => {
+        const key = el.getAttribute('data-i18n');
+        if (dict[key]) el.textContent = dict[key];
+      });
+      document.querySelectorAll('[data-i18n-html]').forEach((el) => {
+        const key = el.getAttribute('data-i18n-html');
+        if (dict[key]) el.innerHTML = dict[key];
+      });
+      document.getElementById('btn-id').classList.toggle('active', lang === 'id');
+      document.getElementById('btn-en').classList.toggle('active', lang === 'en');
+      document.getElementById('setup-cta-btn').href = buildSetupUrl(lang);
+      try { localStorage.setItem('openhr_landing_lang', lang); } catch {}
+    }
+
+    document.getElementById('btn-id').addEventListener('click', () => applyLang('id'));
+    document.getElementById('btn-en').addEventListener('click', () => applyLang('en'));
+    document.getElementById('year').textContent = new Date().getFullYear();
+
+    let initialLang = 'id';
+    try {
+      const saved = localStorage.getItem('openhr_landing_lang');
+      if (saved === 'en' || saved === 'id') initialLang = saved;
+      else if (navigator.language && !navigator.language.toLowerCase().startsWith('id')) initialLang = 'en';
+    } catch {}
+    applyLang(initialLang);
+  </script>
+</body>
+</html>

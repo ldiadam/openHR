@@ -100,7 +100,7 @@ interface PettyCashPanelProps {
 
 export const PettyCashPanel: React.FC<PettyCashPanelProps> = ({ onFormOpenChange }) => {
   const { tr, formatCurrency, formatDate } = useLanguage();
-  const { companyName, logoUrl, modules } = useCompany();
+  const { companyName, documentLogoUrl: logoUrl, modules } = useCompany();
   const [downloadingPdf, setDownloadingPdf] = useState(false);
 
   const [requests, setRequests] = useState<any[]>([]);

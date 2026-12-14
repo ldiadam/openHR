@@ -466,6 +466,14 @@ recruitmentRoutes.post('/candidates/:id/hire', async (c) => {
         `INSERT INTO onboarding_tasks (id, employee_id, title, owner_role) VALUES (?, ?, ?, ?)`
       ).bind(makeId('onb'), empId, t.title, t.role)
     ),
+    ...(cand.offer_letter_key
+      ? [
+          c.env.DB.prepare(
+            `INSERT INTO employee_documents (id, tenant_id, employee_id, document_type, file_name, file_key, file_size, mime_type)
+             VALUES (?, 'default', ?, 'contract', ?, ?, 0, 'application/pdf')`
+          ).bind(makeId('doc'), empId, cand.offer_letter_name || 'Offer_Letter.pdf', cand.offer_letter_key),
+        ]
+      : []),
   ]);
 
   return c.json({ employee_id: empId, nik, stage: 'hired' }, 201);
@@ -495,6 +503,7 @@ recruitmentRoutes.post('/candidates/:id/cancel-hire', async (c) => {
 
   await c.env.DB.batch([
     c.env.DB.prepare(`DELETE FROM onboarding_tasks WHERE employee_id = ?`).bind(empId),
+    c.env.DB.prepare(`DELETE FROM employee_documents WHERE employee_id = ?`).bind(empId),
     c.env.DB.prepare(`DELETE FROM employees WHERE id = ?`).bind(empId),
     c.env.DB.prepare(
       `UPDATE candidates SET stage = 'offer', hired_employee_id = NULL, updated_at = CURRENT_TIMESTAMP WHERE id = ?`
@@ -795,13 +804,19 @@ async function sendInviteEmail(c: any, invite: { full_name: string; email: strin
 
 function parseInviteRow(row: any) {
   let data: any = null;
+  let review_draft: any = null;
   try {
     data = row.data_json ? JSON.parse(row.data_json) : null;
   } catch {
     data = null;
   }
-  const { data_json: _omit, ...rest } = row;
-  return { ...rest, data };
+  try {
+    review_draft = row.review_draft_json ? JSON.parse(row.review_draft_json) : null;
+  } catch {
+    review_draft = null;
+  }
+  const { data_json: _omit, review_draft_json: _omitDraft, ...rest } = row;
+  return { ...rest, data, review_draft };
 }
 
 // List invites with submitted data + uploaded files
@@ -870,6 +885,50 @@ recruitmentRoutes.post('/invites', async (c) => {
     emailQueued = true;
   }
   return c.json({ id, link, expires_at: expiresAt, email_queued: emailQueued }, 201);
+});
+
+// Save HR review draft (employment details + customized offer letter) for a specific invite
+recruitmentRoutes.put('/invites/:id/draft', async (c) => {
+  const id = c.req.param('id');
+  const body = await c.req.json().catch(() => null);
+  if (!body || typeof body !== 'object') return c.json({ error: 'Body JSON tidak valid.' }, 400);
+
+  const invite = await c.env.DB.prepare(`SELECT id, status FROM onboarding_invites WHERE id = ?`).bind(id).first<any>();
+  if (!invite) return c.json({ error: 'Formulir tidak ditemukan.' }, 404);
+  if (invite.status === 'converted' || invite.status === 'cancelled') {
+    return c.json({ error: 'Formulir ini sudah tidak dapat diubah.' }, 400);
+  }
+
+  const draft = body.draft && typeof body.draft === 'object' ? body.draft : body;
+  const serialized = JSON.stringify(draft);
+  if (serialized.length > 100_000) {
+    return c.json({ error: 'Ukuran draf terlalu besar.' }, 400);
+  }
+  const jobTitle = typeof draft.job_title === 'string' && draft.job_title.trim() ? draft.job_title.trim() : null;
+
+  const runUpdate = () =>
+    c.env.DB.prepare(
+      `UPDATE onboarding_invites
+       SET review_draft_json = ?,
+           job_title = COALESCE(?, job_title),
+           updated_at = CURRENT_TIMESTAMP
+       WHERE id = ?`
+    )
+      .bind(serialized, jobTitle, id)
+      .run();
+
+  try {
+    await runUpdate();
+  } catch (err: any) {
+    if (String(err?.message || '').includes('no such column')) {
+      await c.env.DB.prepare(`ALTER TABLE onboarding_invites ADD COLUMN review_draft_json TEXT`).run().catch(() => {});
+      await runUpdate();
+    } else {
+      throw err;
+    }
+  }
+
+  return c.json({ saved: true, review_draft: draft });
 });
 
 // Resend the invite email (and extend validity)
@@ -1056,4 +1115,99 @@ recruitmentRoutes.post('/invites/:id/convert', async (c) => {
   ]);
 
   return c.json({ employee_id: empId, nik }, 201);
+});
+
+// Store generated Offer Letter PDF in employee documents & mark offer-letter task complete
+recruitmentRoutes.post('/hires/:empId/offer-letter', async (c) => {
+  const empId = c.req.param('empId');
+  const emp = await c.env.DB.prepare(`SELECT id FROM employees WHERE id = ?`).bind(empId).first<any>();
+  if (!emp) return c.json({ error: 'Karyawan tidak ditemukan.' }, 404);
+
+  const body = await c.req.parseBody();
+  const file = body.file;
+  if (!(file instanceof File)) {
+    return c.json({ error: 'File Offer Letter PDF wajib diunggah.' }, 400);
+  }
+
+  const safeName = String(file.name || 'Offer_Letter.pdf').replace(/[^a-zA-Z0-9._-]/g, '_');
+  const fileKey = `docs/${empId}/${Date.now()}-${safeName}`;
+  const data = await file.arrayBuffer();
+  await putFile(c.env, {
+    key: fileKey,
+    data,
+    contentType: file.type || 'application/pdf',
+  });
+
+  const docId = makeId('doc');
+  await c.env.DB.batch([
+    c.env.DB.prepare(
+      `INSERT INTO employee_documents (id, tenant_id, employee_id, document_type, file_name, file_key, file_size, mime_type)
+       VALUES (?, 'default', ?, 'contract', ?, ?, ?, ?)`
+    ).bind(docId, empId, safeName, fileKey, data.byteLength, file.type || 'application/pdf'),
+    c.env.DB.prepare(
+      `UPDATE onboarding_tasks
+       SET is_completed = 1, completed_at = CURRENT_TIMESTAMP
+       WHERE employee_id = ? AND LOWER(title) LIKE '%offer letter%'`
+    ).bind(empId),
+  ]);
+
+  return c.json({ docId, fileKey, fileName: safeName }, 201);
+});
+
+async function ensureOfferLetterTemplateTable(env: Bindings) {
+  await env.DB.prepare(
+    `CREATE TABLE IF NOT EXISTS offer_letter_templates (
+      tenant_id TEXT PRIMARY KEY DEFAULT 'default',
+      template_json TEXT NOT NULL,
+      updated_by TEXT,
+      updated_at TEXT DEFAULT CURRENT_TIMESTAMP
+    )`
+  ).run();
+}
+
+// Get saved company-wide Offer Letter template
+recruitmentRoutes.get('/offer-letter-template', async (c) => {
+  try {
+    const row = await c.env.DB.prepare(
+      `SELECT template_json, updated_at FROM offer_letter_templates WHERE tenant_id = 'default' LIMIT 1`
+    ).first<any>();
+    if (!row?.template_json) return c.json({ template: null, updated_at: null });
+    return c.json({ template: JSON.parse(row.template_json), updated_at: row.updated_at || null });
+  } catch {
+    return c.json({ template: null, updated_at: null });
+  }
+});
+
+// Save company-wide Offer Letter template
+recruitmentRoutes.put('/offer-letter-template', async (c) => {
+  const body = await c.req.json().catch(() => null);
+  const template = body?.template ?? body;
+  if (!template || typeof template !== 'object' || !Array.isArray(template.blocks) || !Array.isArray(template.detailLines)) {
+    return c.json({ error: 'Format template Offer Letter tidak valid.' }, 400);
+  }
+  await ensureOfferLetterTemplateTable(c.env);
+  const user = c.get('user');
+  const json = JSON.stringify(template);
+  await c.env.DB.prepare(
+    `INSERT INTO offer_letter_templates (tenant_id, template_json, updated_by, updated_at)
+     VALUES ('default', ?, ?, CURRENT_TIMESTAMP)
+     ON CONFLICT(tenant_id) DO UPDATE SET
+       template_json = excluded.template_json,
+       updated_by = excluded.updated_by,
+       updated_at = CURRENT_TIMESTAMP`
+  )
+    .bind(json, user.userId)
+    .run();
+
+  return c.json({ template, message: 'Template Offer Letter disimpan.' });
+});
+
+// Reset saved Offer Letter template back to built-in default
+recruitmentRoutes.delete('/offer-letter-template', async (c) => {
+  try {
+    await c.env.DB.prepare(`DELETE FROM offer_letter_templates WHERE tenant_id = 'default'`).run();
+  } catch {
+    // ignore if table does not exist yet
+  }
+  return c.json({ reset: true });
 });

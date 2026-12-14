@@ -22,6 +22,8 @@ export interface CompanyInfo {
   name?: string;
   legal_name?: string;
   logo_url?: string;
+  document_logo_url?: string;
+  login_banner_url?: string;
   primary_color?: string;
   npwp?: string;
   bpjs_kesehatan_code?: string;
@@ -43,6 +45,9 @@ interface CompanyContextType {
   companyName: string;
   legalName: string;
   logoUrl: string | null;
+  documentLogoUrl: string | null;
+  hasCustomDocumentLogo: boolean;
+  loginBannerUrl: string | null;
   isCustomCompany: boolean;
   initials: string;
   primaryColor: string;
@@ -98,6 +103,9 @@ export const CompanyProvider: React.FC<{ children: React.ReactNode }> = ({ child
   const companyName = hasName ? company!.name!.trim() : 'HR & Payroll';
   const legalName = company?.legal_name || companyName;
   const logoUrl = company?.logo_url?.trim() || DEFAULT_APP_ICON;
+  const hasCustomDocumentLogo = Boolean(company?.document_logo_url?.trim());
+  const documentLogoUrl = company?.document_logo_url?.trim() || logoUrl;
+  const loginBannerUrl = company?.login_banner_url?.trim() || null;
   const isCustomCompany = hasName && companyName !== 'HR & Payroll';
 
   // Compute 2-letter initials for company avatar
@@ -174,6 +182,9 @@ export const CompanyProvider: React.FC<{ children: React.ReactNode }> = ({ child
         companyName,
         legalName,
         logoUrl,
+        documentLogoUrl,
+        hasCustomDocumentLogo,
+        loginBannerUrl,
         isCustomCompany,
         initials,
         primaryColor,

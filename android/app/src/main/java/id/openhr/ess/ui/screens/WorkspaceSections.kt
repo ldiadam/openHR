@@ -558,7 +558,7 @@ private fun ApprovalCard(
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 fun TasksSection(
     repository: EssRepository,
@@ -574,10 +574,16 @@ fun TasksSection(
 
     var tab by remember { mutableStateOf("inbox") }
     var priorityFilter by remember { mutableStateOf("") }
+    var priorityFilterMenu by remember { mutableStateOf(false) }
+    var categoryFilter by remember { mutableStateOf("") }
+    var categoryFilterMenu by remember { mutableStateOf(false) }
     var searchQuery by remember { mutableStateOf("") }
     var tasks by remember { mutableStateOf<List<TaskItem>>(emptyList()) }
     var counts by remember { mutableStateOf(TaskCounts()) }
     var employees by remember { mutableStateOf<List<TaskEmployeeOption>>(emptyList()) }
+    var referenceFields by remember { mutableStateOf<List<String>>(emptyList()) }
+    var canAssignOnBehalf by remember { mutableStateOf(false) }
+    var onBehalfEmployeeIds by remember { mutableStateOf<List<String>>(emptyList()) }
     var loading by remember { mutableStateOf(true) }
     var refreshing by remember { mutableStateOf(false) }
 
@@ -603,17 +609,32 @@ fun TasksSection(
     // Create Task sheet state
     var newTitle by remember { mutableStateOf("") }
     var newDesc by remember { mutableStateOf("") }
+    var newCategory by remember { mutableStateOf("general") }
+    var newCategoryMenu by remember { mutableStateOf(false) }
+    var newRouter by remember { mutableStateOf("adhoc") }
+    var newRouterMenu by remember { mutableStateOf(false) }
     var newPriority by remember { mutableStateOf("medium") }
     var newAssigneeId by remember { mutableStateOf(user?.employeeId ?: "") }
     var newAssigneeMenu by remember { mutableStateOf(false) }
+    var newOnBehalfOfId by remember { mutableStateOf("") }
+    var newOnBehalfMenu by remember { mutableStateOf(false) }
+    var newWatchers by remember { mutableStateOf<List<String>>(emptyList()) }
+    var newWatcherMenu by remember { mutableStateOf(false) }
+    var newRefMeta by remember { mutableStateOf<Map<String, String>>(emptyMap()) }
+    var newRemarks by remember { mutableStateOf("") }
     var newDueDate by remember { mutableStateOf(Formatters.localDateString()) }
     var newDueTime by remember { mutableStateOf("18:00") }
+    var showNewReminders by remember { mutableStateOf(false) }
+    var newReminderMin by remember { mutableStateOf(30) }
+    var newAlert1Min by remember { mutableStateOf(30) }
+    var newAlert2Min by remember { mutableStateOf(60) }
+    var newWarningMin by remember { mutableStateOf(120) }
     var creatingTask by remember { mutableStateOf(false) }
 
     fun loadTasks(isPull: Boolean = false) {
         if (isPull) refreshing = true else loading = true
         scope.launch {
-            repository.getTasks(tab = tab, priority = priorityFilter, search = searchQuery)
+            repository.getTasks(tab = tab, priority = priorityFilter, category = categoryFilter, search = searchQuery)
                 .onSuccess { res ->
                     tasks = res.tasks
                     counts = res.counts
@@ -638,24 +659,77 @@ fun TasksSection(
     LaunchedEffect(Unit) {
         repository.getTaskMeta().onSuccess { meta ->
             employees = meta.employees
+            referenceFields = meta.referenceFields
+            canAssignOnBehalf = meta.canAssignOnBehalf
+            onBehalfEmployeeIds = meta.onBehalfEmployeeIds
             if (newAssigneeId.isBlank() && meta.employees.isNotEmpty()) {
                 newAssigneeId = meta.employees.first().id
             }
         }
     }
 
-    LaunchedEffect(tab, priorityFilter, searchQuery) { loadTasks() }
+    LaunchedEffect(tab, priorityFilter, categoryFilter, searchQuery) { loadTasks() }
 
     val nowIsoPrefix = remember {
         LocalDateTime.now().format(DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm"))
     }
 
     Column(modifier = Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        // Search Bar
+        // 1. Pill Tabs (matching Web ESS layout)
+        val tabs = listOf(
+            Triple("inbox", tr(lang, "Tugas Saya", "Inbox"), counts.inbox),
+            Triple("assigned", tr(lang, "Diberikan", "Assigned"), counts.assigned),
+            Triple("approvals", tr(lang, "Approval", "Approvals"), counts.approvals),
+            Triple("all", tr(lang, "Semua", "All"), counts.total),
+            Triple("results", tr(lang, "Selesai", "Done"), counts.results)
+        )
+        Row(
+            modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            tabs.forEach { (key, label, c) ->
+                val selected = tab == key
+                Surface(
+                    onClick = { tab = key },
+                    shape = RoundedCornerShape(50),
+                    color = if (selected) palette.accent else palette.card,
+                    border = if (selected) null else BorderStroke(1.dp, palette.cardBorder),
+                    shadowElevation = if (selected) 2.dp else 0.dp
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        Text(
+                            text = label,
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = if (selected) Color.White else palette.textPrimary
+                        )
+                        Surface(
+                            shape = RoundedCornerShape(50),
+                            color = if (selected) Color.White.copy(alpha = 0.22f) else palette.subtleSurface
+                        ) {
+                            Text(
+                                text = c.toString(),
+                                fontSize = 10.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = if (selected) Color.White else palette.textPrimary,
+                                modifier = Modifier.padding(horizontal = 6.dp, vertical = 1.dp)
+                            )
+                        }
+                    }
+                }
+            }
+        }
+
+        // 2. Search Bar
         OutlinedTextField(
             value = searchQuery,
             onValueChange = { searchQuery = it },
-            placeholder = { Text(tr(lang, "Cari tugas, nomor TMS...", "Search tasks, TMS no..."), fontSize = 12.sp) },
+            placeholder = { Text(tr(lang, "Cari no. ref, judul, atau nama...", "Search ref no, title, or person..."), fontSize = 12.sp) },
             leadingIcon = { Icon(Icons.Default.Search, contentDescription = null, modifier = Modifier.size(18.dp)) },
             trailingIcon = {
                 if (searchQuery.isNotEmpty()) {
@@ -666,63 +740,117 @@ fun TasksSection(
             },
             singleLine = true,
             shape = RoundedCornerShape(14.dp),
+            colors = OutlinedTextFieldDefaults.colors(
+                focusedContainerColor = palette.card,
+                unfocusedContainerColor = palette.card
+            ),
             modifier = Modifier.fillMaxWidth(),
             textStyle = TextStyle(fontSize = 13.sp)
         )
 
-        // Tabs
-        val tabs = listOf(
-            Triple("inbox", tr(lang, "Tugas Saya", "Inbox"), counts.inbox),
-            Triple("assigned", tr(lang, "Diberikan", "Assigned"), counts.assigned),
-            Triple("approvals", tr(lang, "Approval", "Approvals"), counts.approvals),
-            Triple("results", tr(lang, "Selesai", "Done"), counts.results),
-            Triple("all", tr(lang, "Semua", "All"), counts.total)
+        // 3. Priority & Category Dropdowns side-by-side (matching Web ESS)
+        val priorityOptions = listOf(
+            "" to tr(lang, "Semua Prioritas", "All Priorities"),
+            "urgent" to "Urgent",
+            "high" to "High",
+            "medium" to "Medium",
+            "low" to "Low"
+        )
+        val categoryOptions = listOf(
+            "" to tr(lang, "Semua Kategori", "All Categories"),
+            "general" to "General",
+            "technical" to "Technical / IT",
+            "operations" to "Operations",
+            "finance" to "Finance",
+            "hr" to "HR",
+            "safety" to "Safety / Compliance"
         )
         Row(
-            modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
-            horizontalArrangement = Arrangement.spacedBy(6.dp)
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.CenterVertically
         ) {
-            tabs.forEach { (key, label, c) ->
-                FilterChip(
-                    selected = tab == key,
-                    onClick = { tab = key },
-                    label = { Text(if (c > 0) "$label ($c)" else label, fontSize = 11.sp) }
-                )
+            Box(modifier = Modifier.weight(1f)) {
+                Surface(
+                    onClick = { priorityFilterMenu = true },
+                    shape = RoundedCornerShape(14.dp),
+                    color = palette.card,
+                    border = BorderStroke(1.dp, palette.cardBorder),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = priorityOptions.firstOrNull { it.first == priorityFilter }?.second ?: priorityFilter,
+                            fontSize = 12.sp,
+                            color = palette.textPrimary,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f)
+                        )
+                        Icon(Icons.Default.KeyboardArrowDown, contentDescription = null, tint = palette.textMuted, modifier = Modifier.size(18.dp))
+                    }
+                }
+                DropdownMenu(expanded = priorityFilterMenu, onDismissRequest = { priorityFilterMenu = false }) {
+                    priorityOptions.forEach { (key, label) ->
+                        DropdownMenuItem(
+                            text = { Text(label, fontSize = 12.sp) },
+                            onClick = { priorityFilter = key; priorityFilterMenu = false }
+                        )
+                    }
+                }
+            }
+
+            Box(modifier = Modifier.weight(1f)) {
+                Surface(
+                    onClick = { categoryFilterMenu = true },
+                    shape = RoundedCornerShape(14.dp),
+                    color = palette.card,
+                    border = BorderStroke(1.dp, palette.cardBorder),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = categoryOptions.firstOrNull { it.first == categoryFilter }?.second ?: categoryFilter,
+                            fontSize = 12.sp,
+                            color = palette.textPrimary,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f)
+                        )
+                        Icon(Icons.Default.KeyboardArrowDown, contentDescription = null, tint = palette.textMuted, modifier = Modifier.size(18.dp))
+                    }
+                }
+                DropdownMenu(expanded = categoryFilterMenu, onDismissRequest = { categoryFilterMenu = false }) {
+                    categoryOptions.forEach { (key, label) ->
+                        DropdownMenuItem(
+                            text = { Text(label, fontSize = 12.sp) },
+                            onClick = { categoryFilter = key; categoryFilterMenu = false }
+                        )
+                    }
+                }
             }
         }
 
-        // Priority Filter & Overdue Pill
-        Row(
-            modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
-            horizontalArrangement = Arrangement.spacedBy(6.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            if (counts.overdue > 0) {
-                Surface(
-                    shape = RoundedCornerShape(50),
-                    color = palette.dangerSurface,
-                    border = BorderStroke(1.dp, palette.danger.copy(alpha = 0.3f))
-                ) {
-                    Text(
-                        text = "${counts.overdue} ${tr(lang, "terlambat", "overdue")}",
-                        fontSize = 10.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = palette.danger,
-                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
-                    )
-                }
-            }
-            listOf(
-                "" to tr(lang, "Semua Prioritas", "All Priority"),
-                "urgent" to "Urgent",
-                "high" to "High",
-                "medium" to "Medium",
-                "low" to "Low"
-            ).forEach { (key, label) ->
-                FilterChip(
-                    selected = priorityFilter == key,
-                    onClick = { priorityFilter = key },
-                    label = { Text(label, fontSize = 10.sp) }
+        if (counts.overdue > 0) {
+            Surface(
+                shape = RoundedCornerShape(50),
+                color = palette.dangerSurface,
+                border = BorderStroke(1.dp, palette.danger.copy(alpha = 0.3f))
+            ) {
+                Text(
+                    text = "${counts.overdue} ${tr(lang, "tugas terlambat", "overdue task(s)")}",
+                    fontSize = 10.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = palette.danger,
+                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
                 )
             }
         }
@@ -763,7 +891,8 @@ fun TasksSection(
                     items(tasks, key = { it.id }, contentType = { "tms_task" }) { t ->
                         val isAssignee = t.assignee_id == user?.employeeId
                         val canApprove = t.status == "pending_approval" &&
-                            (t.assignor_id == user?.employeeId || user?.role == "owner_admin" || user?.role == "manager" || user?.hasTaskApprovalBypass() == true)
+                            (t.assignor_id == user?.employeeId || user?.role == "owner_admin" || user?.role == "manager" || user?.hasTaskApprovalBypass() == true) &&
+                            (!isAssignee || user?.role == "owner_admin")
                         val isEditable = isAssignee && t.status !in setOf("pending_approval", "approved", "rejected")
                         val isOverdue = t.due_at.isNotBlank() &&
                             t.due_at.replace("T", " ").take(16) < nowIsoPrefix &&
@@ -834,6 +963,13 @@ fun TasksSection(
                                         color = if (isOverdue) palette.danger else palette.textMuted
                                     )
                                 }
+                                if (!t.created_by_id.isNullOrBlank() && t.created_by_id != t.assignor_id && !t.created_by_name.isNullOrBlank()) {
+                                    Text(
+                                        text = "${tr(lang, "Dicatat oleh", "Logged by")}: ${t.created_by_name}",
+                                        fontSize = 10.sp,
+                                        color = palette.textMuted
+                                    )
+                                }
 
                                 if (isEditable) {
                                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -895,7 +1031,8 @@ fun TasksSection(
         val t = d.task
         val isAssignee = t.assignee_id == user?.employeeId
         val canApprove = t.status == "pending_approval" &&
-            (t.assignor_id == user?.employeeId || user?.role == "owner_admin" || user?.role == "manager" || user?.hasTaskApprovalBypass() == true)
+            (t.assignor_id == user?.employeeId || user?.role == "owner_admin" || user?.role == "manager" || user?.hasTaskApprovalBypass() == true) &&
+            (!isAssignee || user?.role == "owner_admin")
         val isEditable = isAssignee && t.status !in setOf("pending_approval", "approved", "rejected")
 
         ModalBottomSheet(
@@ -1040,6 +1177,51 @@ fun TasksSection(
 
     // Create Task Sheet
     if (showNewSheet) {
+        fun fmtDur(min: Int): String = when {
+            min <= 0 -> tr(lang, "Nonaktif", "Off")
+            min % 1440 == 0 -> {
+                val d = min / 1440
+                if (d == 1) tr(lang, "1 hari", "1 day") else tr(lang, "$d hari", "$d days")
+            }
+            min % 60 == 0 -> {
+                val h = min / 60
+                if (h == 1) tr(lang, "1 jam", "1 hour") else tr(lang, "$h jam", "$h hours")
+            }
+            else -> tr(lang, "$min menit", "$min min")
+        }
+        fun fmtShort(min: Int): String = when {
+            min <= 0 -> "Off"
+            min % 1440 == 0 -> "${min / 1440}d"
+            min % 60 == 0 -> "${min / 60}h"
+            else -> "${min}m"
+        }
+        val remSummary = if (newReminderMin == 0 && newAlert1Min == 0 && newAlert2Min == 0 && newWarningMin == 0) {
+            tr(lang, "Nonaktif", "Off")
+        } else {
+            val parts = mutableListOf<String>()
+            if (newReminderMin > 0) parts += "${fmtShort(newReminderMin)} ${tr(lang, "sebelum", "before")}"
+            val ov = listOf(newAlert1Min, newAlert2Min, newWarningMin).filter { it > 0 }.map(::fmtShort)
+            if (ov.isNotEmpty()) parts += "${tr(lang, "telat", "overdue")}: ${ov.joinToString(" → ")}"
+            parts.joinToString(" · ")
+        }
+        val categories = listOf(
+            "general" to "General",
+            "technical" to "Technical / IT",
+            "operations" to "Operations",
+            "finance" to "Finance",
+            "hr" to "HR",
+            "safety" to "Safety / Compliance"
+        )
+        val routines = listOf(
+            "adhoc" to "Adhoc",
+            "daily" to "Daily",
+            "weekly" to "Weekly",
+            "monthly" to "Monthly"
+        )
+        val upperCandidates = remember(employees, onBehalfEmployeeIds) {
+            employees.filter { it.id in onBehalfEmployeeIds }
+        }
+
         ModalBottomSheet(
             onDismissRequest = onDismissSheet,
             sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
@@ -1057,29 +1239,75 @@ fun TasksSection(
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
                 Text(tr(lang, "Buat Tugas Baru", "Create New Task"), fontSize = 18.sp, fontWeight = FontWeight.ExtraBold, color = palette.textPrimary)
+
                 OutlinedTextField(
                     value = newTitle,
                     onValueChange = { newTitle = it },
-                    label = { Text(tr(lang, "Judul Tugas *", "Task Title *")) },
+                    label = { Text(tr(lang, "Subjek / Judul Tugas *", "Subject / Task Title *")) },
                     singleLine = true,
+                    shape = RoundedCornerShape(12.dp),
                     modifier = Modifier.fillMaxWidth()
                 )
-                OutlinedTextField(
-                    value = newDesc,
-                    onValueChange = { newDesc = it },
-                    label = { Text(tr(lang, "Deskripsi", "Description")) },
-                    minLines = 2,
-                    modifier = Modifier.fillMaxWidth()
-                )
-                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    listOf("low", "medium", "high", "urgent").forEach { p ->
-                        FilterChip(
-                            selected = newPriority == p,
-                            onClick = { newPriority = p },
-                            label = { Text(p.uppercase(), fontSize = 10.sp) }
-                        )
+
+                // On Behalf Of Upper (Optional) — only shown when permitted and upper candidates exist
+                if (canAssignOnBehalf && upperCandidates.isNotEmpty()) {
+                    val selectedUpper = upperCandidates.firstOrNull { it.id == newOnBehalfOfId }
+                    Surface(
+                        shape = RoundedCornerShape(14.dp),
+                        color = palette.subtleSurface,
+                        border = BorderStroke(1.dp, palette.cardBorder),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                            ExposedDropdownMenuBox(
+                                expanded = newOnBehalfMenu,
+                                onExpandedChange = { newOnBehalfMenu = !newOnBehalfMenu }
+                            ) {
+                                OutlinedTextField(
+                                    value = selectedUpper?.full_name ?: tr(lang, "Diri Sendiri (Normal)", "Myself (Normal)"),
+                                    onValueChange = {},
+                                    readOnly = true,
+                                    label = { Text(tr(lang, "Atas Nama Atasan (Opsional)", "On Behalf Of Upper (Optional)")) },
+                                    trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = newOnBehalfMenu) },
+                                    shape = RoundedCornerShape(12.dp),
+                                    modifier = Modifier.fillMaxWidth().menuAnchor(MenuAnchorType.PrimaryNotEditable)
+                                )
+                                ExposedDropdownMenu(
+                                    expanded = newOnBehalfMenu,
+                                    onDismissRequest = { newOnBehalfMenu = false }
+                                ) {
+                                    DropdownMenuItem(
+                                        text = { Text(tr(lang, "Diri Sendiri (Normal)", "Myself (Normal)"), fontSize = 12.sp) },
+                                        onClick = {
+                                            newOnBehalfOfId = ""
+                                            newOnBehalfMenu = false
+                                        }
+                                    )
+                                    upperCandidates.forEach { emp ->
+                                        DropdownMenuItem(
+                                            text = { Text("${emp.full_name}${emp.department_name?.let { " · $it" } ?: ""}", fontSize = 12.sp) },
+                                            onClick = {
+                                                newOnBehalfOfId = emp.id
+                                                newOnBehalfMenu = false
+                                            }
+                                        )
+                                    }
+                                }
+                            }
+                            Text(
+                                text = tr(
+                                    lang,
+                                    "Persetujuan akhir tetap di atasan yang dipilih (termasuk jika menugaskan ke diri sendiri).",
+                                    "Final approval stays with the selected upper (even if assigned to yourself)."
+                                ),
+                                fontSize = 10.sp,
+                                color = palette.textMuted
+                            )
+                        }
                     }
                 }
+
+                // Assignee
                 if (employees.isNotEmpty()) {
                     val selectedEmp = employees.firstOrNull { it.id == newAssigneeId }
                     ExposedDropdownMenuBox(
@@ -1090,9 +1318,10 @@ fun TasksSection(
                             value = selectedEmp?.full_name ?: "",
                             onValueChange = {},
                             readOnly = true,
-                            label = { Text(tr(lang, "Ditugaskan ke *", "Assign to *")) },
+                            label = { Text(tr(lang, "Ditugaskan ke (Assignee) *", "Assign to (Assignee) *")) },
                             trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = newAssigneeMenu) },
-                            modifier = Modifier.fillMaxWidth().menuAnchor()
+                            shape = RoundedCornerShape(12.dp),
+                            modifier = Modifier.fillMaxWidth().menuAnchor(MenuAnchorType.PrimaryNotEditable)
                         )
                         ExposedDropdownMenu(
                             expanded = newAssigneeMenu,
@@ -1109,7 +1338,125 @@ fun TasksSection(
                             }
                         }
                     }
+
+                    // Watchers / CC (Optional)
+                    val availableWatchers = employees.filter { it.id != newAssigneeId && it.id !in newWatchers }
+                    ExposedDropdownMenuBox(
+                        expanded = newWatcherMenu,
+                        onExpandedChange = { if (availableWatchers.isNotEmpty()) newWatcherMenu = !newWatcherMenu }
+                    ) {
+                        OutlinedTextField(
+                            value = if (newWatchers.isEmpty()) "" else tr(lang, "${newWatchers.size} pemantau dipilih", "${newWatchers.size} watcher(s) selected"),
+                            onValueChange = {},
+                            readOnly = true,
+                            label = { Text(tr(lang, "CC / Pemantau (Opsional)", "Watchers / CC (Optional)")) },
+                            placeholder = { Text(tr(lang, "Tambah pemantau...", "Add watcher..."), fontSize = 12.sp) },
+                            trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = newWatcherMenu) },
+                            shape = RoundedCornerShape(12.dp),
+                            modifier = Modifier.fillMaxWidth().menuAnchor(MenuAnchorType.PrimaryNotEditable)
+                        )
+                        ExposedDropdownMenu(
+                            expanded = newWatcherMenu,
+                            onDismissRequest = { newWatcherMenu = false }
+                        ) {
+                            availableWatchers.forEach { emp ->
+                                DropdownMenuItem(
+                                    text = { Text("${emp.full_name}${emp.department_name?.let { " · $it" } ?: ""}", fontSize = 12.sp) },
+                                    onClick = {
+                                        newWatchers = newWatchers + emp.id
+                                        newWatcherMenu = false
+                                    }
+                                )
+                            }
+                        }
+                    }
+                    if (newWatchers.isNotEmpty()) {
+                        FlowRow(
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            verticalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            newWatchers.forEach { wId ->
+                                val wName = employees.firstOrNull { it.id == wId }?.full_name ?: wId
+                                InputChip(
+                                    selected = true,
+                                    onClick = { newWatchers = newWatchers.filterNot { it == wId } },
+                                    label = { Text(wName, fontSize = 11.sp) },
+                                    trailingIcon = { Icon(Icons.Default.Close, contentDescription = null, modifier = Modifier.size(14.dp)) }
+                                )
+                            }
+                        }
+                    }
                 }
+
+                // Category & Routine side-by-side
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                    ExposedDropdownMenuBox(
+                        expanded = newCategoryMenu,
+                        onExpandedChange = { newCategoryMenu = !newCategoryMenu },
+                        modifier = Modifier.weight(1f)
+                    ) {
+                        OutlinedTextField(
+                            value = categories.firstOrNull { it.first == newCategory }?.second ?: newCategory,
+                            onValueChange = {},
+                            readOnly = true,
+                            label = { Text(tr(lang, "Kategori", "Category"), fontSize = 11.sp) },
+                            trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = newCategoryMenu) },
+                            singleLine = true,
+                            shape = RoundedCornerShape(12.dp),
+                            modifier = Modifier.fillMaxWidth().menuAnchor(MenuAnchorType.PrimaryNotEditable)
+                        )
+                        ExposedDropdownMenu(expanded = newCategoryMenu, onDismissRequest = { newCategoryMenu = false }) {
+                            categories.forEach { (key, label) ->
+                                DropdownMenuItem(
+                                    text = { Text(label, fontSize = 12.sp) },
+                                    onClick = { newCategory = key; newCategoryMenu = false }
+                                )
+                            }
+                        }
+                    }
+
+                    ExposedDropdownMenuBox(
+                        expanded = newRouterMenu,
+                        onExpandedChange = { newRouterMenu = !newRouterMenu },
+                        modifier = Modifier.weight(1f)
+                    ) {
+                        OutlinedTextField(
+                            value = routines.firstOrNull { it.first == newRouter }?.second ?: newRouter,
+                            onValueChange = {},
+                            readOnly = true,
+                            label = { Text("Routine", fontSize = 11.sp) },
+                            trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = newRouterMenu) },
+                            singleLine = true,
+                            shape = RoundedCornerShape(12.dp),
+                            modifier = Modifier.fillMaxWidth().menuAnchor(MenuAnchorType.PrimaryNotEditable)
+                        )
+                        ExposedDropdownMenu(expanded = newRouterMenu, onDismissRequest = { newRouterMenu = false }) {
+                            routines.forEach { (key, label) ->
+                                DropdownMenuItem(
+                                    text = { Text(label, fontSize = 12.sp) },
+                                    onClick = { newRouter = key; newRouterMenu = false }
+                                )
+                            }
+                        }
+                    }
+                }
+
+                // Priority chips
+                FlowRow(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
+                    listOf("low", "medium", "high", "urgent").forEach { p ->
+                        FilterChip(
+                            selected = newPriority == p,
+                            onClick = { newPriority = p },
+                            label = { Text(p.uppercase(), fontSize = 10.sp) }
+                        )
+                    }
+                }
+
+                // Due Date & Time
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
                     OutlinedButton(
                         onClick = { activeDateTarget = "create" },
@@ -1126,6 +1473,174 @@ fun TasksSection(
                         Text("${tr(lang, "Jam", "Time")}: $newDueTime", fontSize = 11.sp)
                     }
                 }
+
+                // Reference / Asset fields (if configured in Company Settings)
+                if (referenceFields.isNotEmpty()) {
+                    Surface(
+                        shape = RoundedCornerShape(14.dp),
+                        color = palette.subtleSurface,
+                        border = BorderStroke(1.dp, palette.cardBorder),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Text(
+                                tr(lang, "Referensi / Aset (Opsional)", "Reference / Asset Details (Optional)"),
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = palette.textPrimary
+                            )
+                            referenceFields.forEach { field ->
+                                OutlinedTextField(
+                                    value = newRefMeta[field] ?: "",
+                                    onValueChange = { v -> newRefMeta = newRefMeta + (field to v) },
+                                    label = { Text(field, fontSize = 11.sp) },
+                                    singleLine = true,
+                                    shape = RoundedCornerShape(10.dp),
+                                    modifier = Modifier.fillMaxWidth()
+                                )
+                            }
+                        }
+                    }
+                }
+
+                OutlinedTextField(
+                    value = newDesc,
+                    onValueChange = { newDesc = it },
+                    label = { Text(tr(lang, "Detail Tugas", "Task Details")) },
+                    minLines = 2,
+                    shape = RoundedCornerShape(12.dp),
+                    modifier = Modifier.fillMaxWidth()
+                )
+
+                OutlinedTextField(
+                    value = newRemarks,
+                    onValueChange = { newRemarks = it },
+                    label = { Text(tr(lang, "Catatan (Opsional)", "Remarks (Optional)")) },
+                    singleLine = true,
+                    shape = RoundedCornerShape(12.dp),
+                    modifier = Modifier.fillMaxWidth()
+                )
+
+                // Collapsible Reminders & Escalation
+                Surface(
+                    shape = RoundedCornerShape(14.dp),
+                    color = palette.subtleSurface,
+                    border = BorderStroke(1.dp, palette.cardBorder),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clickable { showNewReminders = !showNewReminders },
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    tr(lang, "Pengingat & Eskalasi", "Reminders & Escalation"),
+                                    fontSize = 12.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = palette.textPrimary
+                                )
+                                Text(remSummary, fontSize = 10.sp, color = palette.textMuted)
+                            }
+                            Icon(
+                                if (showNewReminders) Icons.Default.KeyboardArrowUp else Icons.Default.KeyboardArrowDown,
+                                contentDescription = null,
+                                tint = palette.textSecondary
+                            )
+                        }
+
+                        if (showNewReminders) {
+                            val presets = listOf(
+                                Triple(tr(lang, "Standar", "Standard"), listOf(30, 30, 60, 120), "std"),
+                                Triple(tr(lang, "Mendesak", "Urgent"), listOf(15, 15, 30, 60), "urg"),
+                                Triple(tr(lang, "Santai", "Relaxed"), listOf(120, 120, 360, 1440), "rel"),
+                                Triple(tr(lang, "Nonaktif", "Off"), listOf(0, 0, 0, 0), "off")
+                            )
+                            FlowRow(
+                                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                verticalArrangement = Arrangement.spacedBy(4.dp)
+                            ) {
+                                presets.forEach { (label, vals, _) ->
+                                    val selected = newReminderMin == vals[0] && newAlert1Min == vals[1] && newAlert2Min == vals[2] && newWarningMin == vals[3]
+                                    FilterChip(
+                                        selected = selected,
+                                        onClick = {
+                                            newReminderMin = vals[0]
+                                            newAlert1Min = vals[1]
+                                            newAlert2Min = vals[2]
+                                            newWarningMin = vals[3]
+                                        },
+                                        label = { Text(label, fontSize = 10.sp) }
+                                    )
+                                }
+                            }
+
+                            @Composable
+                            fun StageSelect(
+                                title: String,
+                                subtitle: String,
+                                value: Int,
+                                options: List<Int>,
+                                onSelected: (Int) -> Unit
+                            ) {
+                                var expanded by remember { mutableStateOf(false) }
+                                ExposedDropdownMenuBox(expanded = expanded, onExpandedChange = { expanded = !expanded }) {
+                                    OutlinedTextField(
+                                        value = fmtDur(value),
+                                        onValueChange = {},
+                                        readOnly = true,
+                                        label = { Text("$title · $subtitle", fontSize = 10.sp, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                                        trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = expanded) },
+                                        singleLine = true,
+                                        shape = RoundedCornerShape(10.dp),
+                                        modifier = Modifier.fillMaxWidth().menuAnchor(MenuAnchorType.PrimaryNotEditable)
+                                    )
+                                    ExposedDropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
+                                        options.forEach { m ->
+                                            DropdownMenuItem(
+                                                text = { Text(fmtDur(m), fontSize = 12.sp) },
+                                                onClick = { onSelected(m); expanded = false }
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+
+                            StageSelect(
+                                title = tr(lang, "Pengingat Awal", "Heads-up Reminder"),
+                                subtitle = tr(lang, "Sebelum tenggat", "Before due"),
+                                value = newReminderMin,
+                                options = listOf(0, 15, 30, 60, 120, 240, 1440),
+                                onSelected = { newReminderMin = it }
+                            )
+                            StageSelect(
+                                title = tr(lang, "Peringatan 1", "1st Overdue Alert"),
+                                subtitle = tr(lang, "Setelah terlambat", "After overdue"),
+                                value = newAlert1Min,
+                                options = listOf(0, 15, 30, 60, 120, 240, 1440),
+                                onSelected = { newAlert1Min = it }
+                            )
+                            StageSelect(
+                                title = tr(lang, "Peringatan 2", "2nd Overdue Alert"),
+                                subtitle = tr(lang, "Setelah terlambat", "After overdue"),
+                                value = newAlert2Min,
+                                options = listOf(0, 30, 45, 60, 120, 360, 1440),
+                                onSelected = { newAlert2Min = it }
+                            )
+                            StageSelect(
+                                title = tr(lang, "Peringatan Akhir", "Final Warning"),
+                                subtitle = tr(lang, "Eskalasi ke atasan", "Escalate to assignor"),
+                                value = newWarningMin,
+                                options = listOf(0, 60, 120, 240, 720, 1440, 2880),
+                                onSelected = { newWarningMin = it }
+                            )
+                        }
+                    }
+                }
+
                 Button(
                     enabled = newTitle.isNotBlank() && newAssigneeId.isNotBlank() && !creatingTask,
                     onClick = {
@@ -1135,14 +1650,28 @@ fun TasksSection(
                                 CreateTaskBody(
                                     title = newTitle.trim(),
                                     description = newDesc.trim().ifBlank { null },
+                                    category = newCategory,
+                                    router = newRouter,
                                     priority = newPriority,
                                     assignee_id = newAssigneeId,
-                                    due_at = "$newDueDate $newDueTime"
+                                    on_behalf_of_id = newOnBehalfOfId.ifBlank { null },
+                                    watchers = newWatchers,
+                                    reference_meta = newRefMeta.filterValues { it.isNotBlank() },
+                                    due_at = "$newDueDate $newDueTime",
+                                    reminder_minutes = newReminderMin,
+                                    alert1_minutes = newAlert1Min,
+                                    alert2_minutes = newAlert2Min,
+                                    warning_minutes = newWarningMin,
+                                    remarks = newRemarks.trim().ifBlank { null }
                                 )
                             ).onSuccess {
                                 onFeedback(tr(lang, "Tugas dibuat", "Task created"), false)
                                 newTitle = ""
                                 newDesc = ""
+                                newRemarks = ""
+                                newOnBehalfOfId = ""
+                                newWatchers = emptyList()
+                                newRefMeta = emptyMap()
                                 onDismissSheet()
                                 loadTasks()
                             }.onFailure { err ->

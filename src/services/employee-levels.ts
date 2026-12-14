@@ -196,6 +196,11 @@ export function canAssignTaskToRank(
   return targetRank < myRank;
 }
 
+export function canAssignOnBehalf(ctx: ActorLevelContext): boolean {
+  if (ctx.role === 'owner_admin' || ctx.role === 'manager') return true;
+  return Boolean(ctx.level?.capabilities.can_assign_on_behalf);
+}
+
 export function canViewAllTasks(ctx: ActorLevelContext): boolean {
   if (ctx.role === 'owner_admin') return true;
   if (!ctx.level) return ctx.role === 'manager';

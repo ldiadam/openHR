@@ -1,15 +1,25 @@
 import React, { useEffect, useState } from 'react';
-import { Upload, FileText, Sparkles } from 'lucide-react';
+import { Upload, FileText, Loader2, Sparkles } from 'lucide-react';
 import { toast } from 'sonner';
 import { API_BASE, apiFetch, getToken } from '@/api';
 import { useLanguage } from '@/context/LanguageContext';
 import { useCompany } from '@/context/CompanyContext';
-import { buildOfferLetterPdf } from '@/utils/offerLetterPdf';
+import {
+  applyCandidateToTemplate,
+  buildDefaultOfferLetter,
+  extractTemplateDefaults,
+  OfferLetterData,
+  OfferLetterDoc,
+  renderOfferLetterPdf,
+  syncOfferLetterFields,
+} from '@/utils/offerLetterPdf';
+import { OfferLetterEditor } from './OfferLetterEditor';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { DatePicker } from '@/components/ui/date-picker';
 import { Label } from '@/components/ui/label';
 import { Switch } from '@/components/ui/switch';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Textarea } from '@/components/ui/textarea';
 import {
   Select,
@@ -868,7 +878,10 @@ export const OfferLetterDialog: React.FC<OfferLetterDialogProps> = ({
   onSaved,
 }) => {
   const { tr } = useLanguage();
-  const { company } = useCompany();
+  const { company, companyName, documentLogoUrl, hasCustomDocumentLogo } = useCompany();
+  const [activeTab, setActiveTab] = useState<'quick' | 'full'>('quick');
+  const [savedTemplate, setSavedTemplate] = useState<OfferLetterDoc | null>(null);
+  const [savingTemplate, setSavingTemplate] = useState(false);
   const [agreementNo, setAgreementNo] = useState('');
   const [icNumber, setIcNumber] = useState('');
   const [address, setAddress] = useState('');
@@ -876,46 +889,164 @@ export const OfferLetterDialog: React.FC<OfferLetterDialogProps> = ({
   const [salary, setSalary] = useState('');
   const [startDate, setStartDate] = useState('');
   const [expiresAt, setExpiresAt] = useState('');
+  const [jobScopeText, setJobScopeText] = useState('');
   const [notes, setNotes] = useState('');
+  const [letterDoc, setLetterDoc] = useState<OfferLetterDoc | null>(null);
   const [customFile, setCustomFile] = useState<File | null>(null);
   const [sendEmail, setSendEmail] = useState(true);
+  const [previewing, setPreviewing] = useState(false);
   const [saving, setSaving] = useState(false);
+
+  const buildOfferData = (
+    c: Candidate,
+    overrides?: Partial<OfferLetterData>
+  ): OfferLetterData => {
+    const scopeLines = (overrides?.jobScope ??
+      jobScopeText
+        .split(/\r?\n/)
+        .map((s) => s.replace(/^\s*(?:[-*•]+|\d+[.)])\s*/, '').trim())
+        .filter(Boolean));
+    return {
+      companyName: company?.name || companyName || 'Company',
+      logoUrl: documentLogoUrl || null,
+      hasCustomDocumentLogo,
+      agreementNo: (overrides?.agreementNo ?? agreementNo).trim() || 'OFF-001',
+      offerDate: new Date().toISOString().slice(0, 10),
+      candidateName: c.full_name,
+      icNumber: (overrides?.icNumber ?? icNumber).trim(),
+      address: (overrides?.address ?? address).trim(),
+      jobTitle: c.job_title,
+      startDate: overrides?.startDate ?? (startDate || new Date().toISOString().slice(0, 10)),
+      monthlySalary: overrides?.monthlySalary ?? (Number(salary || 0) || 0),
+      workingHours: (overrides?.workingHours ?? workingHours).trim(),
+      jobScope: scopeLines,
+      extraNotes: (overrides?.extraNotes ?? notes).trim() || undefined,
+    };
+  };
 
   useEffect(() => {
     if (!candidate) return;
+    let cancelled = false;
     const ym = new Date().toISOString().slice(2, 7).replace('-', '');
-    setAgreementNo(candidate.offer_agreement_no || `OFF-${ym}-${String(Math.floor(Math.random() * 90) + 10)}`);
-    setIcNumber('');
-    setAddress('');
-    setWorkingHours('Monday to Friday: 08:30 to 17:30 hour');
-    setSalary(candidate.offered_salary ? String(candidate.offered_salary) : '');
-    setStartDate(candidate.offer_start_date || new Date(Date.now() + 14 * 86400000).toISOString().slice(0, 10));
-    setExpiresAt(candidate.offer_expires_at || new Date(Date.now() + 7 * 86400000).toISOString().slice(0, 10));
-    setNotes(candidate.offer_notes || '');
-    setCustomFile(null);
-    setSendEmail(Boolean(candidate.email));
-  }, [candidate]);
-
-  const generateOfferPdf = (c: Candidate) => {
-    const jobObj = jobs.find((j) => j.id === c.job_id);
-    const scope = String(jobObj?.description || '')
+    const initAgreement = candidate.offer_agreement_no || `OFF-${ym}-${String(Math.floor(Math.random() * 90) + 10)}`;
+    const initSalary = candidate.offered_salary ? String(candidate.offered_salary) : '';
+    const initStart = candidate.offer_start_date || new Date(Date.now() + 14 * 86400000).toISOString().slice(0, 10);
+    const initExpires = candidate.offer_expires_at || new Date(Date.now() + 7 * 86400000).toISOString().slice(0, 10);
+    const initNotes = candidate.offer_notes || '';
+    const initHours = 'Monday to Friday: 08:30 to 17:30 hour';
+    const jobObj = jobs.find((j) => j.id === candidate.job_id);
+    const initScope = String(jobObj?.description || '')
       .split(/\r?\n/)
       .map((s) => s.replace(/^\s*(?:[-*•]+|\d+[.)])\s*/, '').trim())
       .filter(Boolean);
-    return buildOfferLetterPdf({
-      companyName: company?.name || 'Company',
-      agreementNo: agreementNo.trim() || 'OFF-001',
+
+    const baseData: OfferLetterData = {
+      companyName: company?.name || companyName || 'Company',
+      logoUrl: documentLogoUrl || null,
+      hasCustomDocumentLogo,
+      agreementNo: initAgreement,
       offerDate: new Date().toISOString().slice(0, 10),
-      candidateName: c.full_name,
-      icNumber: icNumber.trim(),
-      address: address.trim(),
-      jobTitle: c.job_title,
-      startDate: startDate || new Date().toISOString().slice(0, 10),
-      monthlySalary: Number(salary || 0) || 0,
-      workingHours: workingHours.trim(),
-      jobScope: scope,
-      extraNotes: notes.trim() || undefined,
-    });
+      candidateName: candidate.full_name,
+      icNumber: '',
+      address: '',
+      jobTitle: candidate.job_title,
+      startDate: initStart,
+      monthlySalary: Number(initSalary || 0) || 0,
+      workingHours: initHours,
+      jobScope: initScope,
+      extraNotes: initNotes.trim() || undefined,
+    };
+
+    const applyTpl = (tpl: OfferLetterDoc | null) => {
+      if (tpl) {
+        const defs = extractTemplateDefaults(tpl);
+        const effHours = defs.workingHours || initHours;
+        const effScope = initScope.length ? initScope : defs.jobScopeText.split(/\r?\n/).map((s) => s.trim()).filter(Boolean);
+        const effNotes = initNotes.trim() || defs.extraNotes || undefined;
+        setWorkingHours(effHours);
+        setJobScopeText(effScope.join('\n'));
+        setNotes(effNotes || '');
+        setLetterDoc(
+          applyCandidateToTemplate(tpl, {
+            ...baseData,
+            workingHours: effHours,
+            jobScope: effScope,
+            extraNotes: effNotes,
+          })
+        );
+      } else {
+        setWorkingHours(initHours);
+        setJobScopeText(initScope.join('\n'));
+        setNotes(initNotes);
+        setLetterDoc(buildDefaultOfferLetter(baseData));
+      }
+    };
+
+    setActiveTab('quick');
+    setAgreementNo(initAgreement);
+    setIcNumber('');
+    setAddress('');
+    setSalary(initSalary);
+    setStartDate(initStart);
+    setExpiresAt(initExpires);
+    setCustomFile(null);
+    setSendEmail(Boolean(candidate.email));
+    applyTpl(savedTemplate);
+
+    apiFetch('/recruitment/offer-letter-template')
+      .then((res: any) => {
+        if (cancelled) return;
+        const tpl = (res?.template || null) as OfferLetterDoc | null;
+        setSavedTemplate(tpl);
+        if (tpl) applyTpl(tpl);
+      })
+      .catch(() => {});
+
+    return () => {
+      cancelled = true;
+    };
+  }, [candidate]);
+
+  const handleSaveTemplate = async () => {
+    if (!letterDoc) return;
+    setSavingTemplate(true);
+    try {
+      const res = await apiFetch('/recruitment/offer-letter-template', {
+        method: 'PUT',
+        body: JSON.stringify({ template: letterDoc }),
+      });
+      setSavedTemplate(res.template || letterDoc);
+      toast.success(tr('Template Offer Letter disimpan untuk kandidat berikutnya.', 'Offer Letter template saved for future hires.'));
+    } catch (err: any) {
+      toast.error(err.message || tr('Gagal menyimpan template.', 'Failed to save template.'));
+    } finally {
+      setSavingTemplate(false);
+    }
+  };
+
+  const syncQuickPatch = (patch: Partial<OfferLetterData>) => {
+    if (!candidate) return;
+    const data = buildOfferData(candidate, patch);
+    setLetterDoc((prev) => (prev ? syncOfferLetterFields(prev, data) : buildDefaultOfferLetter(data)));
+  };
+
+  const generateOfferPdf = async (c: Candidate) => {
+    const docData = letterDoc || buildDefaultOfferLetter(buildOfferData(c));
+    return renderOfferLetterPdf(docData);
+  };
+
+  const handlePreview = async () => {
+    if (!candidate) return;
+    setPreviewing(true);
+    try {
+      const doc = await generateOfferPdf(candidate);
+      const url = URL.createObjectURL(doc.output('blob'));
+      window.open(url, '_blank');
+    } catch (err: any) {
+      toast.error(err.message || tr('Gagal membuat pratinjau PDF.', 'Failed to preview PDF.'));
+    } finally {
+      setPreviewing(false);
+    }
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -927,12 +1058,12 @@ export const OfferLetterDialog: React.FC<OfferLetterDialogProps> = ({
       if (customFile) {
         fd.append('file', customFile);
       } else {
-        const doc = generateOfferPdf(candidate);
+        const doc = await generateOfferPdf(candidate);
         const pdfBlob = doc.output('blob');
         const safeName = `Offer_Letter_${String(candidate.full_name || 'Candidate').replace(/\s+/g, '_')}.pdf`;
         fd.append('file', new File([pdfBlob], safeName, { type: 'application/pdf' }));
       }
-      fd.append('agreement_no', agreementNo.trim());
+      fd.append('agreement_no', (letterDoc?.agreementNo || agreementNo).trim());
 
       const token = getToken();
       const upRes = await fetch(`${API_BASE}/recruitment/candidates/${candidate.id}/offer-letter`, {
@@ -972,7 +1103,7 @@ export const OfferLetterDialog: React.FC<OfferLetterDialogProps> = ({
 
   return (
     <Dialog open={Boolean(candidate)} onOpenChange={(open) => !open && onClose()}>
-      <DialogContent className="max-w-lg max-h-[92vh] p-0">
+      <DialogContent className="max-w-2xl max-h-[92vh] p-0">
         {candidate && (
           <>
             <DialogHeader>
@@ -983,85 +1114,159 @@ export const OfferLetterDialog: React.FC<OfferLetterDialogProps> = ({
             </DialogHeader>
 
             <form onSubmit={handleSubmit} className="flex flex-col flex-1 overflow-hidden">
+              <div className="px-6 pt-3">
+                <Tabs value={activeTab} onValueChange={(v) => setActiveTab(v as 'quick' | 'full')}>
+                  <TabsList className="grid w-full grid-cols-2">
+                    <TabsTrigger value="quick" className="text-xs">
+                      {tr('Ringkasan Penawaran', 'Quick Offer Details')}
+                    </TabsTrigger>
+                    <TabsTrigger value="full" className="text-xs">
+                      {tr('Sesuaikan Semua Field Surat', 'Customize All Letter Fields')}
+                    </TabsTrigger>
+                  </TabsList>
+                </Tabs>
+              </div>
+
               <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain p-6 space-y-3.5">
-                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                  <div className="grid gap-1.5">
-                    <Label>{tr('No. Perjanjian *', 'Agreement No. *')}</Label>
-                    <Input
-                      required
-                      value={agreementNo}
-                      onChange={(e) => setAgreementNo(e.target.value)}
-                      className="font-mono"
-                    />
-                  </div>
-                  <div className="grid gap-1.5">
-                    <Label>{tr('No. KTP / Paspor / IC', 'IC / Passport / KTP No.')}</Label>
-                    <Input
-                      value={icNumber}
-                      onChange={(e) => setIcNumber(e.target.value)}
-                      placeholder="e.g. E0747602"
-                    />
-                  </div>
-                </div>
+                {activeTab === 'quick' ? (
+                  <>
+                    <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                      <div className="grid gap-1.5">
+                        <Label>{tr('No. Perjanjian *', 'Agreement No. *')}</Label>
+                        <Input
+                          required
+                          value={agreementNo}
+                          onChange={(e) => {
+                            const v = e.target.value;
+                            setAgreementNo(v);
+                            syncQuickPatch({ agreementNo: v });
+                          }}
+                          className="font-mono"
+                        />
+                      </div>
+                      <div className="grid gap-1.5">
+                        <Label>{tr('No. KTP / Paspor / IC', 'IC / Passport / KTP No.')}</Label>
+                        <Input
+                          value={icNumber}
+                          onChange={(e) => {
+                            const v = e.target.value;
+                            setIcNumber(v);
+                            syncQuickPatch({ icNumber: v });
+                          }}
+                          placeholder="e.g. E0747602"
+                        />
+                      </div>
+                    </div>
 
-                <div className="grid gap-1.5">
-                  <Label>{tr('Alamat Kandidat', 'Candidate Address')}</Label>
-                  <Input
-                    value={address}
-                    onChange={(e) => setAddress(e.target.value)}
-                    placeholder="e.g. Batam Center, Batam"
+                    <div className="grid gap-1.5">
+                      <Label>{tr('Alamat Kandidat', 'Candidate Address')}</Label>
+                      <Input
+                        value={address}
+                        onChange={(e) => {
+                          const v = e.target.value;
+                          setAddress(v);
+                          syncQuickPatch({ address: v });
+                        }}
+                        placeholder="e.g. Batam Center, Batam"
+                      />
+                    </div>
+
+                    <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                      <div className="grid gap-1.5">
+                        <Label>{tr('Gaji Bulanan (IDR) *', 'Monthly Salary (IDR) *')}</Label>
+                        <Input
+                          required
+                          type="number"
+                          min={0}
+                          step={100000}
+                          value={salary}
+                          onChange={(e) => {
+                            const v = e.target.value;
+                            setSalary(v);
+                            syncQuickPatch({ monthlySalary: Number(v || 0) || 0 });
+                          }}
+                          placeholder="6000000"
+                          className="font-mono"
+                        />
+                      </div>
+                      <div className="grid gap-1.5">
+                        <Label>{tr('Tanggal Mulai Kerja *', 'Start Date *')}</Label>
+                        <DatePicker
+                          required
+                          value={startDate}
+                          onChange={(v) => {
+                            setStartDate(v);
+                            syncQuickPatch({ startDate: v });
+                          }}
+                          placeholder={tr('Pilih tanggal mulai', 'Pick start date')}
+                        />
+                      </div>
+                    </div>
+
+                    <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                      <div className="grid gap-1.5">
+                        <Label>{tr('Jam Kerja Resmi', 'Official Working Hours')}</Label>
+                        <Input
+                          value={workingHours}
+                          onChange={(e) => {
+                            const v = e.target.value;
+                            setWorkingHours(v);
+                            syncQuickPatch({ workingHours: v });
+                          }}
+                        />
+                      </div>
+                      <div className="grid gap-1.5">
+                        <Label>{tr('Berlaku Hingga', 'Offer Valid Until')}</Label>
+                        <DatePicker
+                          value={expiresAt}
+                          onChange={setExpiresAt}
+                          placeholder={tr('Pilih tanggal', 'Pick date')}
+                        />
+                      </div>
+                    </div>
+
+                    <div className="grid gap-1.5">
+                      <Label>{tr('Tanggung Jawab Pekerjaan (satu per baris)', 'Job Responsibilities (one per line)')}</Label>
+                      <Textarea
+                        rows={3}
+                        value={jobScopeText}
+                        onChange={(e) => {
+                          const v = e.target.value;
+                          setJobScopeText(v);
+                          syncQuickPatch({
+                            jobScope: v
+                              .split(/\r?\n/)
+                              .map((s) => s.replace(/^\s*(?:[-*•]+|\d+[.)])\s*/, '').trim())
+                              .filter(Boolean),
+                          });
+                        }}
+                        placeholder={tr('Satu poin tanggung jawab per baris...', 'One responsibility per line...')}
+                      />
+                    </div>
+
+                    <div className="grid gap-1.5">
+                      <Label>{tr('Tunjangan / Catatan Tambahan', 'Additional Benefits / Notes')}</Label>
+                      <Textarea
+                        rows={2}
+                        value={notes}
+                        onChange={(e) => {
+                          const v = e.target.value;
+                          setNotes(v);
+                          syncQuickPatch({ extraNotes: v.trim() || undefined });
+                        }}
+                        placeholder={tr('Opsional: tunjangan khusus atau catatan...', 'Optional: special allowances or notes...')}
+                      />
+                    </div>
+                  </>
+                ) : letterDoc ? (
+                  <OfferLetterEditor
+                    value={letterDoc}
+                    onChange={setLetterDoc}
+                    onReset={() => setLetterDoc(buildDefaultOfferLetter(buildOfferData(candidate)))}
+                    onSaveTemplate={handleSaveTemplate}
+                    savingTemplate={savingTemplate}
                   />
-                </div>
-
-                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                  <div className="grid gap-1.5">
-                    <Label>{tr('Gaji Bulanan (IDR) *', 'Monthly Salary (IDR) *')}</Label>
-                    <Input
-                      required
-                      type="number"
-                      min={0}
-                      step={100000}
-                      value={salary}
-                      onChange={(e) => setSalary(e.target.value)}
-                      placeholder="6000000"
-                      className="font-mono"
-                    />
-                  </div>
-                  <div className="grid gap-1.5">
-                    <Label>{tr('Tanggal Mulai Kerja *', 'Start Date *')}</Label>
-                    <DatePicker
-                      required
-                      value={startDate}
-                      onChange={setStartDate}
-                      placeholder={tr('Pilih tanggal mulai', 'Pick start date')}
-                    />
-                  </div>
-                </div>
-
-                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                  <div className="grid gap-1.5">
-                    <Label>{tr('Jam Kerja Resmi', 'Official Working Hours')}</Label>
-                    <Input value={workingHours} onChange={(e) => setWorkingHours(e.target.value)} />
-                  </div>
-                  <div className="grid gap-1.5">
-                    <Label>{tr('Berlaku Hingga', 'Offer Valid Until')}</Label>
-                    <DatePicker
-                      value={expiresAt}
-                      onChange={setExpiresAt}
-                      placeholder={tr('Pilih tanggal', 'Pick date')}
-                    />
-                  </div>
-                </div>
-
-                <div className="grid gap-1.5">
-                  <Label>{tr('Tunjangan / Catatan Tambahan', 'Additional Benefits / Notes')}</Label>
-                  <Textarea
-                    rows={2}
-                    value={notes}
-                    onChange={(e) => setNotes(e.target.value)}
-                    placeholder={tr('Opsional: tunjangan khusus atau catatan...', 'Optional: special allowances or notes...')}
-                  />
-                </div>
+                ) : null}
 
                 <div className="rounded-lg border border-border bg-muted/30 p-3.5 space-y-2.5">
                   <div className="flex items-center justify-between gap-2">
@@ -1071,12 +1276,10 @@ export const OfferLetterDialog: React.FC<OfferLetterDialogProps> = ({
                       variant="outline"
                       size="sm"
                       className="h-7 px-2.5 text-[11px]"
-                      onClick={() => {
-                        const doc = generateOfferPdf(candidate);
-                        window.open(doc.output('bloburl'), '_blank');
-                      }}
+                      disabled={previewing}
+                      onClick={handlePreview}
                     >
-                      <FileText size={11} />
+                      {previewing ? <Loader2 size={11} className="animate-spin" /> : <FileText size={11} />}
                       <span>{tr('Pratinjau PDF', 'Preview PDF')}</span>
                     </Button>
                   </div>

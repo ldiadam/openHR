@@ -1,11 +1,20 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { Copy, FileDown, FileText, Link2, Loader2, Mail, Send, UserCheck, UserPlus, X } from 'lucide-react';
+import { Copy, FileDown, FileText, Link2, Loader2, Mail, Save, Send, UserCheck, UserPlus, X } from 'lucide-react';
 import { toast } from 'sonner';
 import { API_BASE, apiFetch, getToken } from '@/api';
 import { useLanguage } from '@/context/LanguageContext';
 import { useCompany } from '@/context/CompanyContext';
 import { confirmAction } from '@/components/ui/confirm-dialog';
-import { buildOfferLetterPdf } from '@/utils/offerLetterPdf';
+import {
+  applyCandidateToTemplate,
+  buildDefaultOfferLetter,
+  extractTemplateDefaults,
+  OfferLetterData,
+  OfferLetterDoc,
+  renderOfferLetterPdf,
+  syncOfferLetterFields,
+} from '@/utils/offerLetterPdf';
+import { OfferLetterEditor } from './OfferLetterEditor';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
@@ -14,6 +23,8 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Switch } from '@/components/ui/switch';
+import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import { Textarea } from '@/components/ui/textarea';
 import {
   Dialog,
   DialogContent,
@@ -31,6 +42,21 @@ interface InviteFile {
   file_size: number;
 }
 
+interface InviteReviewDraft {
+  job_title?: string;
+  department_id?: string;
+  branch_id?: string;
+  employment_status?: string;
+  join_date?: string;
+  base_salary?: string;
+  working_hours?: string;
+  agreement_no?: string;
+  job_scope?: string;
+  extra_notes?: string;
+  save_letter?: boolean;
+  letter_doc?: OfferLetterDoc | null;
+}
+
 interface Invite {
   id: string;
   full_name: string;
@@ -44,6 +70,7 @@ interface Invite {
   link: string;
   expired: boolean;
   data: Record<string, string> | null;
+  review_draft?: InviteReviewDraft | null;
   files: InviteFile[];
   created_at: string;
 }
@@ -58,10 +85,12 @@ const today = () => new Date().toISOString().slice(0, 10);
 
 export const OnboardingInvitesSection: React.FC<Props> = ({ departments, branches, onConverted }) => {
   const { tr } = useLanguage();
-  const { company } = useCompany();
+  const { company, companyName, documentLogoUrl, hasCustomDocumentLogo } = useCompany();
   const [invites, setInvites] = useState<Invite[]>([]);
   const [loading, setLoading] = useState(true);
   const [showHistory, setShowHistory] = useState(false);
+  const [savedTemplate, setSavedTemplate] = useState<OfferLetterDoc | null>(null);
+  const [savingTemplate, setSavingTemplate] = useState(false);
 
   // create dialog
   const [createOpen, setCreateOpen] = useState(false);
@@ -74,6 +103,7 @@ export const OnboardingInvitesSection: React.FC<Props> = ({ departments, branche
 
   // review / convert dialog
   const [review, setReview] = useState<Invite | null>(null);
+  const [rTab, setRTab] = useState<'details' | 'letter'>('details');
   const [rTitle, setRTitle] = useState('');
   const [rDept, setRDept] = useState('__none__');
   const [rBranch, setRBranch] = useState('__none__');
@@ -81,6 +111,13 @@ export const OnboardingInvitesSection: React.FC<Props> = ({ departments, branche
   const [rJoin, setRJoin] = useState(today());
   const [rSalary, setRSalary] = useState('');
   const [rHours, setRHours] = useState('Monday to Friday: 08:30 to 17:30 hour');
+  const [rAgreementNo, setRAgreementNo] = useState('');
+  const [rScope, setRScope] = useState('');
+  const [rNotes, setRNotes] = useState('');
+  const [rSaveLetter, setRSaveLetter] = useState(true);
+  const [rLetterDoc, setRLetterDoc] = useState<OfferLetterDoc | null>(null);
+  const [savingDraft, setSavingDraft] = useState(false);
+  const [downloadingOffer, setDownloadingOffer] = useState(false);
   const [converting, setConverting] = useState(false);
 
   const load = useCallback(async () => {
@@ -171,14 +208,176 @@ export const OnboardingInvitesSection: React.FC<Props> = ({ departments, branche
     }
   };
 
+  const buildReviewOfferData = (inv: Invite, overrides?: Partial<OfferLetterData>): OfferLetterData => {
+    const data = inv.data || {};
+    const scopeLines =
+      overrides?.jobScope ??
+      rScope
+        .split(/\r?\n/)
+        .map((s) => s.replace(/^\s*(?:[-*•]+|\d+[.)])\s*/, '').trim())
+        .filter(Boolean);
+    return {
+      companyName: company?.name || companyName || 'Company',
+      logoUrl: documentLogoUrl || null,
+      hasCustomDocumentLogo,
+      agreementNo: (overrides?.agreementNo ?? rAgreementNo).trim() || 'OFF-001',
+      offerDate: today(),
+      candidateName: data.full_name || inv.full_name,
+      icNumber: data.ktp_number || data.passport_number || '',
+      address: data.address || '',
+      jobTitle: (overrides?.jobTitle ?? rTitle).trim() || inv.job_title || '',
+      startDate: overrides?.startDate ?? (rJoin || today()),
+      monthlySalary: overrides?.monthlySalary ?? (Number(rSalary || 0) || 0),
+      workingHours: (overrides?.workingHours ?? rHours).trim(),
+      jobScope: scopeLines,
+      extraNotes: (overrides?.extraNotes ?? rNotes).trim() || undefined,
+    };
+  };
+
+  const syncReviewLetter = (patch: Partial<OfferLetterData>) => {
+    if (!review) return;
+    const nextData = buildReviewOfferData(review, patch);
+    setRLetterDoc((prev) => (prev ? syncOfferLetterFields(prev, nextData) : buildDefaultOfferLetter(nextData)));
+  };
+
   const openReview = (inv: Invite) => {
+    const ym = new Date().toISOString().slice(2, 7).replace('-', '');
+    const draft = inv.review_draft || null;
+    const initAgreement = draft?.agreement_no || `OFF-${ym}-${String(Math.floor(Math.random() * 90) + 10)}`;
+    const initTitle = draft?.job_title ?? inv.job_title ?? '';
+    const initJoin = draft?.join_date || today();
+    const initHours = draft?.working_hours || 'Monday to Friday: 08:30 to 17:30 hour';
+    const initSalary = draft?.base_salary ?? '';
+    const initScope = draft?.job_scope ?? '';
+    const initNotes = draft?.extra_notes ?? '';
+
+    const baseData = buildReviewOfferData(inv, {
+      agreementNo: initAgreement,
+      jobTitle: initTitle,
+      startDate: initJoin,
+      monthlySalary: Number(initSalary || 0) || 0,
+      workingHours: initHours,
+      jobScope: initScope.split(/\r?\n/).map((s) => s.trim()).filter(Boolean),
+      extraNotes: initNotes.trim() || undefined,
+    });
+
     setReview(inv);
-    setRTitle(inv.job_title || '');
-    setRDept('__none__');
-    setRBranch('__none__');
-    setRStatus('probation');
-    setRJoin(today());
-    setRSalary('');
+    setRTab('details');
+    setRTitle(initTitle);
+    setRDept(draft?.department_id || '__none__');
+    setRBranch(draft?.branch_id || '__none__');
+    setRStatus(draft?.employment_status || 'probation');
+    setRJoin(initJoin);
+    setRSalary(initSalary);
+    setRAgreementNo(initAgreement);
+    setRSaveLetter(draft?.save_letter !== undefined ? Boolean(draft.save_letter) : true);
+
+    if (draft) {
+      setRHours(initHours);
+      setRScope(initScope);
+      setRNotes(initNotes);
+      if (draft.letter_doc) {
+        setRLetterDoc({
+          ...draft.letter_doc,
+          logoUrl: documentLogoUrl || draft.letter_doc.logoUrl || null,
+        });
+      } else {
+        setRLetterDoc(buildDefaultOfferLetter(baseData));
+      }
+      return;
+    }
+
+    const applyTpl = (tpl: OfferLetterDoc | null) => {
+      if (tpl) {
+        const defs = extractTemplateDefaults(tpl);
+        const effHours = defs.workingHours || initHours;
+        const effScope = defs.jobScopeText.split(/\r?\n/).map((s) => s.trim()).filter(Boolean);
+        const effNotes = defs.extraNotes || '';
+        setRHours(effHours);
+        setRScope(defs.jobScopeText);
+        setRNotes(effNotes);
+        setRLetterDoc(
+          applyCandidateToTemplate(tpl, {
+            ...baseData,
+            workingHours: effHours,
+            jobScope: effScope,
+            extraNotes: effNotes || undefined,
+          })
+        );
+      } else {
+        setRHours(initHours);
+        setRScope('');
+        setRNotes('');
+        setRLetterDoc(buildDefaultOfferLetter(baseData));
+      }
+    };
+
+    applyTpl(savedTemplate);
+
+    apiFetch('/recruitment/offer-letter-template')
+      .then((res: any) => {
+        const tpl = (res?.template || null) as OfferLetterDoc | null;
+        setSavedTemplate(tpl);
+        if (tpl) applyTpl(tpl);
+      })
+      .catch(() => {});
+  };
+
+  const handleSaveDraft = async () => {
+    if (!review) return;
+    setSavingDraft(true);
+    try {
+      const draft: InviteReviewDraft = {
+        job_title: rTitle.trim(),
+        department_id: rDept,
+        branch_id: rBranch,
+        employment_status: rStatus,
+        join_date: rJoin,
+        base_salary: rSalary,
+        working_hours: rHours,
+        agreement_no: rAgreementNo,
+        job_scope: rScope,
+        extra_notes: rNotes,
+        save_letter: rSaveLetter,
+        letter_doc: rLetterDoc,
+      };
+      await apiFetch(`/recruitment/invites/${review.id}/draft`, {
+        method: 'PUT',
+        body: JSON.stringify({ draft }),
+      });
+      setInvites((prev) =>
+        prev.map((item) =>
+          item.id === review.id
+            ? { ...item, job_title: rTitle.trim() || item.job_title, review_draft: draft }
+            : item
+        )
+      );
+      setReview((prev) =>
+        prev ? { ...prev, job_title: rTitle.trim() || prev.job_title, review_draft: draft } : prev
+      );
+      toast.success(tr('Perubahan disimpan untuk kandidat ini.', 'Changes saved for this new hire.'));
+    } catch (err: any) {
+      toast.error(err.message || tr('Gagal menyimpan perubahan.', 'Failed to save changes.'));
+    } finally {
+      setSavingDraft(false);
+    }
+  };
+
+  const handleSaveTemplate = async () => {
+    if (!rLetterDoc) return;
+    setSavingTemplate(true);
+    try {
+      const res = await apiFetch('/recruitment/offer-letter-template', {
+        method: 'PUT',
+        body: JSON.stringify({ template: rLetterDoc }),
+      });
+      setSavedTemplate(res.template || rLetterDoc);
+      toast.success(tr('Template Offer Letter disimpan untuk karyawan baru berikutnya.', 'Offer Letter template saved for future hires.'));
+    } catch (err: any) {
+      toast.error(err.message || tr('Gagal menyimpan template.', 'Failed to save template.'));
+    } finally {
+      setSavingTemplate(false);
+    }
   };
 
   const openFile = async (inv: Invite, f: InviteFile) => {
@@ -194,31 +393,25 @@ export const OnboardingInvitesSection: React.FC<Props> = ({ departments, branche
     }
   };
 
-  const downloadOfferLetter = () => {
+  const downloadOfferLetter = async () => {
     if (!review?.data) return;
-    const d = review.data;
-    const ym = new Date().toISOString().slice(2, 7).replace('-', '');
-    const doc = buildOfferLetterPdf({
-      companyName: company?.name || 'Company',
-      agreementNo: `OFF-${ym}-${String(Math.floor(Math.random() * 90) + 10)}`,
-      offerDate: today(),
-      candidateName: d.full_name || review.full_name,
-      icNumber: d.ktp_number || d.passport_number || '',
-      address: d.address || '',
-      jobTitle: rTitle.trim() || review.job_title || '',
-      startDate: rJoin || today(),
-      monthlySalary: Number(rSalary || 0) || 0,
-      workingHours: rHours.trim(),
-      jobScope: [],
-    });
-    doc.save(`Offer_Letter_${String(review.full_name).replace(/\s+/g, '_')}.pdf`);
+    setDownloadingOffer(true);
+    try {
+      const letter = rLetterDoc || buildDefaultOfferLetter(buildReviewOfferData(review));
+      const doc = await renderOfferLetterPdf(letter);
+      doc.save(`Offer_Letter_${String(review.full_name).replace(/\s+/g, '_')}.pdf`);
+    } catch (err: any) {
+      toast.error(err.message || tr('Gagal membuat PDF Offer Letter.', 'Failed to generate Offer Letter PDF.'));
+    } finally {
+      setDownloadingOffer(false);
+    }
   };
 
   const handleConvert = async () => {
     if (!review) return;
     setConverting(true);
     try {
-      await apiFetch(`/recruitment/invites/${review.id}/convert`, {
+      const res = await apiFetch(`/recruitment/invites/${review.id}/convert`, {
         method: 'POST',
         body: JSON.stringify({
           job_title: rTitle.trim(),
@@ -229,7 +422,36 @@ export const OnboardingInvitesSection: React.FC<Props> = ({ departments, branche
           base_salary: Number(rSalary || 0) || 0,
         }),
       });
-      toast.success(tr('Karyawan dibuat & checklist onboarding dimulai.', 'Employee created & onboarding checklist started.'));
+
+      let letterSaved = false;
+      if (rSaveLetter && res.employee_id) {
+        try {
+          const letter = rLetterDoc || buildDefaultOfferLetter(buildReviewOfferData(review));
+          const doc = await renderOfferLetterPdf(letter);
+          const pdfBlob = doc.output('blob');
+          const safeName = `Offer_Letter_${String(review.full_name || 'Employee').replace(/\s+/g, '_')}.pdf`;
+          const fd = new FormData();
+          fd.append('file', new File([pdfBlob], safeName, { type: 'application/pdf' }));
+          const token = getToken();
+          const upRes = await fetch(`${API_BASE}/recruitment/hires/${res.employee_id}/offer-letter`, {
+            method: 'POST',
+            headers: token ? { Authorization: `Bearer ${token}` } : {},
+            body: fd,
+          });
+          letterSaved = upRes.ok;
+        } catch {
+          // Non-fatal: employee was already created
+        }
+      }
+
+      toast.success(
+        letterSaved
+          ? tr(
+              'Karyawan dibuat, Offer Letter disimpan ke dokumen karyawan & onboarding dimulai.',
+              'Employee created, Offer Letter saved to employee documents & onboarding started.'
+            )
+          : tr('Karyawan dibuat & checklist onboarding dimulai.', 'Employee created & onboarding checklist started.')
+      );
       setReview(null);
       await load();
       onConverted();
@@ -405,111 +627,224 @@ export const OnboardingInvitesSection: React.FC<Props> = ({ departments, branche
                 </DialogDescription>
               </DialogHeader>
 
-              <div className="grid grid-cols-2 gap-x-4 gap-y-3 px-6 sm:grid-cols-3">
-                {detail(tr('Nama Lengkap', 'Full Name'), d.full_name)}
-                {detail(tr('Kewarganegaraan', 'Nationality'), d.nationality)}
-                {detail(d.passport_number ? tr('No. Paspor', 'Passport No.') : tr('No. KTP', 'KTP No.'), d.ktp_number || d.passport_number)}
-                {detail('NPWP', d.npwp_number)}
-                {detail(tr('Tanggal Lahir', 'Date of Birth'), d.date_of_birth)}
-                {detail(tr('Tempat Lahir', 'Place of Birth'), d.place_of_birth)}
-                {detail(tr('Jenis Kelamin', 'Gender'), d.gender)}
-                {detail(tr('Status Pernikahan', 'Marital Status'), d.marital_status)}
-                {detail(tr('Tanggungan', 'Dependents'), d.dependents)}
-                {detail(tr('Telepon', 'Phone'), d.phone)}
-                {detail('Email', d.personal_email)}
-                {detail(tr('Bank', 'Bank'), [d.bank_name, d.bank_account_number].filter(Boolean).join(' · '))}
-                {detail(tr('Pemilik Rekening', 'Account Holder'), d.bank_account_holder)}
-                <div className="col-span-2 sm:col-span-3">{detail(tr('Alamat', 'Address'), d.address)}</div>
+              <div className="px-6">
+                <Tabs value={rTab} onValueChange={(v) => setRTab(v as 'details' | 'letter')}>
+                  <TabsList className="grid w-full grid-cols-2">
+                    <TabsTrigger value="details" className="text-xs">
+                      {tr('Data & Penempatan', 'Details & Employment')}
+                    </TabsTrigger>
+                    <TabsTrigger value="letter" className="text-xs">
+                      {tr('Sesuaikan Offer Letter', 'Customize Offer Letter')}
+                    </TabsTrigger>
+                  </TabsList>
+                </Tabs>
               </div>
 
-              {review.files.length > 0 && (
-                <div className="flex flex-wrap gap-2 px-6">
-                  {review.files.map((f) => (
-                    <button
-                      key={f.id}
-                      type="button"
-                      onClick={() => openFile(review, f)}
-                      className="inline-flex items-center gap-1.5 rounded-md border border-border bg-muted/30 px-2.5 py-1 text-xs hover:bg-muted"
-                    >
-                      <FileText size={12} />
-                      <span className="uppercase text-muted-foreground">{f.doc_type}</span>
-                      <span className="max-w-[140px] truncate">{f.file_name}</span>
-                    </button>
-                  ))}
+              {rTab === 'details' ? (
+                <>
+                  <div className="grid grid-cols-2 gap-x-4 gap-y-3 px-6 sm:grid-cols-3">
+                    {detail(tr('Nama Lengkap', 'Full Name'), d.full_name)}
+                    {detail(tr('Kewarganegaraan', 'Nationality'), d.nationality)}
+                    {detail(d.passport_number ? tr('No. Paspor', 'Passport No.') : tr('No. KTP', 'KTP No.'), d.ktp_number || d.passport_number)}
+                    {detail('NPWP', d.npwp_number)}
+                    {detail(tr('Tanggal Lahir', 'Date of Birth'), d.date_of_birth)}
+                    {detail(tr('Tempat Lahir', 'Place of Birth'), d.place_of_birth)}
+                    {detail(tr('Jenis Kelamin', 'Gender'), d.gender)}
+                    {detail(tr('Status Pernikahan', 'Marital Status'), d.marital_status)}
+                    {detail(tr('Tanggungan', 'Dependents'), d.dependents)}
+                    {detail(tr('Telepon', 'Phone'), d.phone)}
+                    {detail('Email', d.personal_email)}
+                    {detail(tr('Bank', 'Bank'), [d.bank_name, d.bank_account_number].filter(Boolean).join(' · '))}
+                    {detail(tr('Pemilik Rekening', 'Account Holder'), d.bank_account_holder)}
+                    <div className="col-span-2 sm:col-span-3">{detail(tr('Alamat', 'Address'), d.address)}</div>
+                  </div>
+
+                  {review.files.length > 0 && (
+                    <div className="flex flex-wrap gap-2 px-6">
+                      {review.files.map((f) => (
+                        <button
+                          key={f.id}
+                          type="button"
+                          onClick={() => openFile(review, f)}
+                          className="inline-flex items-center gap-1.5 rounded-md border border-border bg-muted/30 px-2.5 py-1 text-xs hover:bg-muted"
+                        >
+                          <FileText size={12} />
+                          <span className="uppercase text-muted-foreground">{f.doc_type}</span>
+                          <span className="max-w-[140px] truncate">{f.file_name}</span>
+                        </button>
+                      ))}
+                    </div>
+                  )}
+
+                  <div className="space-y-3 border-t border-border px-6 pt-4">
+                    <p className="text-xs font-semibold text-foreground">{tr('Detail Pekerjaan & Surat Penawaran', 'Employment Details & Offer Letter')}</p>
+                    <div className="grid gap-3 sm:grid-cols-2">
+                      <div className="space-y-1.5">
+                        <Label>{tr('Posisi', 'Position')} *</Label>
+                        <Input
+                          value={rTitle}
+                          onChange={(e) => {
+                            const v = e.target.value;
+                            setRTitle(v);
+                            syncReviewLetter({ jobTitle: v });
+                          }}
+                        />
+                      </div>
+                      <div className="space-y-1.5">
+                        <Label>{tr('Status Kepegawaian', 'Employment Status')}</Label>
+                        <Select value={rStatus} onValueChange={setRStatus}>
+                          <SelectTrigger>
+                            <SelectValue />
+                          </SelectTrigger>
+                          <SelectContent>
+                            <SelectItem value="probation">Probation</SelectItem>
+                            <SelectItem value="PKWT">PKWT</SelectItem>
+                            <SelectItem value="PKWTT">PKWTT</SelectItem>
+                            <SelectItem value="intern">{tr('Magang', 'Intern')}</SelectItem>
+                          </SelectContent>
+                        </Select>
+                      </div>
+                      <div className="space-y-1.5">
+                        <Label>{tr('Departemen', 'Department')}</Label>
+                        <Select value={rDept} onValueChange={setRDept}>
+                          <SelectTrigger>
+                            <SelectValue />
+                          </SelectTrigger>
+                          <SelectContent>
+                            <SelectItem value="__none__">{tr('Default', 'Default')}</SelectItem>
+                            {departments.map((x) => (
+                              <SelectItem key={x.id} value={x.id}>
+                                {x.name}
+                              </SelectItem>
+                            ))}
+                          </SelectContent>
+                        </Select>
+                      </div>
+                      <div className="space-y-1.5">
+                        <Label>{tr('Cabang', 'Branch')}</Label>
+                        <Select value={rBranch} onValueChange={setRBranch}>
+                          <SelectTrigger>
+                            <SelectValue />
+                          </SelectTrigger>
+                          <SelectContent>
+                            <SelectItem value="__none__">{tr('Default', 'Default')}</SelectItem>
+                            {branches.map((x) => (
+                              <SelectItem key={x.id} value={x.id}>
+                                {x.name}
+                              </SelectItem>
+                            ))}
+                          </SelectContent>
+                        </Select>
+                      </div>
+                      <div className="space-y-1.5">
+                        <Label>{tr('Tanggal Mulai', 'Start Date')}</Label>
+                        <DatePicker
+                          value={rJoin}
+                          onChange={(v) => {
+                            setRJoin(v);
+                            syncReviewLetter({ startDate: v });
+                          }}
+                          placeholder={tr('Pilih tanggal', 'Pick date')}
+                        />
+                      </div>
+                      <div className="space-y-1.5">
+                        <Label>{tr('Gaji Pokok / bulan (Rp)', 'Monthly Base Salary (IDR)')}</Label>
+                        <Input
+                          type="number"
+                          min={0}
+                          value={rSalary}
+                          onChange={(e) => {
+                            const v = e.target.value;
+                            setRSalary(v);
+                            syncReviewLetter({ monthlySalary: Number(v || 0) || 0 });
+                          }}
+                        />
+                      </div>
+                      <div className="space-y-1.5">
+                        <Label>{tr('No. Perjanjian (Surat)', 'Agreement No. (Letter)')}</Label>
+                        <Input
+                          value={rAgreementNo}
+                          onChange={(e) => {
+                            const v = e.target.value;
+                            setRAgreementNo(v);
+                            syncReviewLetter({ agreementNo: v });
+                          }}
+                          className="font-mono"
+                        />
+                      </div>
+                      <div className="space-y-1.5">
+                        <Label>{tr('Jam Kerja Resmi', 'Official Working Hours')}</Label>
+                        <Input
+                          value={rHours}
+                          onChange={(e) => {
+                            const v = e.target.value;
+                            setRHours(v);
+                            syncReviewLetter({ workingHours: v });
+                          }}
+                        />
+                      </div>
+                      <div className="space-y-1.5 sm:col-span-2">
+                        <Label>{tr('Tanggung Jawab Pekerjaan (satu per baris)', 'Job Responsibilities (one per line)')}</Label>
+                        <Textarea
+                          rows={2}
+                          value={rScope}
+                          onChange={(e) => {
+                            const v = e.target.value;
+                            setRScope(v);
+                            syncReviewLetter({
+                              jobScope: v
+                                .split(/\r?\n/)
+                                .map((s) => s.replace(/^\s*(?:[-*•]+|\d+[.)])\s*/, '').trim())
+                                .filter(Boolean),
+                            });
+                          }}
+                          placeholder={tr('Kosongkan untuk standar posisi, atau isi satu per baris...', 'Leave blank for default role scope, or enter one per line...')}
+                        />
+                      </div>
+                      <div className="space-y-1.5 sm:col-span-2">
+                        <Label>{tr('Ketentuan / Tunjangan Tambahan', 'Additional Terms / Benefits')}</Label>
+                        <Textarea
+                          rows={2}
+                          value={rNotes}
+                          onChange={(e) => {
+                            const v = e.target.value;
+                            setRNotes(v);
+                            syncReviewLetter({ extraNotes: v.trim() || undefined });
+                          }}
+                          placeholder={tr('Opsional: tunjangan, bonus, atau ketentuan khusus...', 'Optional: allowances, bonus, or special terms...')}
+                        />
+                      </div>
+                    </div>
+
+                    <div className="flex items-center justify-between rounded-lg border border-border bg-muted/30 px-3 py-2">
+                      <Label htmlFor="save-offer-to-emp" className="cursor-pointer text-xs font-normal text-foreground">
+                        {tr('Simpan Offer Letter PDF ke dokumen karyawan', 'Save Offer Letter PDF to employee documents')}
+                      </Label>
+                      <Switch id="save-offer-to-emp" checked={rSaveLetter} onCheckedChange={setRSaveLetter} />
+                    </div>
+                  </div>
+                </>
+              ) : (
+                <div className="px-6">
+                  {rLetterDoc && (
+                    <OfferLetterEditor
+                      value={rLetterDoc}
+                      onChange={setRLetterDoc}
+                      onReset={() => setRLetterDoc(buildDefaultOfferLetter(buildReviewOfferData(review)))}
+                      onSaveTemplate={handleSaveTemplate}
+                      savingTemplate={savingTemplate}
+                    />
+                  )}
                 </div>
               )}
 
-              <div className="space-y-3 border-t border-border px-6 pt-4">
-                <p className="text-xs font-semibold text-foreground">{tr('Detail Pekerjaan', 'Employment Details')}</p>
-                <div className="grid gap-3 sm:grid-cols-2">
-                  <div className="space-y-1.5">
-                    <Label>{tr('Posisi', 'Position')} *</Label>
-                    <Input value={rTitle} onChange={(e) => setRTitle(e.target.value)} />
-                  </div>
-                  <div className="space-y-1.5">
-                    <Label>{tr('Status Kepegawaian', 'Employment Status')}</Label>
-                    <Select value={rStatus} onValueChange={setRStatus}>
-                      <SelectTrigger>
-                        <SelectValue />
-                      </SelectTrigger>
-                      <SelectContent>
-                        <SelectItem value="probation">Probation</SelectItem>
-                        <SelectItem value="PKWT">PKWT</SelectItem>
-                        <SelectItem value="PKWTT">PKWTT</SelectItem>
-                        <SelectItem value="intern">{tr('Magang', 'Intern')}</SelectItem>
-                      </SelectContent>
-                    </Select>
-                  </div>
-                  <div className="space-y-1.5">
-                    <Label>{tr('Departemen', 'Department')}</Label>
-                    <Select value={rDept} onValueChange={setRDept}>
-                      <SelectTrigger>
-                        <SelectValue />
-                      </SelectTrigger>
-                      <SelectContent>
-                        <SelectItem value="__none__">{tr('Default', 'Default')}</SelectItem>
-                        {departments.map((x) => (
-                          <SelectItem key={x.id} value={x.id}>
-                            {x.name}
-                          </SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
-                  </div>
-                  <div className="space-y-1.5">
-                    <Label>{tr('Cabang', 'Branch')}</Label>
-                    <Select value={rBranch} onValueChange={setRBranch}>
-                      <SelectTrigger>
-                        <SelectValue />
-                      </SelectTrigger>
-                      <SelectContent>
-                        <SelectItem value="__none__">{tr('Default', 'Default')}</SelectItem>
-                        {branches.map((x) => (
-                          <SelectItem key={x.id} value={x.id}>
-                            {x.name}
-                          </SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
-                  </div>
-                  <div className="space-y-1.5">
-                    <Label>{tr('Tanggal Mulai', 'Start Date')}</Label>
-                    <DatePicker value={rJoin} onChange={setRJoin} placeholder={tr('Pilih tanggal', 'Pick date')} />
-                  </div>
-                  <div className="space-y-1.5">
-                    <Label>{tr('Gaji Pokok / bulan (Rp)', 'Monthly Base Salary (IDR)')}</Label>
-                    <Input type="number" min={0} value={rSalary} onChange={(e) => setRSalary(e.target.value)} />
-                  </div>
-                  <div className="space-y-1.5 sm:col-span-2">
-                    <Label>{tr('Jam Kerja Resmi (untuk surat kontrak)', 'Official Working Hours (for contract)')}</Label>
-                    <Input value={rHours} onChange={(e) => setRHours(e.target.value)} />
-                  </div>
-                </div>
-              </div>
-
               <DialogFooter className="px-6 pb-6">
-                <Button type="button" variant="outline" onClick={downloadOfferLetter} disabled={!rTitle.trim()}>
-                  <FileDown size={14} />
+                <Button type="button" variant="outline" onClick={handleSaveDraft} disabled={savingDraft || converting}>
+                  {savingDraft ? <Loader2 size={14} className="animate-spin" /> : <Save size={14} />}
+                  <span>{tr('Simpan', 'Save')}</span>
+                </Button>
+                <Button type="button" variant="outline" onClick={downloadOfferLetter} disabled={!rTitle.trim() || downloadingOffer}>
+                  {downloadingOffer ? <Loader2 size={14} className="animate-spin" /> : <FileDown size={14} />}
                   <span>{tr('Unduh Offer Letter (PDF)', 'Download Offer Letter (PDF)')}</span>
                 </Button>
                 <Button type="button" onClick={handleConvert} disabled={converting || !rTitle.trim()}>

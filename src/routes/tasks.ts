@@ -8,6 +8,7 @@ import { sendEmailInBackground } from '../services/smtp';
 import { getPendingTmsReminders, runTmsReminders } from '../services/tms-reminders';
 import {
   ActorLevelContext,
+  canAssignOnBehalf,
   canAssignTaskToRank,
   canForceCloseTask,
   canViewAllTasks,
@@ -71,7 +72,7 @@ function canAccessTask(task: any, user: AuthContext['user'], actorCtx?: ActorLev
   if (actorCtx ? canViewAllTasks(actorCtx) : (user.role === 'owner_admin' || user.role === 'manager')) return true;
   const empId = user.employeeId;
   if (!empId) return false;
-  if (task.assignor_id === empId || task.assignee_id === empId) return true;
+  if (task.assignor_id === empId || task.assignee_id === empId || task.created_by_id === empId) return true;
   const watchers = parseJsonSafe<string[]>(task.watchers_json, []);
   return watchers.includes(empId);
 }
@@ -127,15 +128,35 @@ taskRoutes.post('/reminders/run', async (c) => {
   return c.json(result);
 });
 
+function isUpperForOnBehalf(
+  actorCtx: ActorLevelContext,
+  target: { id: string; level_rank?: number | null; user_role?: string | null }
+): boolean {
+  if (actorCtx.employeeId && target.id === actorCtx.employeeId) return false;
+  const targetRank = target.level_rank !== null && target.level_rank !== undefined ? Number(target.level_rank) : 0;
+  if (actorCtx.level) {
+    const myRank = actorCtx.level.rank;
+    // Strictly higher level rank, or an owner_admin who hasn't been assigned a lower rank
+    if (targetRank > myRank) return true;
+    return target.user_role === 'owner_admin' && (target.level_rank === null || target.level_rank === undefined);
+  }
+  // Actor has no custom level: only allow uppers with owner_admin/manager role or a configured level rank
+  return target.user_role === 'owner_admin' || target.user_role === 'manager' || targetRank > 0;
+}
+
 // 1. Metadata for Task creation & filters (employees + configured reference fields)
 taskRoutes.get('/meta', async (c) => {
-  const [employeesRes, company, nextReferenceNo] = await Promise.all([
+  const user = c.get('user');
+  const [employeesRes, company, nextReferenceNo, actorCtx] = await Promise.all([
     c.env.DB.prepare(
       `SELECT e.id, e.nik, e.full_name,
               (SELECT u.email FROM users u WHERE u.employee_id = e.id LIMIT 1) AS email,
-              e.job_title, e.department_id, d.name AS department_name
+              (SELECT u.role FROM users u WHERE u.employee_id = e.id LIMIT 1) AS user_role,
+              e.job_title, e.department_id, d.name AS department_name,
+              l.rank AS level_rank, l.name AS level_name
        FROM employees e
        LEFT JOIN departments d ON d.id = e.department_id
+       LEFT JOIN employee_levels l ON e.level_id = l.id
        WHERE e.lifecycle_status NOT IN ('resigned', 'terminated')
        ORDER BY e.full_name ASC`
     ).all<any>(),
@@ -143,15 +164,24 @@ taskRoutes.get('/meta', async (c) => {
       .first<any>()
       .catch(() => null),
     nextTaskReferenceNo(c.env.DB),
+    getEmployeeLevelContext(c.env.DB, user),
   ]);
+
+  const employees = employeesRes.results || [];
+  const allowOnBehalf = canAssignOnBehalf(actorCtx);
+  const onBehalfOptions = allowOnBehalf
+    ? employees.filter((e: any) => isUpperForOnBehalf(actorCtx, e)).map((e: any) => e.id)
+    : [];
 
   const modules = parseModulesConfig(company?.modules_json);
   return c.json({
     companyName: company?.name || 'Company',
     nextReferenceNo,
-    employees: employeesRes.results || [],
+    employees,
     referencePreset: modules.task_reference_preset,
     referenceFields: modules.task_reference_fields,
+    canAssignOnBehalf: allowOnBehalf && onBehalfOptions.length > 0,
+    onBehalfEmployeeIds: onBehalfOptions,
   });
 });
 
@@ -168,6 +198,7 @@ taskRoutes.get('/', async (c) => {
     `SELECT t.*,
             asor.full_name AS assignor_name, asor.nik AS assignor_nik, d_asor.name AS assignor_department,
             asee.full_name AS assignee_name, asee.nik AS assignee_nik, d_asee.name AS assignee_department,
+            cr.full_name AS created_by_name,
             comp.full_name AS completed_by_name,
             appr.full_name AS approved_by_name,
             (SELECT COUNT(*) FROM task_attachments ta WHERE ta.task_id = t.id) AS attachment_count
@@ -176,6 +207,7 @@ taskRoutes.get('/', async (c) => {
      LEFT JOIN departments d_asor ON d_asor.id = asor.department_id
      LEFT JOIN employees asee ON asee.id = t.assignee_id
      LEFT JOIN departments d_asee ON d_asee.id = asee.department_id
+     LEFT JOIN employees cr ON cr.id = t.created_by_id
      LEFT JOIN employees comp ON comp.id = t.completed_by
      LEFT JOIN employees appr ON appr.id = t.approved_by
      ORDER BY t.created_at DESC`
@@ -194,14 +226,15 @@ taskRoutes.get('/', async (c) => {
   const nowIso = new Date().toISOString().slice(0, 16).replace('T', ' ');
   const isClosed = (s: string) => s === 'approved' || s === 'rejected';
 
+  const canApproveRow = (t: any) =>
+    t.status === 'pending_approval' &&
+    (t.assignor_id === empId || user.role === 'owner_admin' || user.role === 'manager') &&
+    (t.assignee_id !== empId || user.role === 'owner_admin');
+
   const counts = {
     inbox: allAccessible.filter((t: any) => t.assignee_id === empId && !isClosed(t.status) && t.status !== 'pending_approval').length,
-    assigned: allAccessible.filter((t: any) => t.assignor_id === empId && !isClosed(t.status)).length,
-    approvals: allAccessible.filter(
-      (t: any) =>
-        t.status === 'pending_approval' &&
-        (t.assignor_id === empId || user.role === 'owner_admin' || user.role === 'manager')
-    ).length,
+    assigned: allAccessible.filter((t: any) => (t.assignor_id === empId || t.created_by_id === empId) && !isClosed(t.status)).length,
+    approvals: allAccessible.filter(canApproveRow).length,
     results: allAccessible.filter((t: any) => isClosed(t.status)).length,
     overdue: allAccessible.filter((t: any) => !isClosed(t.status) && t.due_at && t.due_at < nowIso).length,
     total: allAccessible.length,
@@ -211,13 +244,9 @@ taskRoutes.get('/', async (c) => {
   if (tab === 'inbox') {
     filtered = filtered.filter((t: any) => t.assignee_id === empId && !isClosed(t.status));
   } else if (tab === 'assigned') {
-    filtered = filtered.filter((t: any) => t.assignor_id === empId && !isClosed(t.status));
+    filtered = filtered.filter((t: any) => (t.assignor_id === empId || t.created_by_id === empId) && !isClosed(t.status));
   } else if (tab === 'approvals') {
-    filtered = filtered.filter(
-      (t: any) =>
-        t.status === 'pending_approval' &&
-        (t.assignor_id === empId || user.role === 'owner_admin' || user.role === 'manager')
-    );
+    filtered = filtered.filter(canApproveRow);
   } else if (tab === 'results') {
     filtered = filtered.filter((t: any) => isClosed(t.status));
   }
@@ -240,6 +269,7 @@ taskRoutes.get('/', async (c) => {
         String(t.description || '').toLowerCase().includes(search) ||
         String(t.assignee_name || '').toLowerCase().includes(search) ||
         String(t.assignor_name || '').toLowerCase().includes(search) ||
+        String(t.created_by_name || '').toLowerCase().includes(search) ||
         metaText.includes(search)
       );
     });
@@ -283,8 +313,46 @@ taskRoutes.post('/', async (c) => {
     .bind(assigneeId)
     .first<any>();
   if (!assignee) return c.json({ error: 'Karyawan penerima tugas tidak ditemukan.' }, 404);
-  if (actorCtx.level && !canAssignTaskToRank(actorCtx, assignee.level_rank)) {
-    return c.json({ error: 'Level Anda tidak memiliki izin menugaskan ke level karyawan ini.' }, 403);
+
+  const onBehalfOfId = String(body.on_behalf_of_id || '').trim();
+  let effectiveAssignorId = actor.id;
+  let onBehalfOf: { id: string; full_name: string; level_rank: number | null } | null = null;
+
+  if (onBehalfOfId && onBehalfOfId !== actor.id) {
+    if (!canAssignOnBehalf(actorCtx)) {
+      return c.json({ error: 'Level Anda tidak memiliki izin menugaskan tugas atas nama orang lain.' }, 403);
+    }
+    const upper = await c.env.DB.prepare(
+      `SELECT e.id, e.full_name, l.rank AS level_rank,
+              (SELECT u.role FROM users u WHERE u.employee_id = e.id LIMIT 1) AS user_role
+       FROM employees e
+       LEFT JOIN employee_levels l ON e.level_id = l.id
+       WHERE e.id = ?`
+    )
+      .bind(onBehalfOfId)
+      .first<any>();
+    if (!upper) return c.json({ error: 'Atasan / pemberi tugas tidak ditemukan.' }, 404);
+    if (!isUpperForOnBehalf(actorCtx, upper)) {
+      return c.json({ error: 'Hanya dapat menugaskan atas nama karyawan dengan level lebih tinggi.' }, 403);
+    }
+    onBehalfOf = {
+      id: upper.id,
+      full_name: upper.full_name,
+      level_rank: upper.level_rank !== null && upper.level_rank !== undefined ? Number(upper.level_rank) : null,
+    };
+    effectiveAssignorId = upper.id;
+
+    // When assigning on behalf of an upper: allow self-assignment or anyone at/below the upper's rank
+    const isSelfAssign = assignee.id === actor.id;
+    const upperRank = onBehalfOf.level_rank;
+    const targetRank = assignee.level_rank !== null && assignee.level_rank !== undefined ? Number(assignee.level_rank) : 0;
+    if (user.role !== 'owner_admin' && !isSelfAssign && upperRank !== null && targetRank > upperRank) {
+      return c.json({ error: 'Tidak dapat menugaskan ke level yang lebih tinggi dari pemberi tugas.' }, 403);
+    }
+  } else {
+    if (actorCtx.level && !canAssignTaskToRank(actorCtx, assignee.level_rank)) {
+      return c.json({ error: 'Level Anda tidak memiliki izin menugaskan ke level karyawan ini.' }, 403);
+    }
   }
 
   const watchers: string[] = Array.isArray(body.watchers)
@@ -303,9 +371,9 @@ taskRoutes.post('/', async (c) => {
   await c.env.DB.prepare(
     `INSERT INTO tasks (
       id, reference_no, title, description, category, router, priority, status,
-      assignor_id, assignee_id, watchers_json, reference_meta_json, due_at,
+      assignor_id, created_by_id, assignee_id, watchers_json, reference_meta_json, due_at,
       reminder_minutes, alert1_minutes, alert2_minutes, warning_minutes, remarks
-    ) VALUES (?, ?, ?, ?, ?, ?, ?, 'open', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+    ) VALUES (?, ?, ?, ?, ?, ?, ?, 'open', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
   )
     .bind(
       id,
@@ -315,6 +383,7 @@ taskRoutes.post('/', async (c) => {
       category,
       router,
       priority,
+      effectiveAssignorId,
       actor.id,
       assigneeId,
       JSON.stringify(watchers),
@@ -328,14 +397,24 @@ taskRoutes.post('/', async (c) => {
     )
     .run();
 
+  const assignorLabel = onBehalfOf ? `${actor.full_name} (on behalf of ${onBehalfOf.full_name})` : actor.full_name;
+
   await logActivity(c.env.DB, {
     taskId: id,
     actorId: actor.id,
     actorName: actor.full_name,
     actionType: 'created',
     statusAfter: 'open',
-    note: description || title,
-    meta: { assignee_id: assigneeId, assignee_name: assignee.full_name, due_at: dueAt, priority, category },
+    note: onBehalfOf ? `[On behalf of ${onBehalfOf.full_name}] ${description || title}` : description || title,
+    meta: {
+      assignee_id: assigneeId,
+      assignee_name: assignee.full_name,
+      on_behalf_of_id: onBehalfOf?.id || null,
+      on_behalf_of_name: onBehalfOf?.full_name || null,
+      due_at: dueAt,
+      priority,
+      category,
+    },
   });
 
   if (assignee.email) {
@@ -343,9 +422,9 @@ taskRoutes.post('/', async (c) => {
       to: assignee.email,
       type: 'general',
       subject: `[${referenceNo}] New Task Assigned: ${title}`,
-      text: `Hi ${assignee.full_name}, ${actor.full_name} assigned you task ${referenceNo}: ${title} (Due: ${dueAt}).`,
+      text: `Hi ${assignee.full_name}, ${assignorLabel} assigned you task ${referenceNo}: ${title} (Due: ${dueAt}).`,
       html: `<p>Hi <strong>${assignee.full_name}</strong>,</p>
-               <p><strong>${actor.full_name}</strong> assigned you a new task:</p>
+               <p><strong>${assignorLabel}</strong> assigned you a new task:</p>
                <ul>
                  <li><strong>Reference:</strong> ${referenceNo}</li>
                  <li><strong>Task:</strong> ${title}</li>
@@ -368,6 +447,7 @@ taskRoutes.get('/:id', async (c) => {
     `SELECT t.*,
             asor.full_name AS assignor_name, asor.nik AS assignor_nik, d_asor.name AS assignor_department,
             asee.full_name AS assignee_name, asee.nik AS assignee_nik, d_asee.name AS assignee_department,
+            cr.full_name AS created_by_name,
             comp.full_name AS completed_by_name,
             appr.full_name AS approved_by_name
      FROM tasks t
@@ -375,6 +455,7 @@ taskRoutes.get('/:id', async (c) => {
      LEFT JOIN departments d_asor ON d_asor.id = asor.department_id
      LEFT JOIN employees asee ON asee.id = t.assignee_id
      LEFT JOIN departments d_asee ON d_asee.id = asee.department_id
+     LEFT JOIN employees cr ON cr.id = t.created_by_id
      LEFT JOIN employees comp ON comp.id = t.completed_by
      LEFT JOIN employees appr ON appr.id = t.approved_by
      WHERE t.id = ? OR REPLACE(t.reference_no, ' ', '-') = ?`
@@ -662,7 +743,11 @@ taskRoutes.post('/:id/close', async (c) => {
   const actor = await resolveActorEmployee(c.env.DB, user);
   const actorCtx = await getEmployeeLevelContext(c.env.DB, user);
   const completedAt = new Date().toISOString();
-  const autoApprove = hasLevelBypassOnly(actorCtx, 'bypass_task_approval') || canForceCloseTask(actorCtx);
+  const isOnBehalfTask = Boolean(task.created_by_id && task.created_by_id !== task.assignor_id);
+  const isSelfAssignee = Boolean(user.employeeId && task.assignee_id === user.employeeId);
+  const autoApprove =
+    (!isOnBehalfTask || !isSelfAssignee || user.role === 'owner_admin') &&
+    (hasLevelBypassOnly(actorCtx, 'bypass_task_approval') || canForceCloseTask(actorCtx));
 
   if (autoApprove) {
     await c.env.DB.prepare(
@@ -731,8 +816,9 @@ taskRoutes.post('/:id/approve', async (c) => {
   if (!task) return c.json({ error: 'Tugas tidak ditemukan.' }, 404);
 
   const isAssignor = Boolean(user.employeeId && task.assignor_id === user.employeeId);
-  if (!isAssignor && user.role !== 'owner_admin' && user.role !== 'manager') {
-    return c.json({ error: 'Hanya pembuat tugas atau manajer/admin yang dapat menyetujui.' }, 403);
+  const isSelfAssignee = Boolean(user.employeeId && task.assignee_id === user.employeeId);
+  if ((!isAssignor && user.role !== 'owner_admin' && user.role !== 'manager') || (isSelfAssignee && user.role !== 'owner_admin')) {
+    return c.json({ error: 'Hanya atasan / pemberi tugas atau manajer/admin yang dapat menyetujui.' }, 403);
   }
   if (task.status !== 'pending_approval') {
     return c.json({ error: 'Tugas belum diajukan untuk persetujuan.' }, 400);

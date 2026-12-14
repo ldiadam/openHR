@@ -109,7 +109,7 @@ function formatRupiah(amount: number): string {
 
 export const OfficeExpensesPage: React.FC = () => {
   const { tr } = useLanguage();
-  const { companyName, logoUrl, modules } = useCompany();
+  const { companyName, documentLogoUrl: logoUrl, modules } = useCompany();
   const [downloadingPdf, setDownloadingPdf] = useState(false);
 
   const [tab, setTab] = useState<'monthly' | 'plans'>('monthly');

@@ -158,7 +158,7 @@ app.get('/api/public/company', async (c) => {
     let comp: any = null;
     try {
       comp = await c.env.DB.prepare(
-        `SELECT name, legal_name, logo_url, primary_color, address, phone, email, custom_domain, purelymail_domain, purelymail_api_token, purelymail_smtp_pass, modules_json, anti_fake_gps_mode, block_rooted_devices, enforce_device_binding FROM companies LIMIT 1`
+        `SELECT name, legal_name, logo_url, document_logo_url, login_banner_url, primary_color, address, phone, email, custom_domain, purelymail_domain, purelymail_api_token, purelymail_smtp_pass, modules_json, anti_fake_gps_mode, block_rooted_devices, enforce_device_binding FROM companies LIMIT 1`
       ).first<any>();
     } catch {
       comp = await c.env.DB.prepare(
@@ -423,10 +423,9 @@ app.get('/api/public/connect-info', async (c) => {
   return c.json({ url: null });
 });
 
-// Public Company Logo binary endpoint
-app.get('/api/public/company-logo', async (c) => {
+async function servePublicLogo(c: any, key: string) {
   try {
-    const file = await getFile(c.env, 'company/logo');
+    const file = await getFile(c.env, key);
     if (!file) {
       return c.json({ error: 'Logo not found' }, 404);
     }
@@ -436,7 +435,12 @@ app.get('/api/public/company-logo', async (c) => {
   } catch {
     return c.json({ error: 'Logo not found' }, 404);
   }
-});
+}
+
+// Public Company Icon & Full Document Logo binary endpoints
+app.get('/api/public/company-logo', (c) => servePublicLogo(c, 'company/logo'));
+app.get('/api/public/company-document-logo', (c) => servePublicLogo(c, 'company/document-logo'));
+app.get('/api/public/company-login-banner', (c) => servePublicLogo(c, 'company/login-banner'));
 
 // Public Employee ID Card Linktree Profile & Photo (UUID slug or HMAC-signed ID)
 app.get('/api/public/id-card/:slug', async (c) => {

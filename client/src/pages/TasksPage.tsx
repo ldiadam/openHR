@@ -84,6 +84,188 @@ const ACTION_LABEL: Record<string, { id: string; en: string }> = {
   returned: { id: 'Dikembalikan untuk tindak lanjut', en: 'Returned for follow-up' },
 };
 
+const REMINDER_PRESETS = [
+  { id: 'standard', labelId: 'Standar', labelEn: 'Standard', rem: 30, a1: 30, a2: 60, warn: 120 },
+  { id: 'urgent', labelId: 'Mendesak', labelEn: 'Urgent', rem: 15, a1: 15, a2: 30, warn: 60 },
+  { id: 'relaxed', labelId: 'Santai', labelEn: 'Relaxed', rem: 120, a1: 120, a2: 360, warn: 1440 },
+  { id: 'off', labelId: 'Nonaktif', labelEn: 'Off', rem: 0, a1: 0, a2: 0, warn: 0 },
+] as const;
+
+const REMINDER_BEFORE_OPTIONS = [0, 15, 30, 60, 120, 240, 1440];
+const ALERT1_OPTIONS = [0, 15, 30, 60, 120, 240, 1440];
+const ALERT2_OPTIONS = [0, 30, 45, 60, 120, 360, 1440];
+const WARNING_OPTIONS = [0, 60, 120, 240, 720, 1440, 2880];
+
+function formatDurationMin(min: number, tr: (id: string, en: string) => string): string {
+  if (!min || min <= 0) return tr('Nonaktif', 'Off');
+  if (min % 1440 === 0) {
+    const d = min / 1440;
+    return d === 1 ? tr('1 hari', '1 day') : tr(`${d} hari`, `${d} days`);
+  }
+  if (min % 60 === 0) {
+    const h = min / 60;
+    return h === 1 ? tr('1 jam', '1 hour') : tr(`${h} jam`, `${h} hours`);
+  }
+  return tr(`${min} menit`, `${min} min`);
+}
+
+function formatDurationShort(min: number): string {
+  if (!min || min <= 0) return 'Off';
+  if (min % 1440 === 0) return `${min / 1440}d`;
+  if (min % 60 === 0) return `${min / 60}h`;
+  return `${min}m`;
+}
+
+function formatReminderSummary(
+  rem: number,
+  a1: number,
+  a2: number,
+  warn: number,
+  tr: (id: string, en: string) => string
+): string {
+  if (!rem && !a1 && !a2 && !warn) return tr('Nonaktif', 'Off');
+  const parts: string[] = [];
+  if (rem > 0) parts.push(`${formatDurationShort(rem)} ${tr('sebelum', 'before')}`);
+  const overdue = [a1, a2, warn].filter((v) => v > 0).map(formatDurationShort);
+  if (overdue.length > 0) parts.push(`${tr('telat', 'overdue')}: ${overdue.join(' → ')}`);
+  return parts.join(' · ');
+}
+
+interface ReminderScheduleEditorProps {
+  rem: number;
+  a1: number;
+  a2: number;
+  warn: number;
+  onChangeRem: (v: number) => void;
+  onChangeA1: (v: number) => void;
+  onChangeA2: (v: number) => void;
+  onChangeWarn: (v: number) => void;
+  tr: (id: string, en: string) => string;
+  compact?: boolean;
+}
+
+const ReminderScheduleEditor: React.FC<ReminderScheduleEditorProps> = ({
+  rem,
+  a1,
+  a2,
+  warn,
+  onChangeRem,
+  onChangeA1,
+  onChangeA2,
+  onChangeWarn,
+  tr,
+  compact = false,
+}) => {
+  const activePreset = REMINDER_PRESETS.find(
+    (p) => p.rem === rem && p.a1 === a1 && p.a2 === a2 && p.warn === warn
+  )?.id;
+
+  const stages = [
+    {
+      key: 'rem',
+      dot: 'bg-sky-500',
+      timing: tr('Sebelum tenggat', 'Before due'),
+      title: tr('Pengingat Awal', 'Heads-up Reminder'),
+      val: rem,
+      set: onChangeRem,
+      options: REMINDER_BEFORE_OPTIONS,
+    },
+    {
+      key: 'a1',
+      dot: 'bg-amber-500',
+      timing: tr('Setelah terlambat', 'After overdue'),
+      title: tr('Peringatan 1', '1st Overdue Alert'),
+      val: a1,
+      set: onChangeA1,
+      options: ALERT1_OPTIONS,
+    },
+    {
+      key: 'a2',
+      dot: 'bg-orange-500',
+      timing: tr('Setelah terlambat', 'After overdue'),
+      title: tr('Peringatan 2', '2nd Overdue Alert'),
+      val: a2,
+      set: onChangeA2,
+      options: ALERT2_OPTIONS,
+    },
+    {
+      key: 'warn',
+      dot: 'bg-rose-500',
+      timing: tr('Eskalasi ke atasan', 'Escalate to assignor'),
+      title: tr('Peringatan Akhir', 'Final Warning'),
+      val: warn,
+      set: onChangeWarn,
+      options: WARNING_OPTIONS,
+    },
+  ];
+
+  return (
+    <div className="space-y-3">
+      {/* Quick Presets */}
+      <div className="flex flex-wrap items-center gap-1.5">
+        <span className="text-[10px] font-semibold text-muted-foreground mr-1">
+          {tr('Preset:', 'Preset:')}
+        </span>
+        {REMINDER_PRESETS.map((p) => {
+          const isActive = activePreset === p.id;
+          return (
+            <Button
+              key={p.id}
+              type="button"
+              size="sm"
+              variant={isActive ? 'default' : 'outline'}
+              onClick={() => {
+                onChangeRem(p.rem);
+                onChangeA1(p.a1);
+                onChangeA2(p.a2);
+                onChangeWarn(p.warn);
+              }}
+              className="h-6 rounded-full px-2.5 text-[10px] font-semibold"
+            >
+              {tr(p.labelId, p.labelEn)}
+            </Button>
+          );
+        })}
+      </div>
+
+      {/* Stage Cards */}
+      <div className={`grid gap-2 ${compact ? 'grid-cols-2' : 'grid-cols-1 sm:grid-cols-2'}`}>
+        {stages.map((s) => {
+          const opts = s.options.includes(s.val)
+            ? s.options
+            : [...s.options, s.val].sort((x, y) => x - y);
+          return (
+            <div
+              key={s.key}
+              className="flex flex-col gap-1.5 rounded-lg border border-border bg-background p-2.5"
+            >
+              <div className="flex items-center justify-between gap-1.5">
+                <div className="flex items-center gap-1.5 min-w-0">
+                  <span className={`h-2 w-2 shrink-0 rounded-full ${s.val > 0 ? s.dot : 'bg-muted-foreground/30'}`} />
+                  <span className="truncate text-[11px] font-semibold text-foreground">{s.title}</span>
+                </div>
+                <span className="shrink-0 text-[10px] text-muted-foreground">{s.timing}</span>
+              </div>
+              <Select value={String(s.val)} onValueChange={(v) => s.set(Number(v) || 0)}>
+                <SelectTrigger className="h-8 text-xs">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  {opts.map((m) => (
+                    <SelectItem key={m} value={String(m)}>
+                      {formatDurationMin(m, tr)}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+          );
+        })}
+      </div>
+    </div>
+  );
+};
+
 export const TasksPage: React.FC = () => {
   const { user } = useAuth();
   const { tr } = useLanguage();
@@ -124,6 +306,9 @@ export const TasksPage: React.FC = () => {
   const [newRouter, setNewRouter] = useState<string>('adhoc');
   const [newPriority, setNewPriority] = useState<'low' | 'medium' | 'high' | 'urgent'>('medium');
   const [newAssignee, setNewAssignee] = useState('');
+  const [newOnBehalfOf, setNewOnBehalfOf] = useState('');
+  const [canAssignOnBehalf, setCanAssignOnBehalf] = useState(false);
+  const [onBehalfEmployeeIds, setOnBehalfEmployeeIds] = useState<string[]>([]);
   const [newWatchers, setNewWatchers] = useState<string[]>([]);
   const [newDueDate, setNewDueDate] = useState(todayISO());
   const [newDueTime, setNewDueTime] = useState('18:00');
@@ -175,6 +360,8 @@ export const TasksPage: React.FC = () => {
       const res = await apiFetch('/tasks/meta');
       setEmployees(res.employees || []);
       setReferenceFields(res.referenceFields || []);
+      setCanAssignOnBehalf(Boolean(res.canAssignOnBehalf));
+      setOnBehalfEmployeeIds(Array.isArray(res.onBehalfEmployeeIds) ? res.onBehalfEmployeeIds : []);
       if (res.companyName) setCompanyName(res.companyName);
       if (res.nextReferenceNo) setNextReferenceNo(res.nextReferenceNo);
       if (!newAssignee && res.employees?.[0]?.id) {
@@ -287,6 +474,7 @@ export const TasksPage: React.FC = () => {
           router: newRouter,
           priority: newPriority,
           assignee_id: newAssignee,
+          on_behalf_of_id: newOnBehalfOf || undefined,
           watchers: newWatchers,
           reference_meta: newRefMeta,
           due_at: `${newDueDate} ${newDueTime || '18:00'}`,
@@ -304,6 +492,7 @@ export const TasksPage: React.FC = () => {
       setNewTitle('');
       setNewDesc('');
       setNewRemarks('');
+      setNewOnBehalfOf('');
       setNewWatchers([]);
       setNewRefMeta({});
       setNewFiles([]);
@@ -444,7 +633,8 @@ export const TasksPage: React.FC = () => {
   const canApproveDetail = Boolean(
     detail &&
       detail.task.status === 'pending_approval' &&
-      (user?.employeeId === detail.task.assignor_id || user?.role === 'owner_admin' || user?.role === 'manager')
+      (user?.employeeId === detail.task.assignor_id || user?.role === 'owner_admin' || user?.role === 'manager') &&
+      (user?.employeeId !== detail.task.assignee_id || user?.role === 'owner_admin')
   );
 
   return (
@@ -763,6 +953,11 @@ export const TasksPage: React.FC = () => {
                           <div className="font-semibold text-foreground">
                             {task.assignor_name || '-'} → {task.assignee_name || '-'}
                           </div>
+                          {task.created_by_id && task.created_by_id !== task.assignor_id && task.created_by_name && (
+                            <div className="text-[10px] text-muted-foreground">
+                              {tr('Dicatat oleh', 'Logged by')}: {task.created_by_name}
+                            </div>
+                          )}
                           <div className={`inline-flex items-center gap-1 ${isOverdue ? 'font-bold text-destructive' : ''}`}>
                             <Clock size={12} />
                             <span>{task.due_at}</span>
@@ -803,6 +998,36 @@ export const TasksPage: React.FC = () => {
                         placeholder={tr('Contoh: Inspeksi rutin atau tindak lanjut klien', 'e.g. Monthly equipment check or client follow-up')}
                       />
                     </div>
+
+                    {canAssignOnBehalf && (
+                      <div className="space-y-1 rounded-xl border border-border bg-muted/30 p-3">
+                        <Label>{tr('Atas Nama Atasan (Opsional)', 'On Behalf Of Upper (Optional)')}</Label>
+                        <Select
+                          value={newOnBehalfOf || '__self__'}
+                          onValueChange={(v) => setNewOnBehalfOf(v === '__self__' ? '' : v)}
+                        >
+                          <SelectTrigger>
+                            <SelectValue placeholder={tr('Diri Sendiri', 'Myself')} />
+                          </SelectTrigger>
+                          <SelectContent>
+                            <SelectItem value="__self__">{tr('Diri Sendiri (Normal)', 'Myself (Normal)')}</SelectItem>
+                            {employeeOptions
+                              .filter((o) => onBehalfEmployeeIds.includes(o.value))
+                              .map((o) => (
+                                <SelectItem key={o.value} value={o.value}>
+                                  {o.label}
+                                </SelectItem>
+                              ))}
+                          </SelectContent>
+                        </Select>
+                        <p className="text-[11px] text-muted-foreground">
+                          {tr(
+                            'Jika dipilih, tugas tercatat atas nama atasan tersebut dan persetujuan akhir tetap di atasan (termasuk jika Anda menugaskan ke diri sendiri).',
+                            'When selected, the task is assigned on behalf of that upper and final approval stays with them (even if assigned to yourself).'
+                          )}
+                        </p>
+                      </div>
+                    )}
 
                     <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                       <div className="space-y-1">
@@ -993,30 +1218,27 @@ export const TasksPage: React.FC = () => {
                         onClick={() => setShowReminders((v) => !v)}
                         className="h-auto w-full justify-between px-1 py-0.5 text-[11px] font-bold text-foreground hover:bg-transparent"
                       >
-                        <span>
-                          {tr('Pengingat & Eskalasi', 'Reminders & Escalation')} ({newReminderMin}m / {newAlert1Min}m / {newAlert2Min}m / {newWarningMin}m)
+                        <span className="flex flex-wrap items-center gap-1.5 text-left">
+                          <span>{tr('Pengingat & Eskalasi', 'Reminders & Escalation')}</span>
+                          <span className="font-normal text-muted-foreground">
+                            · {formatReminderSummary(newReminderMin, newAlert1Min, newAlert2Min, newWarningMin, tr)}
+                          </span>
                         </span>
                         {showReminders ? <ChevronUp size={14} /> : <ChevronDown size={14} />}
                       </Button>
                       {showReminders && (
-                        <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-4">
-                          {[
-                            { label: 'Reminder (min)', val: newReminderMin, set: setNewReminderMin },
-                            { label: 'Alert 1 (min)', val: newAlert1Min, set: setNewAlert1Min },
-                            { label: 'Alert 2 (min)', val: newAlert2Min, set: setNewAlert2Min },
-                            { label: 'Warning (min)', val: newWarningMin, set: setNewWarningMin },
-                          ].map((r) => (
-                            <div key={r.label} className="space-y-1">
-                              <Label className="text-[10px] text-muted-foreground">{r.label}</Label>
-                              <Input
-                                type="number"
-                                min={0}
-                                value={r.val}
-                                onChange={(e) => r.set(Math.max(0, Number(e.target.value) || 0))}
-                                className="h-8 text-xs"
-                              />
-                            </div>
-                          ))}
+                        <div className="mt-3">
+                          <ReminderScheduleEditor
+                            rem={newReminderMin}
+                            a1={newAlert1Min}
+                            a2={newAlert2Min}
+                            warn={newWarningMin}
+                            onChangeRem={setNewReminderMin}
+                            onChangeA1={setNewAlert1Min}
+                            onChangeA2={setNewAlert2Min}
+                            onChangeWarn={setNewWarningMin}
+                            tr={tr}
+                          />
                         </div>
                       )}
                     </div>
@@ -1066,8 +1288,18 @@ export const TasksPage: React.FC = () => {
                       </div>
                       <DialogTitle className="mt-1">{detail.task.title}</DialogTitle>
                       <DialogDescription>
-                        {tr('Dari', 'From')}: <strong className="text-foreground">{detail.task.assignor_name || '-'}</strong> →{' '}
-                        {tr('Kepada', 'To')}: <strong className="text-foreground">{detail.task.assignee_name || '-'}</strong> ·{' '}
+                        {tr('Dari', 'From')}: <strong className="text-foreground">{detail.task.assignor_name || '-'}</strong>
+                        {detail.task.created_by_id &&
+                          detail.task.created_by_id !== detail.task.assignor_id &&
+                          detail.task.created_by_name && (
+                            <>
+                              {' '}
+                              <span className="text-muted-foreground">
+                                ({tr('dicatat oleh', 'logged by')} {detail.task.created_by_name})
+                              </span>
+                            </>
+                          )}{' '}
+                        → {tr('Kepada', 'To')}: <strong className="text-foreground">{detail.task.assignee_name || '-'}</strong> ·{' '}
                         {tr('Tenggat', 'Due')}: <strong className="text-foreground">{detail.task.due_at}</strong>
                       </DialogDescription>
                     </DialogHeader>
@@ -1278,25 +1510,18 @@ export const TasksPage: React.FC = () => {
                                     placeholder={tr('Alasan penjadwalan ulang...', 'Reason for rescheduling...')}
                                     className="h-8 text-xs"
                                   />
-                                  <div className="grid grid-cols-4 gap-1.5">
-                                    {[
-                                      { label: 'Rem', val: reschedReminder, set: setReschedReminder },
-                                      { label: 'Alert 1', val: reschedAlert1, set: setReschedAlert1 },
-                                      { label: 'Alert 2', val: reschedAlert2, set: setReschedAlert2 },
-                                      { label: 'Warn', val: reschedWarning, set: setReschedWarning },
-                                    ].map((r) => (
-                                      <div key={r.label} className="space-y-0.5">
-                                        <Label className="text-[9px] text-muted-foreground">{r.label} (m)</Label>
-                                        <Input
-                                          type="number"
-                                          min={0}
-                                          value={r.val}
-                                          onChange={(e) => r.set(Math.max(0, Number(e.target.value) || 0))}
-                                          className="h-7 px-2 text-[11px]"
-                                        />
-                                      </div>
-                                    ))}
-                                  </div>
+                                  <ReminderScheduleEditor
+                                    rem={reschedReminder}
+                                    a1={reschedAlert1}
+                                    a2={reschedAlert2}
+                                    warn={reschedWarning}
+                                    onChangeRem={setReschedReminder}
+                                    onChangeA1={setReschedAlert1}
+                                    onChangeA2={setReschedAlert2}
+                                    onChangeWarn={setReschedWarning}
+                                    tr={tr}
+                                    compact
+                                  />
                                   <Button type="submit" size="sm" disabled={acting}>
                                     {tr('Simpan Jadwal Baru', 'Update Schedule')}
                                   </Button>

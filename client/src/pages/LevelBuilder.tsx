@@ -703,6 +703,13 @@ export const LevelBuilder: React.FC = () => {
                       </div>
                       <div className="flex flex-col justify-end gap-2">
                         <div className="flex items-center justify-between gap-2 text-xs font-medium text-foreground">
+                          <span>{tr('Menugaskan atas nama atasan (On Behalf)', 'Assign tasks on behalf of upper')}</span>
+                          <Switch
+                            checked={draft.capabilities.can_assign_on_behalf}
+                            onCheckedChange={(checked) => updateCap('can_assign_on_behalf', checked)}
+                          />
+                        </div>
+                        <div className="flex items-center justify-between gap-2 text-xs font-medium text-foreground">
                           <span>{tr('Lihat semua tugas tim/perusahaan', 'View all tasks')}</span>
                           <Switch
                             checked={draft.capabilities.can_view_all_tasks}

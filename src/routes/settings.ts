@@ -38,6 +38,8 @@ settingsRoutes.put('/company', requireRole(['owner_admin']), async (c) => {
           name = COALESCE(?, name),
           legal_name = COALESCE(?, legal_name),
           logo_url = CASE WHEN ? = 1 THEN ? ELSE logo_url END,
+          document_logo_url = CASE WHEN ? = 1 THEN ? ELSE document_logo_url END,
+          login_banner_url = CASE WHEN ? = 1 THEN ? ELSE login_banner_url END,
           primary_color = COALESCE(?, primary_color),
           npwp = COALESCE(?, npwp),
           bpjs_kesehatan_code = COALESCE(?, bpjs_kesehatan_code),
@@ -61,6 +63,10 @@ settingsRoutes.put('/company', requireRole(['owner_admin']), async (c) => {
           body.legal_name,
           body.logo_url !== undefined ? 1 : 0,
           body.logo_url !== undefined ? (body.logo_url?.trim() || null) : null,
+          body.document_logo_url !== undefined ? 1 : 0,
+          body.document_logo_url !== undefined ? (body.document_logo_url?.trim() || null) : null,
+          body.login_banner_url !== undefined ? 1 : 0,
+          body.login_banner_url !== undefined ? (body.login_banner_url?.trim() || null) : null,
           primaryColorVal,
           body.npwp,
           body.bpjs_kesehatan_code,
@@ -127,6 +133,8 @@ settingsRoutes.put('/company', requireRole(['owner_admin']), async (c) => {
       await c.env.DB.prepare(`ALTER TABLE companies ADD COLUMN smtp_port INTEGER`).run().catch(() => {});
       await c.env.DB.prepare(`ALTER TABLE companies ADD COLUMN smtp_user TEXT`).run().catch(() => {});
       await c.env.DB.prepare(`ALTER TABLE companies ADD COLUMN primary_color TEXT`).run().catch(() => {});
+      await c.env.DB.prepare(`ALTER TABLE companies ADD COLUMN document_logo_url TEXT`).run().catch(() => {});
+      await c.env.DB.prepare(`ALTER TABLE companies ADD COLUMN login_banner_url TEXT`).run().catch(() => {});
       await runUpdate(true);
     } else {
       throw err;
@@ -209,9 +217,38 @@ const ALLOWED_LOGO_TYPES = new Set([
   'image/svg+xml',
 ]);
 const MAX_LOGO_BYTES = 2 * 1024 * 1024;
+const MAX_BANNER_BYTES = 4 * 1024 * 1024;
 
-// Upload Company Logo (supports multipart/form-data or JSON base64)
-settingsRoutes.post('/company/logo', requireRole(['owner_admin']), async (c) => {
+type LogoVariant = 'icon' | 'document' | 'banner';
+
+const LOGO_META: Record<
+  LogoVariant,
+  { storageKey: string; column: 'logo_url' | 'document_logo_url' | 'login_banner_url'; endpoint: string; auditPrefix: string; maxBytes: number }
+> = {
+  icon: {
+    storageKey: 'company/logo',
+    column: 'logo_url',
+    endpoint: '/api/public/company-logo',
+    auditPrefix: 'COMPANY_LOGO',
+    maxBytes: MAX_LOGO_BYTES,
+  },
+  document: {
+    storageKey: 'company/document-logo',
+    column: 'document_logo_url',
+    endpoint: '/api/public/company-document-logo',
+    auditPrefix: 'COMPANY_DOCUMENT_LOGO',
+    maxBytes: MAX_LOGO_BYTES,
+  },
+  banner: {
+    storageKey: 'company/login-banner',
+    column: 'login_banner_url',
+    endpoint: '/api/public/company-login-banner',
+    auditPrefix: 'COMPANY_LOGIN_BANNER',
+    maxBytes: MAX_BANNER_BYTES,
+  },
+};
+
+async function handleUploadCompanyLogo(c: any, variant: LogoVariant) {
   const user = c.get('user');
   const reqType = (c.req.header('Content-Type') || '').toLowerCase();
 
@@ -254,51 +291,93 @@ settingsRoutes.post('/company/logo', requireRole(['owner_admin']), async (c) => 
   if (!ALLOWED_LOGO_TYPES.has(contentType)) {
     return c.json({ error: 'Format logo harus PNG, JPG, WEBP, atau SVG.' }, 400);
   }
-  if (fileData.byteLength > MAX_LOGO_BYTES) {
-    return c.json({ error: 'Ukuran logo maksimal 2 MB.' }, 400);
+  const meta = LOGO_META[variant];
+  if (fileData.byteLength > meta.maxBytes) {
+    return c.json({ error: `Ukuran file maksimal ${Math.round(meta.maxBytes / (1024 * 1024))} MB.` }, 400);
   }
-
   await putFile(c.env, {
-    key: 'company/logo',
+    key: meta.storageKey,
     data: fileData,
     contentType: contentType === 'image/jpg' ? 'image/jpeg' : contentType,
   });
 
-  const logoUrl = `/api/public/company-logo?v=${Date.now()}`;
-  await c.env.DB.prepare(
-    `UPDATE companies SET logo_url = ?, updated_at = CURRENT_TIMESTAMP WHERE tenant_id = 'default'`
-  )
-    .bind(logoUrl)
-    .run();
+  const url = `${meta.endpoint}?v=${Date.now()}`;
+  const updateSql = `UPDATE companies SET ${meta.column} = ?, updated_at = CURRENT_TIMESTAMP WHERE tenant_id = 'default'`;
+  try {
+    await c.env.DB.prepare(updateSql).bind(url).run();
+  } catch (err: any) {
+    if ((variant === 'document' || variant === 'banner') && String(err?.message || '').includes('no such column')) {
+      await c.env.DB.prepare(`ALTER TABLE companies ADD COLUMN ${meta.column} TEXT`).run().catch(() => {});
+      await c.env.DB.prepare(updateSql).bind(url).run();
+    } else {
+      throw err;
+    }
+  }
 
   await c.env.DB.prepare(
     `INSERT INTO audit_logs (id, tenant_id, user_id, action, entity_type, entity_id, new_values)
-     VALUES (?, 'default', ?, 'UPLOAD_COMPANY_LOGO', 'companies', 'default', ?)`
+     VALUES (?, 'default', ?, ?, 'companies', 'default', ?)`
   )
-    .bind(makeId('aud'), user.userId, JSON.stringify({ logo_url: logoUrl, contentType }))
+    .bind(makeId('aud'), user.userId, `UPLOAD_${meta.auditPrefix}`, JSON.stringify({ [meta.column]: url, contentType }))
     .run();
 
-  return c.json({ message: 'Logo perusahaan berhasil diunggah.', logo_url: logoUrl });
-});
+  return c.json({
+    message:
+      variant === 'banner'
+        ? 'Banner login berhasil diunggah.'
+        : variant === 'document'
+          ? 'Logo dokumen berhasil diunggah.'
+          : 'Logo perusahaan berhasil diunggah.',
+    [meta.column]: url,
+  });
+}
 
-// Remove Company Logo (fall back to openHR initials/branding)
-settingsRoutes.delete('/company/logo', requireRole(['owner_admin']), async (c) => {
+async function handleDeleteCompanyLogo(c: any, variant: LogoVariant) {
   const user = c.get('user');
-  await deleteFile(c.env, 'company/logo');
+  const meta = LOGO_META[variant];
+  await deleteFile(c.env, meta.storageKey);
 
   await c.env.DB.prepare(
-    `UPDATE companies SET logo_url = NULL, updated_at = CURRENT_TIMESTAMP WHERE tenant_id = 'default'`
-  ).run();
+    `UPDATE companies SET ${meta.column} = NULL, updated_at = CURRENT_TIMESTAMP WHERE tenant_id = 'default'`
+  )
+    .run()
+    .catch(() => {});
 
   await c.env.DB.prepare(
     `INSERT INTO audit_logs (id, tenant_id, user_id, action, entity_type, entity_id, new_values)
-     VALUES (?, 'default', ?, 'DELETE_COMPANY_LOGO', 'companies', 'default', '{}')`
+     VALUES (?, 'default', ?, ?, 'companies', 'default', '{}')`
   )
-    .bind(makeId('aud'), user.userId)
+    .bind(makeId('aud'), user.userId, `DELETE_${meta.auditPrefix}`)
     .run();
 
-  return c.json({ message: 'Logo perusahaan berhasil dihapus.', logo_url: null });
-});
+  return c.json({
+    message:
+      variant === 'banner'
+        ? 'Banner login berhasil dihapus.'
+        : variant === 'document'
+          ? 'Logo dokumen berhasil dihapus.'
+          : 'Logo perusahaan berhasil dihapus.',
+    [meta.column]: null,
+  });
+}
+
+// Upload Company Icon Logo (supports multipart/form-data or JSON base64)
+settingsRoutes.post('/company/logo', requireRole(['owner_admin']), (c) => handleUploadCompanyLogo(c, 'icon'));
+
+// Remove Company Icon Logo (fall back to default branding)
+settingsRoutes.delete('/company/logo', requireRole(['owner_admin']), (c) => handleDeleteCompanyLogo(c, 'icon'));
+
+// Upload Full / Document Logo (for Offer Letters, Payslips & PDFs)
+settingsRoutes.post('/company/document-logo', requireRole(['owner_admin']), (c) => handleUploadCompanyLogo(c, 'document'));
+
+// Remove Full / Document Logo
+settingsRoutes.delete('/company/document-logo', requireRole(['owner_admin']), (c) => handleDeleteCompanyLogo(c, 'document'));
+
+// Upload Custom Login Side Banner Image
+settingsRoutes.post('/company/login-banner', requireRole(['owner_admin']), (c) => handleUploadCompanyLogo(c, 'banner'));
+
+// Remove Custom Login Side Banner Image
+settingsRoutes.delete('/company/login-banner', requireRole(['owner_admin']), (c) => handleDeleteCompanyLogo(c, 'banner'));
 
 async function runPurelymailApiTest(c: any, apiToken: string | null) {
   if (!apiToken) {

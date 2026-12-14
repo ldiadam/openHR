@@ -197,6 +197,7 @@ interface OpenHrApi {
     suspend fun getTasks(
         @Query("tab") tab: String = "inbox",
         @Query("priority") priority: String? = null,
+        @Query("category") category: String? = null,
         @Query("search") search: String? = null
     ): TasksResponse
 

@@ -265,8 +265,8 @@ fun CalendarScreen(
                                             .background(
                                                 when {
                                                     isSelected -> palette.accent
-                                                    hol != null -> Color(0xFFFEE2E2)
-                                                    lv != null -> Color(0xFFFEF3C7)
+                                                    hol != null -> palette.dangerSurface
+                                                    lv != null -> palette.warningSurface
                                                     isToday -> palette.accentSurface
                                                     else -> Color.Transparent
                                                 }
@@ -284,7 +284,8 @@ fun CalendarScreen(
                                             fontWeight = if (isSelected || isToday) FontWeight.ExtraBold else FontWeight.SemiBold,
                                             color = when {
                                                 isSelected -> Color.White
-                                                hol != null -> Color(0xFFDC2626)
+                                                hol != null -> palette.danger
+                                                lv != null -> palette.warning
                                                 else -> palette.textPrimary
                                             }
                                         )
@@ -346,21 +347,31 @@ fun CalendarScreen(
                         color = palette.textPrimary
                     )
                     if (selectedHoliday != null) {
-                        Surface(shape = RoundedCornerShape(12.dp), color = Color(0xFFFEE2E2), modifier = Modifier.fillMaxWidth()) {
+                        Surface(
+                            shape = RoundedCornerShape(12.dp),
+                            color = palette.dangerSurface,
+                            border = BorderStroke(1.dp, palette.danger.copy(alpha = 0.25f)),
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
                             Row(modifier = Modifier.padding(10.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                Icon(Icons.Default.Celebration, contentDescription = null, tint = Color(0xFFDC2626), modifier = Modifier.size(16.dp))
-                                Text(selectedHoliday.name, fontSize = 12.sp, fontWeight = FontWeight.Bold, color = Color(0xFF991B1B))
+                                Icon(Icons.Default.Celebration, contentDescription = null, tint = palette.danger, modifier = Modifier.size(16.dp))
+                                Text(selectedHoliday.name, fontSize = 12.sp, fontWeight = FontWeight.Bold, color = palette.danger)
                             }
                         }
                     }
                     if (selectedLeave != null) {
-                        Surface(shape = RoundedCornerShape(12.dp), color = Color(0xFFFEF3C7), modifier = Modifier.fillMaxWidth()) {
+                        Surface(
+                            shape = RoundedCornerShape(12.dp),
+                            color = palette.warningSurface,
+                            border = BorderStroke(1.dp, palette.warning.copy(alpha = 0.25f)),
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
                             Row(modifier = Modifier.padding(10.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
                                 Text(
                                     "${selectedLeave.leave_type_name ?: tr(lang, "Cuti", "Leave")} (${selectedLeave.total_days} ${tr(lang, "hari", "days")})",
                                     fontSize = 12.sp,
                                     fontWeight = FontWeight.Bold,
-                                    color = Color(0xFF92400E)
+                                    color = palette.warning
                                 )
                                 StatusPill(status = selectedLeave.status, lang = lang)
                             }

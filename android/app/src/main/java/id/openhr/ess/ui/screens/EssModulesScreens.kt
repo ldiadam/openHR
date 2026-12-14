@@ -1225,7 +1225,14 @@ fun DirectorySection(
                                     }
                                 }
                                 Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                                    Text(e.full_name, fontWeight = FontWeight.Bold, fontSize = 14.sp, color = palette.textPrimary)
+                                    Text(
+                                        e.full_name,
+                                        fontWeight = FontWeight.Bold,
+                                        fontSize = 14.sp,
+                                        color = palette.textPrimary,
+                                        maxLines = 2,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
                                     Text(
                                         listOfNotNull(e.job_title, e.department_name, e.branch_name).joinToString(" · ").ifBlank { "-" },
                                         fontSize = 11.sp,
@@ -1234,29 +1241,40 @@ fun DirectorySection(
                                         overflow = TextOverflow.Ellipsis
                                     )
                                 }
-                                Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                                Row(
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
                                     if (!e.phone.isNullOrBlank()) {
-                                        IconButton(
-                                            onClick = {
-                                                runCatching {
-                                                    context.startActivity(android.content.Intent(android.content.Intent.ACTION_DIAL, android.net.Uri.parse("tel:${e.phone}")))
-                                                }
-                                            },
-                                            modifier = Modifier.size(32.dp).clip(CircleShape).background(palette.accentSurface)
+                                        Box(
+                                            modifier = Modifier
+                                                .size(36.dp)
+                                                .clip(CircleShape)
+                                                .background(palette.accentSurface)
+                                                .clickable {
+                                                    runCatching {
+                                                        context.startActivity(android.content.Intent(android.content.Intent.ACTION_DIAL, android.net.Uri.parse("tel:${e.phone}")))
+                                                    }
+                                                },
+                                            contentAlignment = Alignment.Center
                                         ) {
-                                            Icon(Icons.Default.Phone, contentDescription = "Call", tint = palette.accent, modifier = Modifier.size(15.dp))
+                                            Icon(Icons.Default.Phone, contentDescription = "Call", tint = palette.accent, modifier = Modifier.size(16.dp))
                                         }
                                     }
                                     if (!e.company_email.isNullOrBlank()) {
-                                        IconButton(
-                                            onClick = {
-                                                runCatching {
-                                                    context.startActivity(android.content.Intent(android.content.Intent.ACTION_SENDTO, android.net.Uri.parse("mailto:${e.company_email}")))
-                                                }
-                                            },
-                                            modifier = Modifier.size(32.dp).clip(CircleShape).background(palette.accentSurface)
+                                        Box(
+                                            modifier = Modifier
+                                                .size(36.dp)
+                                                .clip(CircleShape)
+                                                .background(palette.accentSurface)
+                                                .clickable {
+                                                    runCatching {
+                                                        context.startActivity(android.content.Intent(android.content.Intent.ACTION_SENDTO, android.net.Uri.parse("mailto:${e.company_email}")))
+                                                    }
+                                                },
+                                            contentAlignment = Alignment.Center
                                         ) {
-                                            Icon(Icons.Default.Email, contentDescription = "Email", tint = palette.accent, modifier = Modifier.size(15.dp))
+                                            Icon(Icons.Default.Email, contentDescription = "Email", tint = palette.accent, modifier = Modifier.size(16.dp))
                                         }
                                     }
                                 }

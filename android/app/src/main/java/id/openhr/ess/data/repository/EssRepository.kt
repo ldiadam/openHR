@@ -371,11 +371,13 @@ class EssRepository(
     suspend fun getTasks(
         tab: String = "inbox",
         priority: String? = null,
+        category: String? = null,
         search: String? = null
     ): Result<TasksResponse> = safeCall {
         api.getTasks(
             tab = tab,
             priority = priority?.takeIf { it.isNotBlank() },
+            category = category?.takeIf { it.isNotBlank() },
             search = search?.takeIf { it.isNotBlank() }
         )
     }
