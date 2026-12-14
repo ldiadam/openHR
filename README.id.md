@@ -50,7 +50,7 @@ Coba openHR sekarang tanpa perlu mendaftar (data direset otomatis setiap hari pu
 
 ## Aplikasi Android ESS (`android/`)
 
-Tangkapan layar asli dari aplikasi Android **openHR ESS** (mendukung mode terang & gelap, bahasa ID/EN, kunci biometrik, QR Connect, dan branding perusahaan):
+Aplikasi Android native untuk karyawan, manajer, dan tim keuangan — mendukung mode terang dan gelap, bahasa Indonesia dan Inggris, kunci biometrik, QR Connect, serta branding perusahaan otomatis:
 
 <table>
   <tr>

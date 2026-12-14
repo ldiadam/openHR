@@ -50,7 +50,7 @@ Try openHR right now — no signup required (data resets daily at 00:00 WIB):
 
 ## Android ESS App (`android/`)
 
-Real screenshots from the **openHR ESS** Android app (supports light & dark mode, bilingual EN/ID, biometric lock, QR connect, and company branding):
+Native Android companion app for employees, managers, and finance teams — supporting light and dark themes, English and Indonesian localization, biometric lock, QR Connect, and automatic company branding:
 
 <table>
   <tr>
