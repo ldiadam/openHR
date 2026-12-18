@@ -62,7 +62,7 @@ const BORDER_TOTAL = {
   right: { style: 'thin', color: { rgb: 'CBD5E1' } },
 };
 
-const NUM_FMT = '#,##0;(#,##0);"-"';
+const NUM_FMT = '#,##0.00;(#,##0.00);"-"';
 
 export function buildPettyCashLedgerWorkbook(opts: PettyCashLedgerWorkbookOptions): {
   bytes: Uint8Array;

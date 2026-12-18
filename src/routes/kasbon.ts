@@ -2,7 +2,8 @@ import { Hono } from 'hono';
 import * as fflate from 'fflate';
 import { Bindings } from '../types';
 import { AuthContext, authMiddleware, requireRole } from '../middleware/auth';
-import { putFile, getFile } from '../services/storage';
+import { putFile, getFile, deleteFile } from '../services/storage';
+import { getEmployeePettyCashBalance } from '../services/petty-cash-workflow';
 
 import {
   BuildClaimSheetOptions,
@@ -287,7 +288,17 @@ kasbonRoutes.get('/reimbursements', async (c) => {
     receipt_url: r.receipt_photo_key ? `/api/kasbon/reimbursements/${r.id}/receipt` : null,
   }));
 
-  return c.json({ reimbursements: results });
+  let active_float_balance = 0;
+  if ((user.role === 'employee' || onlyMine) && user.employeeId) {
+    try {
+      const bal = await getEmployeePettyCashBalance(c.env.DB, user.employeeId);
+      active_float_balance = bal.activeFloatBalance || 0;
+    } catch {
+      active_float_balance = 0;
+    }
+  }
+
+  return c.json({ reimbursements: results, active_float_balance });
 });
 
 // 2b. View / Download Receipt Photo
@@ -306,6 +317,99 @@ kasbonRoutes.get('/reimbursements/:id/receipt', async (c) => {
   c.header('Content-Type', file.contentType || 'image/jpeg');
   c.header('Cache-Control', 'public, max-age=86400');
   return c.body(file.data as any);
+});
+
+// 2b2. Update pending Reimbursement (owner employee or admin/finance)
+kasbonRoutes.put('/reimbursements/:id', async (c) => {
+  const id = c.req.param('id');
+  const user = c.get('user');
+  const existing = await c.env.DB.prepare('SELECT * FROM reimbursements WHERE id = ?').bind(id).first<any>();
+  if (!existing) {
+    return c.json({ error: 'Klaim reimbursement tidak ditemukan.' }, 404);
+  }
+  const isOwner = user.employeeId && existing.employee_id === user.employeeId;
+  const isPrivileged = user.role === 'owner_admin' || user.role === 'finance';
+  if (!isOwner && !isPrivileged) {
+    return c.json({ error: 'Anda tidak memiliki akses untuk mengubah klaim ini.' }, 403);
+  }
+  if (existing.status !== 'pending') {
+    return c.json({ error: 'Hanya klaim berstatus pending yang dapat diubah.' }, 400);
+  }
+
+  const body = await c.req.json();
+  const { category, amount, description, expense_date, remarks, cost_centre, project_ref, receipt_photo_base64 } = body;
+  const parsedAmount = Number(amount);
+  if (!category || !Number.isFinite(parsedAmount) || parsedAmount <= 0 || !String(description || '').trim()) {
+    return c.json({ error: 'Kategori, jumlah, dan deskripsi klaim wajib diisi.' }, 400);
+  }
+
+  let receiptKey = existing.receipt_photo_key as string | null;
+  if (typeof receipt_photo_base64 === 'string' && receipt_photo_base64.startsWith('data:image')) {
+    const base64Data = receipt_photo_base64.split(',')[1];
+    if (base64Data) {
+      const binaryStr = atob(base64Data);
+      const bytes = new Uint8Array(binaryStr.length);
+      for (let i = 0; i < binaryStr.length; i++) {
+        bytes[i] = binaryStr.charCodeAt(i);
+      }
+      const newKey = `reimbursements/${existing.employee_id}/${id}-${Date.now()}.jpg`;
+      await putFile(c.env, { key: newKey, data: bytes, contentType: 'image/jpeg' });
+      if (receiptKey) {
+        await deleteFile(c.env, receiptKey).catch(() => {});
+      }
+      receiptKey = newKey;
+    }
+  }
+
+  const expDate =
+    expense_date && /^\d{4}-\d{2}-\d{2}$/.test(String(expense_date))
+      ? String(expense_date)
+      : existing.expense_date;
+
+  await c.env.DB.prepare(
+    `UPDATE reimbursements
+     SET category = ?, amount = ?, description = ?, expense_date = ?,
+         remarks = ?, cost_centre = ?, project_ref = ?, receipt_photo_key = ?
+     WHERE id = ?`
+  )
+    .bind(
+      String(category),
+      parsedAmount,
+      String(description).trim(),
+      expDate,
+      remarks ? String(remarks).trim() : null,
+      cost_centre ? String(cost_centre).trim() : null,
+      project_ref ? String(project_ref).trim() : null,
+      receiptKey,
+      id
+    )
+    .run();
+
+  return c.json({ message: 'Klaim reimbursement berhasil diperbarui.', reimbursementId: id });
+});
+
+// 2b3. Delete pending Reimbursement (owner employee or admin/finance)
+kasbonRoutes.delete('/reimbursements/:id', async (c) => {
+  const id = c.req.param('id');
+  const user = c.get('user');
+  const existing = await c.env.DB.prepare('SELECT * FROM reimbursements WHERE id = ?').bind(id).first<any>();
+  if (!existing) {
+    return c.json({ error: 'Klaim reimbursement tidak ditemukan.' }, 404);
+  }
+  const isOwner = user.employeeId && existing.employee_id === user.employeeId;
+  const isPrivileged = user.role === 'owner_admin' || user.role === 'finance';
+  if (!isOwner && !isPrivileged) {
+    return c.json({ error: 'Anda tidak memiliki akses untuk menghapus klaim ini.' }, 403);
+  }
+  if (existing.status !== 'pending') {
+    return c.json({ error: 'Hanya klaim berstatus pending yang dapat dihapus.' }, 400);
+  }
+
+  if (existing.receipt_photo_key) {
+    await deleteFile(c.env, existing.receipt_photo_key).catch(() => {});
+  }
+  await c.env.DB.prepare('DELETE FROM reimbursements WHERE id = ?').bind(id).run();
+  return c.json({ message: 'Klaim reimbursement berhasil dihapus.' });
 });
 
 // 2c. Review Reimbursement

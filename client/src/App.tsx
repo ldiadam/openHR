@@ -32,6 +32,7 @@ const HRShifts = React.lazy(() => import('./pages/HRShifts').then((m) => ({ defa
 const HRPayroll = React.lazy(() => import('./pages/HRPayroll').then((m) => ({ default: m.HRPayroll })));
 const HRKasbon = React.lazy(() => import('./pages/HRKasbon').then((m) => ({ default: m.HRKasbon })));
 const HRPettyCash = React.lazy(() => import('./pages/HRPettyCash').then((m) => ({ default: m.HRPettyCash })));
+const PurchaseRequestsPage = React.lazy(() => import('./pages/PurchaseRequestsPage').then((m) => ({ default: m.PurchaseRequestsPage })));
 const OfficeExpensesPage = React.lazy(() => import('./pages/OfficeExpensesPage').then((m) => ({ default: m.OfficeExpensesPage })));
 const TasksPage = React.lazy(() => import('./pages/TasksPage').then((m) => ({ default: m.TasksPage })));
 const AnnouncementsPage = React.lazy(() => import('./pages/AnnouncementsPage').then((m) => ({ default: m.AnnouncementsPage })));
@@ -45,6 +46,7 @@ const SigningComplete = React.lazy(() => import('./pages/SigningComplete').then(
 const PublicPettyCashVerify = React.lazy(() => import('./pages/PublicPettyCashVerify').then((m) => ({ default: m.PublicPettyCashVerify })));
 const PublicIdVerify = React.lazy(() => import('./pages/PublicIdVerify').then((m) => ({ default: m.PublicIdVerify })));
 const PublicOnboardingPage = React.lazy(() => import('./pages/PublicOnboardingPage').then((m) => ({ default: m.PublicOnboardingPage })));
+const PublicSignPage = React.lazy(() => import('./pages/PublicSignPage').then((m) => ({ default: m.PublicSignPage })));
 const SetupWizardPage = React.lazy(() => import('./pages/SetupWizardPage').then((m) => ({ default: m.SetupWizardPage })));
 const HRReports = React.lazy(() => import('./pages/HRReports').then((m) => ({ default: m.HRReports })));
 const HRSettings = React.lazy(() => import('./pages/HRSettings').then((m) => ({ default: m.HRSettings })));
@@ -133,6 +135,8 @@ export const App: React.FC = () => {
           <Route path="/careers" element={<PublicCareersPage />} />
         {/* Public: New-hire data form (unique link) */}
         <Route path="/onboarding/:token" element={<PublicOnboardingPage />} />
+        {/* Public: Simple e-sign page (onboarding offer letters / contracts) */}
+        <Route path="/sign/:token" element={<PublicSignPage />} />
           {/* Public: Static Legal Pages */}
           <Route path="/privacy" element={<PrivacyPolicyPage />} />
           <Route path="/privacy-policy" element={<PrivacyPolicyPage />} />
@@ -285,6 +289,14 @@ export const App: React.FC = () => {
             element={
               <ProtectedRoute allowSelfService={false} allowedRoles={['owner_admin', 'finance', 'manager']} requiredModule="petty_cash">
                 <HRPettyCash />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/purchase-requests"
+            element={
+              <ProtectedRoute allowSelfService={false} allowedRoles={['owner_admin', 'finance', 'manager']} requiredModule="purchase_requests">
+                <PurchaseRequestsPage />
               </ProtectedRoute>
             }
           />

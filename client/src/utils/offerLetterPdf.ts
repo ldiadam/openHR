@@ -317,12 +317,18 @@ async function loadLogo(url?: string | null): Promise<{ dataUrl: string; width: 
     const hgt = img.naturalHeight || img.height;
     if (!w || !hgt) return null;
     const canvas = document.createElement('canvas');
-    canvas.width = w;
-    canvas.height = hgt;
+    const maxDim = 480;
+    const scale = Math.min(1, maxDim / Math.max(w, hgt));
+    const cw = Math.max(1, Math.round(w * scale));
+    const ch = Math.max(1, Math.round(hgt * scale));
+    canvas.width = cw;
+    canvas.height = ch;
     const ctx = canvas.getContext('2d');
     if (!ctx) return null;
-    ctx.drawImage(img, 0, 0);
-    return { dataUrl: canvas.toDataURL('image/png'), width: w, height: hgt };
+    ctx.imageSmoothingEnabled = true;
+    ctx.imageSmoothingQuality = 'high';
+    ctx.drawImage(img, 0, 0, cw, ch);
+    return { dataUrl: canvas.toDataURL('image/png'), width: cw, height: ch };
   } catch {
     // A missing logo must never stop the letter from generating.
     return null;
@@ -331,7 +337,7 @@ async function loadLogo(url?: string | null): Promise<{ dataUrl: string; width: 
 
 /** Renders any (edited) letter to PDF. Async because the company logo is loaded first. */
 export async function renderOfferLetterPdf(letter: OfferLetterDoc): Promise<jsPDF> {
-  const doc = new jsPDF();
+  const doc = new jsPDF({ compress: true });
   const pageWidth = doc.internal.pageSize.getWidth();
   const pageHeight = doc.internal.pageSize.getHeight();
   const margin = 15;
@@ -402,7 +408,7 @@ export async function renderOfferLetterPdf(letter: OfferLetterDoc): Promise<jsPD
         ? letter.showCompanyNameNextToLogo
         : ratio < 2.2;
     try {
-      doc.addImage(logo.dataUrl, 'PNG', margin, y, drawW, drawH);
+      doc.addImage(logo.dataUrl, 'PNG', margin, y, drawW, drawH, undefined, 'FAST');
       if (showNameBeside && letter.companyName.trim()) {
         doc.setFont('helvetica', 'bold');
         doc.setFontSize(12);

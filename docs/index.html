@@ -522,6 +522,90 @@
     }
 
     /* FAQ */
+    .calc-box {
+      background: #fff;
+      border: 1px solid var(--border);
+      border-radius: 20px;
+      padding: 28px;
+      margin-bottom: 24px;
+      box-shadow: 0 4px 20px rgba(15, 23, 42, 0.04);
+    }
+    .calc-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 16px;
+      flex-wrap: wrap;
+      margin-bottom: 14px;
+    }
+    .calc-count {
+      font-size: 30px;
+      font-weight: 800;
+      color: var(--navy);
+      letter-spacing: -0.02em;
+    }
+    .calc-slider {
+      width: 100%;
+      accent-color: var(--teal);
+      cursor: pointer;
+      height: 8px;
+    }
+    .calc-range {
+      display: flex;
+      justify-content: space-between;
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--muted);
+      margin-top: 6px;
+    }
+    .calc-note {
+      font-size: 12px;
+      color: var(--muted);
+      margin-top: 10px;
+    }
+    .calc-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 18px;
+    }
+    @media (max-width: 900px) {
+      .calc-grid { grid-template-columns: 1fr; }
+    }
+    .calc-card {
+      background: #fff;
+      border: 1px solid var(--border);
+      border-radius: 20px;
+      padding: 24px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 16px;
+    }
+    .calc-card.joke {
+      border: 2px solid var(--teal);
+      background: linear-gradient(180deg, rgba(13, 148, 136, 0.05) 0%, #fff 100%);
+      box-shadow: 0 12px 32px rgba(13, 148, 136, 0.12);
+    }
+    .calc-annual {
+      font-size: 22px;
+      font-weight: 800;
+      color: var(--navy);
+      margin-top: 8px;
+    }
+    .calc-strike {
+      font-size: 12px;
+      color: var(--muted);
+      text-decoration: line-through;
+    }
+    .calc-save {
+      display: inline-block;
+      font-size: 11px;
+      font-weight: 700;
+      padding: 3px 8px;
+      border-radius: 999px;
+      background: rgba(13, 148, 136, 0.12);
+      color: var(--teal-dark);
+    }
     .faq-list {
       max-width: 780px;
       margin: 0 auto;
@@ -756,6 +840,80 @@
     </div>
   </section>
 
+  <!-- Interactive Pricing Comparison (Free like a joke) -->
+  <section id="calculator" style="padding-bottom: 20px;">
+    <div class="container">
+      <div class="section-head">
+        <div class="section-tag" data-i18n="calc_tag">Kalkulator Realita</div>
+        <h2 data-i18n="calc_title">Berapa yang biasa Anda bayar per karyawan?</h2>
+        <p data-i18n="calc_sub">Geser jumlah karyawan untuk membandingkan biaya langganan HRIS tradisional vs openHR.</p>
+      </div>
+
+      <div class="calc-box">
+        <div class="calc-top">
+          <div style="font-size: 14px; font-weight: 700; color: var(--navy);" data-i18n="calc_emp_label">Jumlah karyawan</div>
+          <div class="calc-count" id="calc-emp-display">401</div>
+        </div>
+        <input id="calc-slider" class="calc-slider" type="range" min="20" max="2000" value="401" />
+        <div class="calc-range">
+          <span>20</span>
+          <span>2.000+</span>
+        </div>
+        <p class="calc-note" data-i18n="calc_note">Harga per karyawan turun mengikuti jumlah karyawan. Tagihan minimal setara 20 karyawan.</p>
+      </div>
+
+      <div class="calc-grid">
+        <!-- Business -->
+        <div class="calc-card">
+          <div>
+            <span class="plan-badge" style="background: rgba(100,116,139,0.12); color: #475569;">Business</span>
+            <div class="plan-price" style="font-size: 26px; margin-bottom: 2px;">Rp5.000</div>
+            <div style="font-size: 12px; color: var(--muted);" data-i18n="calc_per_emp">per karyawan/bulan</div>
+            <div class="calc-annual" id="calc-biz-annual">Rp24.060.000</div>
+            <div style="font-size: 12px; color: var(--muted); margin-bottom: 12px;" data-i18n="calc_excl_vat">Total setahun, belum termasuk PPN</div>
+            <p class="plan-desc" style="margin-bottom: 8px;" data-i18n="calc_biz_desc">Belum termasuk payroll. Implementasi gratis. Kontrak 12 bulan, dibayar tahunan.</p>
+          </div>
+          <a href="#setup" class="btn btn-outline" style="width:100%" data-i18n="calc_cta_quote">Minta penawaran</a>
+        </div>
+
+        <!-- Advanced -->
+        <div class="calc-card">
+          <div>
+            <span class="plan-badge" data-i18n="calc_rec">Direkomendasikan</span>
+            <div style="font-size: 15px; font-weight: 700; color: var(--navy);">Advanced</div>
+            <div class="plan-price" style="font-size: 26px; margin-bottom: 2px;">Rp7.000</div>
+            <div style="font-size: 12px; color: var(--muted);" data-i18n="calc_per_emp">per karyawan/bulan</div>
+            <div class="calc-annual" id="calc-adv-annual">Rp33.684.000</div>
+            <div style="font-size: 12px; color: var(--muted); margin-bottom: 8px;" data-i18n="calc_excl_vat">Total setahun, belum termasuk PPN</div>
+            <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap; margin-bottom: 10px;">
+              <span class="calc-strike" id="calc-adv-strike">Rp45.714.000</span>
+              <span class="calc-save" id="calc-adv-save">Hemat Rp12.030.000 setahun</span>
+            </div>
+            <p class="plan-desc" style="margin-bottom: 8px;" data-i18n="calc_adv_desc">Implementasi gratis. Kontrak 12 bulan, dibayar tahunan.</p>
+          </div>
+          <a href="#setup" class="btn btn-outline" style="width:100%" data-i18n="calc_cta_quote">Minta penawaran</a>
+        </div>
+
+        <!-- openHR (Free like a joke) -->
+        <div class="calc-card joke">
+          <div>
+            <span class="plan-badge" data-i18n="calc_openhr_badge">Bukan Lelucon · Gratis Selamanya</span>
+            <div style="font-size: 15px; font-weight: 800; color: var(--navy);">openHR</div>
+            <div class="plan-price" style="font-size: 28px; color: var(--teal-dark); margin-bottom: 2px;">Rp0</div>
+            <div style="font-size: 12px; color: var(--muted);" data-i18n="calc_per_emp">per karyawan/bulan</div>
+            <div class="calc-annual" style="color: var(--teal-dark);">Rp0</div>
+            <div style="font-size: 12px; color: var(--muted); margin-bottom: 8px;" data-i18n="calc_openhr_vat">Total setahun, sudah termasuk PPN 0%</div>
+            <div style="margin-bottom: 10px;">
+              <span class="calc-save" id="calc-openhr-save">Hemat Rp33.684.000 setahun</span>
+            </div>
+            <p class="plan-desc" style="margin-bottom: 8px;" data-i18n="calc_openhr_desc">Sudah termasuk Payroll, PPh 21 TER, BPJS, THR, Absensi GPS &amp; ESS Mobile. Tanpa kontrak 12 bulan.</p>
+          </div>
+          <a href="#setup" class="btn btn-primary" style="width:100%" data-i18n="calc_cta_free">Pakai Gratis Sekarang →</a>
+        </div>
+      </div>
+    </div>
+  </section>
+
   <!-- Two Paths: Self-Host vs Done-For-You -->
   <section id="setup">
     <div class="container">
@@ -955,7 +1113,22 @@
         a4: 'Umumnya 1–3 hari kerja sejak logo, daftar karyawan, dan aturan shift/cuti perusahaan Anda diterima.',
         foot_demo: 'Demo Langsung',
         foot_privacy: 'Kebijakan Privasi',
-        wa_msg: 'Halo, saya tertarik dengan jasa setup openHR untuk perusahaan saya.'
+        wa_msg: 'Halo, saya tertarik dengan jasa setup openHR untuk perusahaan saya.',
+        calc_tag: 'Kalkulator Realita',
+        calc_title: 'Berapa yang biasa Anda bayar per karyawan?',
+        calc_sub: 'Geser jumlah karyawan untuk membandingkan biaya langganan HRIS tradisional vs openHR.',
+        calc_emp_label: 'Jumlah karyawan',
+        calc_note: 'Harga per karyawan turun mengikuti jumlah karyawan. Tagihan minimal setara 20 karyawan.',
+        calc_per_emp: 'per karyawan/bulan',
+        calc_excl_vat: 'Total setahun, belum termasuk PPN',
+        calc_biz_desc: 'Belum termasuk payroll. Implementasi gratis. Kontrak 12 bulan, dibayar tahunan.',
+        calc_rec: 'Direkomendasikan',
+        calc_adv_desc: 'Implementasi gratis. Kontrak 12 bulan, dibayar tahunan.',
+        calc_cta_quote: 'Minta penawaran',
+        calc_openhr_badge: 'Bukan Lelucon · Gratis Selamanya',
+        calc_openhr_vat: 'Total setahun, sudah termasuk PPN 0%',
+        calc_openhr_desc: 'Sudah termasuk Payroll, PPh 21 TER, BPJS, THR, Absensi GPS & ESS Mobile. Tanpa kontrak 12 bulan.',
+        calc_cta_free: 'Pakai Gratis Sekarang →'
       },
       en: {
         nav_features: 'Features',
@@ -1036,7 +1209,22 @@
         a4: 'Typically 1–3 business days once we receive your company logo, initial employee list, and shift/leave policies.',
         foot_demo: 'Live Demo',
         foot_privacy: 'Privacy Policy',
-        wa_msg: 'Hi, I am interested in the Done-For-You openHR setup service for my company.'
+        wa_msg: 'Hi, I am interested in the Done-For-You openHR setup service for my company.',
+        calc_tag: 'Reality Check Calculator',
+        calc_title: 'How much do you usually pay per employee?',
+        calc_sub: 'Slide your headcount to compare traditional per-seat HRIS pricing vs openHR.',
+        calc_emp_label: 'Number of employees',
+        calc_note: 'Per-employee rate decreases with volume. Minimum billing equals 20 employees.',
+        calc_per_emp: 'per employee/month',
+        calc_excl_vat: 'Annual total, excluding VAT',
+        calc_biz_desc: 'Payroll not included. Free implementation. 12-month contract, billed annually.',
+        calc_rec: 'Recommended',
+        calc_adv_desc: 'Free implementation. 12-month contract, billed annually.',
+        calc_cta_quote: 'Request quote',
+        calc_openhr_badge: 'Not a Joke · Free Forever',
+        calc_openhr_vat: 'Annual total, 0% VAT included',
+        calc_openhr_desc: 'Includes Payroll, PPh 21 TER, BPJS, THR, GPS Attendance & ESS Mobile. No 12-month lock-in.',
+        calc_cta_free: 'Use Free Now →'
       }
     };
 
@@ -1071,6 +1259,35 @@
     document.getElementById('btn-id').addEventListener('click', () => applyLang('id'));
     document.getElementById('btn-en').addEventListener('click', () => applyLang('en'));
     document.getElementById('year').textContent = new Date().getFullYear();
+
+    function formatRp(n) {
+      return 'Rp' + Math.round(n).toLocaleString('id-ID');
+    }
+
+    function updatePricingCalc() {
+      const slider = document.getElementById('calc-slider');
+      if (!slider) return;
+      const emp = Math.max(20, Number(slider.value || 401));
+      const bizAnnual = emp * 5000 * 12;
+      const advAnnual = emp * 7000 * 12;
+      const advNormal = emp * 9500 * 12;
+      const advSave = advNormal - advAnnual;
+      const lang = document.documentElement.lang === 'en' ? 'en' : 'id';
+
+      document.getElementById('calc-emp-display').textContent = emp >= 2000 ? '2.000+' : emp.toLocaleString('id-ID');
+      document.getElementById('calc-biz-annual').textContent = formatRp(bizAnnual);
+      document.getElementById('calc-adv-annual').textContent = formatRp(advAnnual);
+      document.getElementById('calc-adv-strike').textContent = formatRp(advNormal);
+      document.getElementById('calc-adv-save').textContent =
+        lang === 'en' ? `Save ${formatRp(advSave)}/yr` : `Hemat ${formatRp(advSave)} setahun`;
+      document.getElementById('calc-openhr-save').textContent =
+        lang === 'en' ? `Save ${formatRp(advAnnual)}/yr` : `Hemat ${formatRp(advAnnual)} setahun`;
+    }
+
+    document.getElementById('calc-slider').addEventListener('input', updatePricingCalc);
+    document.getElementById('btn-id').addEventListener('click', updatePricingCalc);
+    document.getElementById('btn-en').addEventListener('click', updatePricingCalc);
+    updatePricingCalc();
 
     let initialLang = 'id';
     try {

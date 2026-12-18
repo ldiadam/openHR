@@ -819,23 +819,61 @@ function parseInviteRow(row: any) {
   return { ...rest, data, review_draft };
 }
 
-// List invites with submitted data + uploaded files
+// List invites with submitted data + uploaded files + latest simple sign request
 recruitmentRoutes.get('/invites', async (c) => {
-  const [invRes, fileRes] = await Promise.all([
+  const [invRes, fileRes, signRes] = await Promise.all([
     c.env.DB.prepare(`SELECT * FROM onboarding_invites ORDER BY created_at DESC LIMIT 200`).all<any>(),
     c.env.DB.prepare(
       `SELECT id, invite_id, doc_type, file_name, file_size FROM onboarding_invite_files ORDER BY uploaded_at ASC`
     ).all<any>(),
+    c.env.DB.prepare(
+      `SELECT id, token, company_token, invite_id, title, status,
+              signer_name, signer_email, signed_by_name, signed_at,
+              company_signer_name, company_signer_title, company_signer_email,
+              company_signed_by_name, company_signed_at,
+              expires_at, created_at
+       FROM simple_sign_requests
+       WHERE invite_id IS NOT NULL AND status != 'cancelled'
+       ORDER BY created_at DESC`
+    )
+      .all<any>()
+      .catch(() => ({ results: [] })),
   ]);
   const filesByInvite = new Map<string, any[]>();
   for (const f of fileRes.results || []) {
     if (!filesByInvite.has(f.invite_id)) filesByInvite.set(f.invite_id, []);
     filesByInvite.get(f.invite_id)!.push(f);
   }
+  const signByInvite = new Map<string, any>();
+  const origin = new URL(c.req.url).origin;
+  for (const s of signRes.results || []) {
+    if (!signByInvite.has(s.invite_id)) {
+      signByInvite.set(s.invite_id, {
+        id: s.id,
+        token: s.token,
+        company_token: s.company_token || null,
+        title: s.title,
+        status: s.status,
+        signer_name: s.signer_name,
+        signer_email: s.signer_email,
+        signed_by_name: s.signed_by_name,
+        signed_at: s.signed_at,
+        company_signer_name: s.company_signer_name || null,
+        company_signer_title: s.company_signer_title || null,
+        company_signer_email: s.company_signer_email || null,
+        company_signed_by_name: s.company_signed_by_name || null,
+        company_signed_at: s.company_signed_at || null,
+        expires_at: s.expires_at,
+        link: `${origin}/sign/${s.token}`,
+        company_link: s.company_token ? `${origin}/sign/${s.company_token}` : null,
+      });
+    }
+  }
   const today = new Date().toISOString().slice(0, 10);
   const invites = (invRes.results || []).map((row) => {
     const parsed: any = parseInviteRow(row);
     parsed.files = filesByInvite.get(row.id) || [];
+    parsed.sign_request = signByInvite.get(row.id) || null;
     parsed.link = inviteLink(c, row.token);
     parsed.expired = row.status !== 'converted' && row.status !== 'cancelled' && row.expires_at < today;
     return parsed;
@@ -1113,6 +1151,30 @@ recruitmentRoutes.post('/invites/:id/convert', async (c) => {
       )
     ),
   ]);
+
+  // Auto-attach any signed simple-sign documents from this onboarding invite to the new employee
+  try {
+    const signedRows = await c.env.DB.prepare(
+      `SELECT id, original_file_name, signed_pdf_key FROM simple_sign_requests
+       WHERE invite_id = ? AND status = 'signed' AND signed_pdf_key IS NOT NULL`
+    )
+      .bind(invite.id)
+      .all<any>();
+    for (const s of signedRows.results || []) {
+      const signedName = String(s.original_file_name || 'Offer_Letter.pdf').replace(/\.pdf$/i, '_Signed.pdf');
+      await c.env.DB.batch([
+        c.env.DB.prepare(
+          `INSERT INTO employee_documents (id, tenant_id, employee_id, document_type, file_name, file_key, file_size, mime_type)
+           VALUES (?, 'default', ?, 'contract', ?, ?, 0, 'application/pdf')`
+        ).bind(makeId('doc'), empId, signedName, s.signed_pdf_key),
+        c.env.DB.prepare(
+          `UPDATE simple_sign_requests SET employee_id = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?`
+        ).bind(empId, s.id),
+      ]);
+    }
+  } catch {
+    // Non-fatal if table not yet migrated
+  }
 
   return c.json({ employee_id: empId, nik }, 201);
 });

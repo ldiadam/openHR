@@ -14,6 +14,7 @@ import {
   CreditCard,
   Receipt,
   Wallet,
+  ShoppingCart,
   Wifi,
   WifiOff,
   UserCircle,
@@ -232,6 +233,7 @@ export const Layout: React.FC<{ children: React.ReactNode }> = ({ children }) =>
         { name: t.nav.payroll, path: '/payroll', icon: DollarSign, show: (isOwnerAdmin || isFinance) && isModuleEnabled('payroll') },
         { name: tr('Klaim Biaya', 'Expense Claims'), path: '/kasbon', icon: Receipt, show: (isOwnerAdmin || isFinance || isManager) && isModuleEnabled('claims') },
         { name: tr('Petty Cash', 'Petty Cash'), path: '/petty-cash', icon: Wallet, show: (isOwnerAdmin || isFinance || isManager) && isModuleEnabled('petty_cash') },
+        { name: tr('Permintaan Pembelian', 'Purchase Requests'), path: '/purchase-requests', icon: ShoppingCart, show: (isOwnerAdmin || isFinance || isManager) && isModuleEnabled('purchase_requests') },
         { name: tr('Biaya Kantor', 'Office Expenses'), path: '/office-expenses', icon: CalendarClock, show: (isOwnerAdmin || isFinance || isManager) && isModuleEnabled('office_expenses') },
         { name: tr('Benefit & Plafon', 'Benefits & Plans'), path: '/benefits', icon: HeartHandshake, show: (isOwnerAdmin || isManager || isFinance) && isModuleEnabled('benefits') },
       ],
@@ -308,10 +310,10 @@ export const Layout: React.FC<{ children: React.ReactNode }> = ({ children }) =>
   }, [location.pathname]);
 
   const roleBadgeMap: Record<string, { label: string; color: string }> = {
-    owner_admin: { label: t.nav.roleAdmin, color: 'bg-purple-100 text-purple-700 border-purple-200' },
-    manager: { label: t.nav.roleManager, color: 'bg-blue-100 text-blue-700 border-blue-200' },
-    finance: { label: t.nav.roleFinance, color: 'bg-emerald-100 text-emerald-700 border-emerald-200' },
-    employee: { label: t.nav.roleEmployee, color: 'bg-slate-100 text-slate-700 border-slate-200' },
+    owner_admin: { label: t.nav.roleAdmin, color: 'bg-purple-100 text-purple-800 border-purple-200 dark:bg-purple-500/20 dark:text-purple-200 dark:border-purple-500/30' },
+    manager: { label: t.nav.roleManager, color: 'bg-blue-100 text-blue-800 border-blue-200 dark:bg-blue-500/20 dark:text-blue-200 dark:border-blue-500/30' },
+    finance: { label: t.nav.roleFinance, color: 'bg-emerald-100 text-emerald-800 border-emerald-200 dark:bg-emerald-500/20 dark:text-emerald-200 dark:border-emerald-500/30' },
+    employee: { label: t.nav.roleEmployee, color: 'bg-slate-100 text-slate-700 border-slate-200 dark:bg-slate-800 dark:text-slate-200 dark:border-slate-700' },
   };
 
   const currentRole = user?.role ? roleBadgeMap[user.role] : roleBadgeMap.employee;

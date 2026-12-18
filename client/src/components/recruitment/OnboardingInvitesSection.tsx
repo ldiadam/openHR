@@ -1,7 +1,8 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { Copy, FileDown, FileText, Link2, Loader2, Mail, Save, Send, UserCheck, UserPlus, X } from 'lucide-react';
+import { CheckCircle2, Copy, ExternalLink, FileDown, FileText, Link2, Loader2, Mail, PenTool, Save, Send, UserCheck, UserPlus, X } from 'lucide-react';
 import { toast } from 'sonner';
 import { API_BASE, apiFetch, getToken } from '@/api';
+import { useAuth } from '@/context/AuthContext';
 import { useLanguage } from '@/context/LanguageContext';
 import { useCompany } from '@/context/CompanyContext';
 import { confirmAction } from '@/components/ui/confirm-dialog';
@@ -57,6 +58,26 @@ interface InviteReviewDraft {
   letter_doc?: OfferLetterDoc | null;
 }
 
+interface InviteSignRequest {
+  id: string;
+  token: string;
+  company_token?: string | null;
+  title: string;
+  status: 'pending' | 'partially_signed' | 'signed' | 'cancelled';
+  signer_name?: string | null;
+  signer_email?: string | null;
+  signed_by_name?: string | null;
+  signed_at?: string | null;
+  company_signer_name?: string | null;
+  company_signer_title?: string | null;
+  company_signer_email?: string | null;
+  company_signed_by_name?: string | null;
+  company_signed_at?: string | null;
+  expires_at: string;
+  link: string;
+  company_link?: string | null;
+}
+
 interface Invite {
   id: string;
   full_name: string;
@@ -71,6 +92,7 @@ interface Invite {
   expired: boolean;
   data: Record<string, string> | null;
   review_draft?: InviteReviewDraft | null;
+  sign_request?: InviteSignRequest | null;
   files: InviteFile[];
   created_at: string;
 }
@@ -84,6 +106,7 @@ interface Props {
 const today = () => new Date().toISOString().slice(0, 10);
 
 export const OnboardingInvitesSection: React.FC<Props> = ({ departments, branches, onConverted }) => {
+  const { user } = useAuth();
   const { tr } = useLanguage();
   const { company, companyName, documentLogoUrl, hasCustomDocumentLogo } = useCompany();
   const [invites, setInvites] = useState<Invite[]>([]);
@@ -118,7 +141,19 @@ export const OnboardingInvitesSection: React.FC<Props> = ({ departments, branche
   const [rLetterDoc, setRLetterDoc] = useState<OfferLetterDoc | null>(null);
   const [savingDraft, setSavingDraft] = useState(false);
   const [downloadingOffer, setDownloadingOffer] = useState(false);
+  const [sendingSign, setSendingSign] = useState(false);
+  const [resendingSign, setResendingSign] = useState(false);
   const [converting, setConverting] = useState(false);
+
+  // Send for signature modal (Director/Manager + New Hire)
+  const [signModalOpen, setSignModalOpen] = useState(false);
+  const [sIncludeDirector, setSIncludeDirector] = useState(true);
+  const [sDirectorName, setSDirectorName] = useState('');
+  const [sDirectorTitle, setSDirectorTitle] = useState('Director');
+  const [sDirectorEmail, setSDirectorEmail] = useState('');
+  const [sEmpName, setSEmpName] = useState('');
+  const [sEmpEmail, setSEmpEmail] = useState('');
+  const [sSendEmail, setSSendEmail] = useState(true);
 
   const load = useCallback(async () => {
     try {
@@ -407,6 +442,140 @@ export const OnboardingInvitesSection: React.FC<Props> = ({ departments, branche
     }
   };
 
+  const openSignModal = () => {
+    if (!review) return;
+    setSIncludeDirector(true);
+    setSDirectorName(review.sign_request?.company_signer_name || user?.name || '');
+    setSDirectorTitle(review.sign_request?.company_signer_title || 'Director');
+    setSDirectorEmail(review.sign_request?.company_signer_email || user?.email || '');
+    setSEmpName(review.data?.full_name || review.full_name || '');
+    setSEmpEmail(review.email || review.data?.personal_email || '');
+    setSSendEmail(true);
+    setSignModalOpen(true);
+  };
+
+  const sendForSignature = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!review) return;
+    if (!sEmpName.trim()) {
+      toast.error(tr('Nama karyawan wajib diisi.', 'Employee name is required.'));
+      return;
+    }
+    if (sIncludeDirector && !sDirectorName.trim()) {
+      toast.error(tr('Nama Direktur / Manajer wajib diisi.', 'Director / Manager name is required.'));
+      return;
+    }
+    setSendingSign(true);
+    try {
+      const letter = rLetterDoc || buildDefaultOfferLetter(buildReviewOfferData(review));
+      const doc = await renderOfferLetterPdf(letter);
+      const pdfBlob = doc.output('blob');
+      const safeName = `Offer_Letter_${String(review.full_name || 'Candidate').replace(/\s+/g, '_')}.pdf`;
+      const fd = new FormData();
+      fd.append('file', new File([pdfBlob], safeName, { type: 'application/pdf' }));
+      fd.append('title', `Offer Letter — ${review.full_name}${rTitle.trim() ? ` (${rTitle.trim()})` : ''}`);
+      fd.append('signer_name', sEmpName.trim());
+      if (sEmpEmail.trim()) fd.append('signer_email', sEmpEmail.trim());
+      if (sIncludeDirector && sDirectorName.trim()) {
+        fd.append('company_signer_name', sDirectorName.trim());
+        fd.append('company_signer_title', sDirectorTitle.trim() || 'Director');
+        if (sDirectorEmail.trim()) fd.append('company_signer_email', sDirectorEmail.trim());
+      }
+      fd.append('invite_id', review.id);
+      fd.append('send_email', sSendEmail ? 'true' : 'false');
+
+      const token = getToken();
+      const res = await fetch(`${API_BASE}/simple-sign`, {
+        method: 'POST',
+        headers: token ? { Authorization: `Bearer ${token}` } : {},
+        body: fd,
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error((data as any).error || tr('Gagal membuat tautan tanda tangan.', 'Failed to create signing link.'));
+
+      const signLink = (data as any).link as string;
+      const companyLink = (data as any).company_link as string | null;
+      if (signLink) navigator.clipboard?.writeText(signLink);
+
+      const newSignReq: InviteSignRequest = {
+        id: (data as any).id,
+        token: (data as any).token,
+        company_token: (data as any).company_token || null,
+        title: `Offer Letter — ${review.full_name}`,
+        status: 'pending',
+        signer_name: sEmpName.trim(),
+        signer_email: sEmpEmail.trim() || null,
+        company_signer_name: sIncludeDirector ? sDirectorName.trim() : null,
+        company_signer_title: sIncludeDirector ? sDirectorTitle.trim() || 'Director' : null,
+        company_signer_email: sIncludeDirector ? sDirectorEmail.trim() || null : null,
+        expires_at: (data as any).expires_at,
+        link: signLink,
+        company_link: companyLink,
+      };
+      setReview((prev) => (prev ? { ...prev, sign_request: newSignReq } : prev));
+      setInvites((prev) => prev.map((i) => (i.id === review.id ? { ...i, sign_request: newSignReq } : i)));
+      setSignModalOpen(false);
+
+      const emailedParts = [
+        (data as any).company_email_sent ? tr('Direktur/Manajer', 'Director/Manager') : '',
+        (data as any).employee_email_sent ? tr('Kandidat', 'New Hire') : '',
+      ].filter(Boolean);
+
+      toast.success(
+        emailedParts.length > 0
+          ? tr(
+              `Tautan TTD dikirim via email ke ${emailedParts.join(' & ')}! Link juga tersedia di bawah.`,
+              `Signing link emailed to ${emailedParts.join(' & ')}! Links are also ready to copy.`
+            )
+          : tr('Tautan tanda tangan dibuat! Salin link Direktur & Kandidat di bawah.', 'Signing links created! Copy Director & New Hire links below.')
+      );
+    } catch (err: any) {
+      toast.error(err.message || tr('Gagal mengirim untuk tanda tangan.', 'Failed to send for signature.'));
+    } finally {
+      setSendingSign(false);
+    }
+  };
+
+  const resendSignEmail = async (signId: string, target: 'employee' | 'company' | 'both') => {
+    setResendingSign(true);
+    try {
+      const res = await apiFetch(`/simple-sign/${signId}/resend`, {
+        method: 'POST',
+        body: JSON.stringify({ target }),
+      });
+      if (res.email_sent) {
+        toast.success(tr('Email tautan tanda tangan dikirim ulang.', 'Signing link email resent.'));
+      } else {
+        toast.error(tr('Email tidak terkirim. Pastikan alamat email & SMTP sudah diatur, atau salin link langsung.', 'Email could not be sent. Check email/SMTP settings or copy the link directly.'));
+      }
+    } catch (err: any) {
+      toast.error(err.message);
+    } finally {
+      setResendingSign(false);
+    }
+  };
+
+  const downloadSignedPdf = async (signId: string, fullName: string) => {
+    try {
+      const token = getToken();
+      const res = await fetch(`${API_BASE}/simple-sign/${signId}/signed-pdf`, {
+        headers: token ? { Authorization: `Bearer ${token}` } : {},
+      });
+      if (!res.ok) throw new Error(tr('Gagal mengunduh PDF bertanda tangan.', 'Failed to download signed PDF.'));
+      const blob = await res.blob();
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `Offer_Letter_${String(fullName).replace(/\s+/g, '_')}_Signed.pdf`;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+    } catch (err: any) {
+      toast.error(err.message);
+    }
+  };
+
   const handleConvert = async () => {
     if (!review) return;
     setConverting(true);
@@ -518,12 +687,72 @@ export const OnboardingInvitesSection: React.FC<Props> = ({ departments, branche
                     <div className="flex flex-wrap items-center gap-2">
                       <span className="truncate text-sm font-semibold text-foreground">{inv.full_name}</span>
                       {statusBadge(inv)}
+                      {inv.sign_request?.status === 'signed' && (
+                        <Badge variant="success" className="gap-1 text-[10px]">
+                          <CheckCircle2 size={10} />
+                          <span>{tr('TTD Lengkap', 'Fully Signed')}</span>
+                        </Badge>
+                      )}
+                      {inv.sign_request?.status === 'partially_signed' && (
+                        <Badge variant="warning" className="gap-1 text-[10px]">
+                          <PenTool size={10} />
+                          <span>{tr('1/2 TTD', '1/2 Signed')}</span>
+                        </Badge>
+                      )}
+                      {inv.sign_request?.status === 'pending' && (
+                        <Badge variant="info" className="gap-1 text-[10px]">
+                          <PenTool size={10} />
+                          <span>{tr('Menunggu TTD', 'Awaiting Sign')}</span>
+                        </Badge>
+                      )}
                     </div>
                     <div className="mt-0.5 text-xs text-muted-foreground">
                       {[inv.job_title, inv.email, `${tr('s/d', 'until')} ${inv.expires_at}`].filter(Boolean).join(' · ')}
                     </div>
                   </div>
-                  <div className="flex shrink-0 items-center gap-1.5">
+                  <div className="flex shrink-0 flex-wrap items-center gap-1.5">
+                    {(inv.sign_request?.status === 'signed' || inv.sign_request?.status === 'partially_signed') && (
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="outline"
+                        onClick={() => downloadSignedPdf(inv.sign_request!.id, inv.full_name)}
+                        title={tr('Unduh PDF Bertanda Tangan', 'Download Signed PDF')}
+                      >
+                        <FileDown size={13} />
+                        <span>{tr('PDF TTD', 'Signed PDF')}</span>
+                      </Button>
+                    )}
+                    {inv.sign_request && inv.sign_request.status !== 'signed' && inv.sign_request.company_link && !inv.sign_request.company_signed_at && (
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="outline"
+                        onClick={() => {
+                          navigator.clipboard?.writeText(inv.sign_request!.company_link!);
+                          toast.success(tr('Link TTD Direktur/Manajer disalin.', 'Director/Manager signing link copied.'));
+                        }}
+                        title={tr('Salin link TTD Direktur/Manajer', 'Copy Director/Manager signing link')}
+                      >
+                        <PenTool size={13} />
+                        <span>{tr('Link Direktur', 'Director Link')}</span>
+                      </Button>
+                    )}
+                    {inv.sign_request && inv.sign_request.status !== 'signed' && !inv.sign_request.signed_at && (
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="outline"
+                        onClick={() => {
+                          navigator.clipboard?.writeText(inv.sign_request!.link);
+                          toast.success(tr('Link TTD Kandidat disalin.', 'Candidate signing link copied.'));
+                        }}
+                        title={tr('Salin link TTD Kandidat', 'Copy Candidate signing link')}
+                      >
+                        <Copy size={13} />
+                        <span>{tr('Link Kandidat', 'Candidate Link')}</span>
+                      </Button>
+                    )}
                     {inv.status === 'submitted' && !inv.expired && (
                       <Button type="button" size="sm" onClick={() => openReview(inv)}>
                         <UserCheck size={13} />
@@ -822,6 +1051,122 @@ export const OnboardingInvitesSection: React.FC<Props> = ({ departments, branche
                       </Label>
                       <Switch id="save-offer-to-emp" checked={rSaveLetter} onCheckedChange={setRSaveLetter} />
                     </div>
+
+                    {review.sign_request && (
+                      <div className="rounded-xl border border-border bg-muted/20 p-3.5 space-y-2.5">
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="text-xs font-semibold text-foreground">
+                            {tr('Status Tanda Tangan Elektronik', 'Electronic Signature Status')}
+                          </span>
+                          {review.sign_request.status === 'signed' ? (
+                            <Badge variant="success" className="text-[10px]">{tr('Lengkap', 'Fully Signed')}</Badge>
+                          ) : review.sign_request.status === 'partially_signed' ? (
+                            <Badge variant="warning" className="text-[10px]">{tr('1/2 Ditandatangani', '1/2 Signed')}</Badge>
+                          ) : (
+                            <Badge variant="info" className="text-[10px]">{tr('Menunggu TTD', 'Pending')}</Badge>
+                          )}
+                        </div>
+
+                        {review.sign_request.company_link && (
+                          <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-border bg-background px-3 py-2 text-xs">
+                            <div className="min-w-0">
+                              <div className="font-medium text-foreground">
+                                {review.sign_request.company_signer_name || tr('Direktur / Manajer', 'Director / Manager')}{' '}
+                                <span className="text-muted-foreground">({review.sign_request.company_signer_title || 'Director'})</span>
+                              </div>
+                              <div className="text-[11px] text-muted-foreground">
+                                {review.sign_request.company_signed_at
+                                  ? `${tr('Sudah TTD', 'Signed')} · ${new Date(review.sign_request.company_signed_at).toLocaleString()}`
+                                  : tr('Belum ditandatangani', 'Awaiting signature')}
+                              </div>
+                            </div>
+                            <div className="flex items-center gap-1.5">
+                              {!review.sign_request.company_signed_at && (
+                                <>
+                                  <Button asChild type="button" size="sm" variant="outline" className="h-7 px-2 text-xs">
+                                    <a href={review.sign_request.company_link} target="_blank" rel="noopener noreferrer">
+                                      <ExternalLink size={12} />
+                                      <span>{tr('TTD Sekarang', 'Sign Now')}</span>
+                                    </a>
+                                  </Button>
+                                  <Button
+                                    type="button"
+                                    size="sm"
+                                    variant="outline"
+                                    className="h-7 px-2 text-xs"
+                                    onClick={() => {
+                                      navigator.clipboard?.writeText(review.sign_request!.company_link!);
+                                      toast.success(tr('Link Direktur disalin.', 'Director link copied.'));
+                                    }}
+                                  >
+                                    <Copy size={12} />
+                                  </Button>
+                                  {review.sign_request.company_signer_email && (
+                                    <Button
+                                      type="button"
+                                      size="sm"
+                                      variant="outline"
+                                      className="h-7 px-2 text-xs"
+                                      disabled={resendingSign}
+                                      onClick={() => resendSignEmail(review.sign_request!.id, 'company')}
+                                      title={tr('Kirim ulang email ke Direktur', 'Resend email to Director')}
+                                    >
+                                      <Mail size={12} />
+                                    </Button>
+                                  )}
+                                </>
+                              )}
+                            </div>
+                          </div>
+                        )}
+
+                        <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-border bg-background px-3 py-2 text-xs">
+                          <div className="min-w-0">
+                            <div className="font-medium text-foreground">
+                              {review.sign_request.signer_name || review.full_name}{' '}
+                              <span className="text-muted-foreground">({tr('Kandidat', 'New Hire')})</span>
+                            </div>
+                            <div className="text-[11px] text-muted-foreground">
+                              {review.sign_request.signed_at
+                                ? `${tr('Sudah TTD', 'Signed')} · ${new Date(review.sign_request.signed_at).toLocaleString()}`
+                                : tr('Belum ditandatangani', 'Awaiting signature')}
+                            </div>
+                          </div>
+                          <div className="flex items-center gap-1.5">
+                            {!review.sign_request.signed_at && (
+                              <>
+                                <Button
+                                  type="button"
+                                  size="sm"
+                                  variant="outline"
+                                  className="h-7 px-2 text-xs"
+                                  onClick={() => {
+                                    navigator.clipboard?.writeText(review.sign_request!.link);
+                                    toast.success(tr('Link Kandidat disalin.', 'Candidate link copied.'));
+                                  }}
+                                >
+                                  <Copy size={12} />
+                                  <span>{tr('Salin Link', 'Copy Link')}</span>
+                                </Button>
+                                {review.sign_request.signer_email && (
+                                  <Button
+                                    type="button"
+                                    size="sm"
+                                    variant="outline"
+                                    className="h-7 px-2 text-xs"
+                                    disabled={resendingSign}
+                                    onClick={() => resendSignEmail(review.sign_request!.id, 'employee')}
+                                    title={tr('Kirim ulang email ke Kandidat', 'Resend email to Candidate')}
+                                  >
+                                    <Mail size={12} />
+                                  </Button>
+                                )}
+                              </>
+                            )}
+                          </div>
+                        </div>
+                      </div>
+                    )}
                   </div>
                 </>
               ) : (
@@ -838,15 +1183,39 @@ export const OnboardingInvitesSection: React.FC<Props> = ({ departments, branche
                 </div>
               )}
 
-              <DialogFooter className="px-6 pb-6">
+              <DialogFooter className="flex-wrap gap-2 px-6 pb-6">
                 <Button type="button" variant="outline" onClick={handleSaveDraft} disabled={savingDraft || converting}>
                   {savingDraft ? <Loader2 size={14} className="animate-spin" /> : <Save size={14} />}
                   <span>{tr('Simpan', 'Save')}</span>
                 </Button>
                 <Button type="button" variant="outline" onClick={downloadOfferLetter} disabled={!rTitle.trim() || downloadingOffer}>
                   {downloadingOffer ? <Loader2 size={14} className="animate-spin" /> : <FileDown size={14} />}
-                  <span>{tr('Unduh Offer Letter (PDF)', 'Download Offer Letter (PDF)')}</span>
+                  <span>{tr('Unduh PDF', 'Download PDF')}</span>
                 </Button>
+                {review.sign_request?.status === 'signed' ? (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    onClick={() => downloadSignedPdf(review.sign_request!.id, review.full_name)}
+                  >
+                    <CheckCircle2 size={14} className="text-emerald-600 dark:text-emerald-400" />
+                    <span>{tr('Unduh PDF Tertanda Tangan', 'Download Signed PDF')}</span>
+                  </Button>
+                ) : (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    onClick={openSignModal}
+                    disabled={!rTitle.trim() || sendingSign}
+                  >
+                    {sendingSign ? <Loader2 size={14} className="animate-spin" /> : <PenTool size={14} />}
+                    <span>
+                      {review.sign_request
+                        ? tr('Buat Ulang Link TTD', 'New Sign Link')
+                        : tr('Kirim untuk TTD', 'Send for Signature')}
+                    </span>
+                  </Button>
+                )}
                 <Button type="button" onClick={handleConvert} disabled={converting || !rTitle.trim()}>
                   {converting ? <Loader2 size={14} className="animate-spin" /> : <Link2 size={14} />}
                   <span>{tr('Buat Karyawan', 'Create Employee')}</span>
@@ -854,6 +1223,111 @@ export const OnboardingInvitesSection: React.FC<Props> = ({ departments, branche
               </DialogFooter>
             </div>
           )}
+        </DialogContent>
+      </Dialog>
+
+      {/* Send for Signature Dialog (Director/Manager + New Hire, Email + Copyable Links) */}
+      <Dialog open={signModalOpen} onOpenChange={setSignModalOpen}>
+        <DialogContent className="max-w-lg p-0">
+          <DialogHeader>
+            <DialogTitle>{tr('Kirim Dokumen untuk Tanda Tangan', 'Send Document for Signature')}</DialogTitle>
+            <DialogDescription>
+              {tr(
+                'Tautan tanda tangan publik akan dibuat untuk Direktur/Manajer dan Kandidat, serta dapat dikirim langsung via email.',
+                'Unique public signing links will be created for both Director/Manager and New Hire, and sent via email.'
+              )}
+            </DialogDescription>
+          </DialogHeader>
+          <form onSubmit={sendForSignature} className="flex min-h-0 flex-1 flex-col">
+            <div className="flex-1 overflow-y-auto px-6 py-5 space-y-5">
+              {/* Company / Director Signer */}
+              <div className="rounded-xl border border-border bg-muted/20 p-4 space-y-3">
+                <div className="flex items-center justify-between">
+                  <Label htmlFor="include-director-sign" className="text-sm font-semibold cursor-pointer">
+                    {tr('1. Tanda Tangan Direktur / Manajer', '1. Director / Manager Counter-Sign')}
+                  </Label>
+                  <Switch
+                    id="include-director-sign"
+                    checked={sIncludeDirector}
+                    onCheckedChange={setSIncludeDirector}
+                  />
+                </div>
+                {sIncludeDirector && (
+                  <div className="grid gap-3 sm:grid-cols-2">
+                    <div className="space-y-1">
+                      <Label className="text-xs">{tr('Nama Direktur / Manajer', 'Director / Manager Name')} *</Label>
+                      <Input
+                        value={sDirectorName}
+                        onChange={(e) => setSDirectorName(e.target.value)}
+                        placeholder={tr('Nama lengkap', 'Full name')}
+                        required
+                      />
+                    </div>
+                    <div className="space-y-1">
+                      <Label className="text-xs">{tr('Jabatan', 'Title')}</Label>
+                      <Input
+                        value={sDirectorTitle}
+                        onChange={(e) => setSDirectorTitle(e.target.value)}
+                        placeholder="Director / HR Manager"
+                      />
+                    </div>
+                    <div className="space-y-1 sm:col-span-2">
+                      <Label className="text-xs">{tr('Email Direktur / Manajer', 'Director / Manager Email')}</Label>
+                      <Input
+                        type="email"
+                        value={sDirectorEmail}
+                        onChange={(e) => setSDirectorEmail(e.target.value)}
+                        placeholder="director@company.com"
+                      />
+                    </div>
+                  </div>
+                )}
+              </div>
+
+              {/* Employee / New Hire Signer */}
+              <div className="rounded-xl border border-border bg-muted/20 p-4 space-y-3">
+                <p className="text-sm font-semibold text-foreground">
+                  {tr('2. Tanda Tangan Karyawan Baru', '2. New Hire Signer')}
+                </p>
+                <div className="grid gap-3 sm:grid-cols-2">
+                  <div className="space-y-1">
+                    <Label className="text-xs">{tr('Nama Kandidat', 'New Hire Name')} *</Label>
+                    <Input
+                      value={sEmpName}
+                      onChange={(e) => setSEmpName(e.target.value)}
+                      required
+                    />
+                  </div>
+                  <div className="space-y-1">
+                    <Label className="text-xs">{tr('Email Kandidat', 'New Hire Email')}</Label>
+                    <Input
+                      type="email"
+                      value={sEmpEmail}
+                      onChange={(e) => setSEmpEmail(e.target.value)}
+                      placeholder="candidate@email.com"
+                    />
+                  </div>
+                </div>
+              </div>
+
+              <div className="flex items-center justify-between rounded-lg border border-border bg-muted/30 px-3.5 py-2.5">
+                <Label htmlFor="send-sign-email" className="cursor-pointer text-xs font-normal text-foreground">
+                  {tr('Kirim tautan tanda tangan via email otomatis', 'Send signing links via email automatically')}
+                </Label>
+                <Switch id="send-sign-email" checked={sSendEmail} onCheckedChange={setSSendEmail} />
+              </div>
+            </div>
+
+            <DialogFooter>
+              <Button type="button" variant="outline" onClick={() => setSignModalOpen(false)} disabled={sendingSign}>
+                {tr('Batal', 'Cancel')}
+              </Button>
+              <Button type="submit" disabled={sendingSign}>
+                {sendingSign ? <Loader2 size={14} className="animate-spin" /> : <Send size={14} />}
+                <span>{sendingSign ? tr('Mengirim...', 'Sending...') : tr('Buat & Kirim Tautan TTD', 'Create & Send Links')}</span>
+              </Button>
+            </DialogFooter>
+          </form>
         </DialogContent>
       </Dialog>
     </>

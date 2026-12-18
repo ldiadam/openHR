@@ -143,11 +143,11 @@ export const DirectoryPage: React.FC = () => {
           {celebrations.anniversaries.map((a) => (
             <div
               key={`an-${a.id}`}
-              className="shrink-0 inline-flex items-center gap-1.5 rounded-full border border-amber-200 bg-amber-50/80 px-3 py-1 text-[11px] text-amber-900"
+              className="shrink-0 inline-flex items-center gap-1.5 rounded-full border border-amber-200 bg-amber-50/80 px-3 py-1 text-[11px] text-amber-900 dark:border-amber-500/30 dark:bg-amber-500/20 dark:text-amber-200"
             >
-              <Award size={12} className="text-amber-600" />
+              <Award size={12} className="text-amber-600 dark:text-amber-300" />
               <span className="font-semibold">{a.full_name}</span>
-              <span className="text-amber-700 font-bold">· {a.years} {tr('th', 'yr')}</span>
+              <span className="text-amber-700 dark:text-amber-300 font-bold">· {a.years} {tr('th', 'yr')}</span>
             </div>
           ))}
         </div>
@@ -165,7 +165,7 @@ export const DirectoryPage: React.FC = () => {
               key={emp.id}
               className="rounded-2xl border border-slate-200/80 bg-white p-3.5 shadow-2xs flex items-center gap-3"
             >
-              <div className="h-11 w-11 shrink-0 overflow-hidden rounded-full bg-blue-50 border border-slate-200/80 flex items-center justify-center font-bold text-xs text-blue-700">
+              <div className="h-11 w-11 shrink-0 overflow-hidden rounded-full bg-blue-50 border border-slate-200/80 flex items-center justify-center font-bold text-xs text-blue-700 dark:bg-blue-500/20 dark:border-blue-500/30 dark:text-blue-200">
                 {emp.photo_url ? (
                   <img
                     src={`${emp.photo_url}&token=${encodeURIComponent(getToken() || '')}`}

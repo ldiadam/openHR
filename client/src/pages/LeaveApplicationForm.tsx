@@ -225,7 +225,7 @@ export const LeaveApplicationForm: React.FC = () => {
     return (
       <div className="mx-auto max-w-lg p-5">
         <div className="rounded-3xl border border-emerald-200 bg-white p-6 text-center shadow-sm">
-          <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-full bg-emerald-50 text-emerald-600">
+          <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-full bg-emerald-50 text-emerald-600 dark:bg-emerald-500/20 dark:text-emerald-300">
             <CheckCircle2 size={28} />
           </div>
           <h2 className="mt-3 text-base font-bold text-slate-900">
@@ -236,7 +236,7 @@ export const LeaveApplicationForm: React.FC = () => {
           </p>
           <p className="mt-1 font-mono text-lg font-black text-slate-900">{result.referenceNo}</p>
 
-          <div className="mt-4 rounded-xl border border-amber-200 bg-amber-50 p-3 text-left text-[11px] leading-relaxed text-amber-800">
+          <div className="mt-4 rounded-xl border border-amber-200 bg-amber-50 p-3 text-left text-[11px] leading-relaxed text-amber-900 dark:border-amber-500/30 dark:bg-amber-500/15 dark:text-amber-200">
             <Info size={13} className="mr-1 inline" />
             {tr(
               'Cuti belum resmi disetujui sampai persetujuan Management selesai. Anda akan menerima kabar paling lambat satu hari kerja setelah pengajuan.',
@@ -298,7 +298,7 @@ export const LeaveApplicationForm: React.FC = () => {
 
         {/* Admins are told which company details are still missing. */}
         {missingLetterhead.length > 0 && user?.role === 'owner_admin' && (
-          <p className="mt-2 rounded-lg bg-amber-50 px-2 py-1.5 text-[10px] font-medium text-amber-800">
+          <p className="mt-2 rounded-lg bg-amber-50 px-2 py-1.5 text-[10px] font-medium text-amber-900 dark:bg-amber-500/15 dark:text-amber-200">
             <AlertTriangle size={11} className="mr-1 inline" />
             {tr(
               `Lengkapi data perusahaan di Pengaturan: ${missingLetterhead.join(', ')}.`,
@@ -517,7 +517,7 @@ export const LeaveApplicationForm: React.FC = () => {
               </div>
             )}
 
-            <div className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-[11px] leading-relaxed text-amber-800">
+            <div className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-[11px] leading-relaxed text-amber-900 dark:border-amber-500/30 dark:bg-amber-500/15 dark:text-amber-200">
               <Info size={13} className="mr-1 inline" />
               {tr(
                 'Cuti belum resmi disetujui sampai persetujuan Management selesai.',
@@ -528,7 +528,7 @@ export const LeaveApplicationForm: React.FC = () => {
         )}
 
         {error && (
-          <div className="mt-3 flex items-start gap-2 rounded-xl border border-rose-200 bg-rose-50 p-2.5 text-[11px] font-medium text-rose-800">
+          <div className="mt-3 flex items-start gap-2 rounded-xl border border-rose-200 bg-rose-50 p-2.5 text-[11px] font-medium text-rose-800 dark:border-rose-500/30 dark:bg-rose-500/15 dark:text-rose-200">
             <AlertTriangle size={13} className="mt-0.5 shrink-0" />
             <span className="flex-1">{error}</span>
           </div>

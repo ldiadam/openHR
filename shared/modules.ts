@@ -5,6 +5,7 @@ export type ToggleableModuleId =
   | 'payroll'
   | 'claims'
   | 'petty_cash'
+  | 'purchase_requests'
   | 'office_expenses'
   | 'tasks'
   | 'announcements'
@@ -41,6 +42,7 @@ export interface ModulesConfig {
   payroll: boolean;
   claims: boolean;
   petty_cash: boolean;
+  purchase_requests: boolean;
   office_expenses: boolean;
   tasks: boolean;
   announcements: boolean;
@@ -134,6 +136,14 @@ export const MODULE_DEFINITIONS: ModuleDefinition[] = [
     nameEn: 'Office Expense Planner',
     descId: 'Tagihan rutin bulanan kantor (sewa, listrik, internet, SaaS) & pelacakan pembayaran.',
     descEn: 'Recurring monthly office bills (rent, utilities, internet, SaaS) & payment tracking.',
+    defaultEnabled: true,
+  },
+  {
+    id: 'purchase_requests',
+    nameId: 'Permintaan Pembelian (PR)',
+    nameEn: 'Purchase Requests (PR)',
+    descId: 'Pengajuan persetujuan pembelian barang/jasa sebelum dibeli, lengkap dengan ekspor Excel.',
+    descEn: 'Pre-purchase approval requests with itemized quotes and Excel export.',
     defaultEnabled: true,
   },
   {
@@ -291,6 +301,7 @@ export const DEFAULT_MODULES_CONFIG: ModulesConfig = {
   payroll: true,
   claims: true,
   petty_cash: true,
+  purchase_requests: true,
   office_expenses: true,
   tasks: true,
   announcements: true,
@@ -372,6 +383,7 @@ export function parseModulesConfig(
       payroll: parsed.payroll !== false,
       claims: parsed.claims !== false,
       petty_cash: parsed.petty_cash !== false,
+      purchase_requests: parsed.purchase_requests !== false,
       office_expenses: parsed.office_expenses !== false,
       tasks: parsed.tasks !== false,
       announcements: parsed.announcements !== false,

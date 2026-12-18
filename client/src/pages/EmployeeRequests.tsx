@@ -16,7 +16,10 @@ import {
   Upload,
   Eye,
   Wallet,
+  Pencil,
+  Trash2,
 } from 'lucide-react';
+import { confirmAction } from '../components/ui/confirm-dialog';
 import { apiFetch, getLocalDateString, getLocalMonthString, downloadFile, getToken } from '../api';
 import { apiFetchCached } from '../utils/offlineCache';
 import { useLanguage } from '../context/LanguageContext';
@@ -105,6 +108,8 @@ export const EmployeeRequests: React.FC = () => {
   const [reimbCostCentre, setReimbCostCentre] = useState('');
   const [reimbProjectRef, setReimbProjectRef] = useState('');
   const [receiptPhoto, setReceiptPhoto] = useState<string | null>(null);
+  const [editingReimbId, setEditingReimbId] = useState<string | null>(null);
+  const [activeFloatBalance, setActiveFloatBalance] = useState<number>(0);
   const [cameraOpen, setCameraOpen] = useState(false);
   const [previewModalImg, setPreviewModalImg] = useState<string | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -139,6 +144,7 @@ export const EmployeeRequests: React.FC = () => {
       } else if (tab === 'reimbursement') {
         const res = await apiFetchCached(`/kasbon/reimbursements?month=${claimMonth}&scope=mine`);
         setHistory(res.reimbursements || []);
+        setActiveFloatBalance(Number(res.active_float_balance || 0));
       }
     } catch (err: any) {
       console.warn('History err:', err.message);
@@ -356,26 +362,65 @@ export const EmployeeRequests: React.FC = () => {
     e.preventDefault();
     setMsg(null);
     try {
-      const res = await apiFetch('/kasbon/reimbursements', {
-        method: 'POST',
-        body: JSON.stringify({
-          expense_date: reimbDate,
-          category: reimbCategory,
-          amount: parseFloat(reimbAmount),
-          description: reimbDesc,
-          remarks: reimbRemarks || null,
-          cost_centre: reimbCostCentre || null,
-          project_ref: reimbProjectRef || null,
-          receipt_photo_base64: receiptPhoto,
-        }),
-      });
+      const isEditing = Boolean(editingReimbId);
+      const res = await apiFetch(
+        isEditing ? `/kasbon/reimbursements/${editingReimbId}` : '/kasbon/reimbursements',
+        {
+          method: isEditing ? 'PUT' : 'POST',
+          body: JSON.stringify({
+            expense_date: reimbDate,
+            category: reimbCategory,
+            amount: parseFloat(reimbAmount),
+            description: reimbDesc,
+            remarks: reimbRemarks || null,
+            cost_centre: reimbCostCentre || null,
+            project_ref: reimbProjectRef || null,
+            receipt_photo_base64: receiptPhoto,
+          }),
+        }
+      );
       setMsg({ type: 'success', text: res.message });
       setShowForm(false);
+      setEditingReimbId(null);
       setReimbDesc('');
+      setReimbAmount('');
       setReimbRemarks('');
       setReimbCostCentre('');
       setReimbProjectRef('');
       setReceiptPhoto(null);
+      loadHistory('reimbursement');
+    } catch (err: any) {
+      setMsg({ type: 'error', text: err.message });
+    }
+  };
+
+  const handleEditReimbursement = (item: any) => {
+    setEditingReimbId(item.id);
+    setReimbDate(item.expense_date || getLocalDateString());
+    setReimbCategory(item.category || 'Transport');
+    setReimbAmount(String(item.amount || ''));
+    setReimbDesc(item.description || '');
+    setReimbRemarks(item.remarks || '');
+    setReimbCostCentre(item.cost_centre || '');
+    setReimbProjectRef(item.project_ref || '');
+    setReceiptPhoto(null);
+    setShowForm(true);
+  };
+
+  const handleDeleteReimbursement = async (item: any) => {
+    const ok = await confirmAction({
+      title: tr('Hapus Klaim Biaya?', 'Delete Expense Claim?'),
+      description: tr(
+        `Klaim "${item.description || item.category}" (${formatCurrency(item.amount || 0)}) akan dihapus permanen.`,
+        `Claim "${item.description || item.category}" (${formatCurrency(item.amount || 0)}) will be permanently deleted.`
+      ),
+      confirmLabel: tr('Hapus', 'Delete'),
+      destructive: true,
+    });
+    if (!ok) return;
+    try {
+      const res = await apiFetch(`/kasbon/reimbursements/${item.id}`, { method: 'DELETE' });
+      setMsg({ type: 'success', text: res.message || tr('Klaim dihapus.', 'Claim deleted.') });
       loadHistory('reimbursement');
     } catch (err: any) {
       setMsg({ type: 'error', text: err.message });
@@ -623,10 +668,19 @@ export const EmployeeRequests: React.FC = () => {
         {view === 'reimbursement' && !showForm && (
           <div className="mt-5 text-center space-y-3">
             <div>
-              <p className="text-[11px] opacity-85 font-medium">{tr('Total Klaim Periode Ini', 'Total Claims This Period')}</p>
+              <p className="text-[11px] opacity-85 font-medium">
+                {activeFloatBalance > 0
+                  ? tr('Klaim Bersih (Setelah Float Aktif)', 'Net Claimable (After Active Float)')
+                  : tr('Total Klaim Periode Ini', 'Total Claims This Period')}
+              </p>
               <div className="mt-1 text-3xl font-black tracking-tight font-mono">
-                {formatCurrency(totalClaimAmount)}
+                {formatCurrency(Math.max(0, totalClaimAmount - activeFloatBalance))}
               </div>
+              {activeFloatBalance > 0 && (
+                <p className="mt-1 text-[11px] opacity-85 font-mono">
+                  {tr('Klaim:', 'Claims:')} {formatCurrency(totalClaimAmount)} · {tr('Float Aktif:', 'Active Float:')} -{formatCurrency(activeFloatBalance)}
+                </p>
+              )}
             </div>
 
             <div className="grid grid-cols-2 divide-x divide-white/20 pt-1">
@@ -915,6 +969,14 @@ export const EmployeeRequests: React.FC = () => {
           </div>
 
           <form onSubmit={handleSubmitReimbursement} className="space-y-3 text-xs">
+            {activeFloatBalance > 0 && (
+              <div className="rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-[11px] text-amber-800">
+                {tr(
+                  `Float aktif saat ini: ${formatCurrency(activeFloatBalance)} — total klaim bersih Anda akan dikurangi float aktif ini.`,
+                  `Active Petty Cash Float: ${formatCurrency(activeFloatBalance)} — your net claimable amount will be minus this active float.`
+                )}
+              </div>
+            )}
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
               <div className="min-w-0">
                 <label className="block text-slate-600 font-medium mb-1">{tr('Tanggal Pengeluaran *', 'Expense Date *')}</label>
@@ -1045,7 +1107,9 @@ export const EmployeeRequests: React.FC = () => {
               type="submit"
               className="w-full py-3 bg-emerald-600 hover:bg-emerald-700 text-white font-bold rounded-xl shadow-xs transition cursor-pointer text-xs"
             >
-              {tr('Kirim Klaim Biaya', 'Submit Expense Claim')}
+              {editingReimbId
+                ? tr('Simpan Perubahan Klaim', 'Save Claim Changes')
+                : tr('Kirim Klaim Biaya', 'Submit Expense Claim')}
             </button>
           </form>
         </div>
@@ -1178,6 +1242,26 @@ export const EmployeeRequests: React.FC = () => {
                 )}
 
                 {h.reason && <p className="text-[11px] text-slate-600 italic">"{h.reason}"</p>}
+                {view === 'reimbursement' && h.status === 'pending' && (
+                  <div className="flex items-center gap-2 pt-0.5">
+                    <button
+                      type="button"
+                      onClick={() => handleEditReimbursement(h)}
+                      className="inline-flex items-center gap-1 rounded-md border border-slate-200 bg-white px-2.5 py-1 text-[11px] font-semibold text-slate-700 hover:bg-slate-100 cursor-pointer"
+                    >
+                      <Pencil size={11} />
+                      <span>{tr('Ubah', 'Edit')}</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => handleDeleteReimbursement(h)}
+                      className="inline-flex items-center gap-1 rounded-md border border-red-200 bg-white px-2.5 py-1 text-[11px] font-semibold text-red-600 hover:bg-red-50 cursor-pointer"
+                    >
+                      <Trash2 size={11} />
+                      <span>{tr('Hapus', 'Delete')}</span>
+                    </button>
+                  </div>
+                )}
                 {(view === 'leave' || h.attachment_key) && (
                   <div className="flex flex-wrap items-center gap-2 pt-0.5">
                     {view === 'leave' && (
