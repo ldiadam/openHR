@@ -29,7 +29,7 @@
 **openHR** is a complete, modular HRIS and Employee Self-Service (ESS) platform built for SMEs (10–200+ employees) — with **zero per-employee monthly subscription fees**.
 
 - **Web Admin & Employee Portal**: React 19 + Vite + Tailwind CSS + shadcn/ui
-- **Native Android App (`android/`)**: Kotlin + Jetpack Compose + Material 3 — available directly on [Google Play](https://play.google.com/store/apps/details?id=id.openhr.ess) (employees simply scan your company QR code to connect)
+- **Native Android App (`android/`)**: Kotlin + Jetpack Compose + Material 3 — build your own APK for free from `android/`, or use the official [Google Play](https://play.google.com/store/apps/details?id=id.openhr.ess) release (requires a paid domain license to cover Play Store / future iOS App Store distribution & compliance overhead)
 - **Backend & Storage**: Hono (TypeScript) on Cloudflare Workers + D1 (SQLite, `migrations/0001`–`0062`) + R2 file storage
 - **First-Run Setup Wizard (`/setup`)**: Fresh installs automatically launch a 3-step onboarding wizard to configure your company profile, logo, main office, working hours, and Owner/Admin credentials
 

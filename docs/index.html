@@ -593,7 +593,7 @@
     }
     .calc-grid {
       display: grid;
-      grid-template-columns: repeat(3, 1fr);
+      grid-template-columns: repeat(2, 1fr);
       gap: 18px;
     }
     @media (max-width: 900px) {
@@ -887,41 +887,20 @@
           <span>20</span>
           <span>2.000+</span>
         </div>
-        <p class="calc-note" data-i18n="calc_note">Harga per karyawan turun mengikuti jumlah karyawan. Tagihan minimal setara 20 karyawan.</p>
       </div>
 
       <div class="calc-grid">
-        <!-- Business (Other HRIS App) -->
-        <div class="calc-card">
-          <div>
-            <div style="font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); margin-bottom: 6px;" data-i18n="calc_other_hris">Aplikasi HRIS Lain</div>
-            <div style="font-size: 15px; font-weight: 700; color: var(--navy);">Business</div>
-            <div class="plan-price" style="font-size: 26px; margin-bottom: 2px;">Rp5.000</div>
-            <div style="font-size: 12px; color: var(--muted);" data-i18n="calc_per_emp">per karyawan/bulan</div>
-            <div class="calc-annual" id="calc-biz-annual">Rp1.200.000</div>
-            <div style="font-size: 12px; color: var(--muted); margin-bottom: 12px;" data-i18n="calc_excl_vat">Total setahun, belum termasuk PPN</div>
-            <p class="plan-desc" style="margin-bottom: 8px;" data-i18n="calc_biz_desc">Belum termasuk payroll. Implementasi gratis. Kontrak 12 bulan, dibayar tahunan.</p>
-          </div>
-          <a href="#setup" class="btn btn-outline" style="width:100%" data-i18n="calc_cta_quote">Minta penawaran</a>
-        </div>
-
-        <!-- Advanced (Other HRIS App) -->
+        <!-- Other HRIS App -->
         <div class="calc-card">
           <div>
             <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; margin-bottom: 6px;">
               <span style="font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted);" data-i18n="calc_other_hris">Aplikasi HRIS Lain</span>
               <span class="plan-badge" style="margin-bottom:0;" data-i18n="calc_rec">Direkomendasikan</span>
             </div>
-            <div style="font-size: 15px; font-weight: 700; color: var(--navy);">Advanced</div>
             <div class="plan-price" style="font-size: 26px; margin-bottom: 2px;">Rp7.000</div>
             <div style="font-size: 12px; color: var(--muted);" data-i18n="calc_per_emp">per karyawan/bulan</div>
             <div class="calc-annual" id="calc-adv-annual">Rp1.680.000</div>
             <div style="font-size: 12px; color: var(--muted); margin-bottom: 8px;" data-i18n="calc_excl_vat">Total setahun, belum termasuk PPN</div>
-            <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap; margin-bottom: 10px;">
-              <span class="calc-strike" id="calc-adv-strike">Rp2.280.000</span>
-              <span class="calc-save" id="calc-adv-save">Hemat Rp600.000 setahun</span>
-            </div>
-            <p class="plan-desc" style="margin-bottom: 8px;" data-i18n="calc_adv_desc">Implementasi gratis. Kontrak 12 bulan, dibayar tahunan.</p>
           </div>
           <a href="#setup" class="btn btn-outline" style="width:100%" data-i18n="calc_cta_quote">Minta penawaran</a>
         </div>
@@ -1139,8 +1118,8 @@
         a1: 'Ya. Kode sumber openHR gratis dan tidak mengenakan biaya langganan bulanan per karyawan. Anda dapat memasangnya sendiri secara gratis, atau memakai jasa setup kami jika ingin langsung terima beres.',
         q2: 'Di mana data perusahaan saya disimpan?',
         a2: 'Setiap perusahaan memiliki instance dan database tersendiri — tidak digabung dengan perusahaan lain. Data absensi, gaji, dan dokumen karyawan tetap menjadi milik penuh perusahaan Anda.',
-        q3: 'Apakah aplikasi Android perlu dibangun ulang untuk setiap perusahaan?',
-        a3: 'Tidak perlu. Karyawan cukup mengunduh aplikasi openHR ESS dari Google Play lalu memindai QR Code dari portal web perusahaan Anda untuk langsung terhubung dengan logo dan warna perusahaan Anda.',
+        q3: 'Apakah aplikasi Android Google Play gratis?',
+        a3: 'Kode sumber aplikasi Android di GitHub 100% gratis jika Anda ingin membangun (compile) APK sendiri. Untuk menggunakan aplikasi resmi openHR ESS langsung dari Google Play Store (dan App Store iOS ke depannya), diperlukan lisensi domain berbayar guna menutup biaya distribusi & kepatuhan store.',
         q4: 'Berapa lama proses Jasa Setup Terima Beres?',
         a4: 'Umumnya 1–3 hari kerja sejak logo, daftar karyawan, dan aturan shift/cuti perusahaan Anda diterima.',
         foot_demo: 'Demo Langsung',
@@ -1236,8 +1215,8 @@
         a1: 'Yes. The openHR software is free with no monthly per-employee subscription fees. You can self-host it yourself for free, or hire us for a Done-For-You setup if you prefer not to deal with technical configuration.',
         q2: 'Where is my company data stored?',
         a2: 'Each company runs its own isolated workspace and database — never mixed with other companies. You retain 100% ownership of your employee records, payroll, and documents.',
-        q3: 'Do we need to publish a separate Android app for our company?',
-        a3: 'No. Employees simply install openHR ESS from Google Play and scan your company QR code to connect — the app automatically adopts your company name, logo, and theme color.',
+        q3: 'Is the Google Play Android app free?',
+        a3: 'The Android source code on GitHub is 100% free if you want to build and distribute your own APK. Using the official openHR ESS app on Google Play Store (and future iOS App Store) requires a paid domain license to cover store distribution and compliance overhead.',
         q4: 'How long does Done-For-You Setup take?',
         a4: 'Typically 1–3 business days once we receive your company logo, initial employee list, and shift/leave policies.',
         foot_demo: 'Live Demo',
@@ -1302,18 +1281,11 @@
       const slider = document.getElementById('calc-slider');
       if (!slider) return;
       const emp = Math.max(20, Number(slider.value || 20));
-      const bizAnnual = emp * 5000 * 12;
       const advAnnual = emp * 7000 * 12;
-      const advNormal = emp * 9500 * 12;
-      const advSave = advNormal - advAnnual;
       const lang = document.documentElement.lang === 'en' ? 'en' : 'id';
 
       document.getElementById('calc-emp-display').textContent = emp >= 2000 ? '2.000+' : emp.toLocaleString('id-ID');
-      document.getElementById('calc-biz-annual').textContent = formatRp(bizAnnual);
       document.getElementById('calc-adv-annual').textContent = formatRp(advAnnual);
-      document.getElementById('calc-adv-strike').textContent = formatRp(advNormal);
-      document.getElementById('calc-adv-save').textContent =
-        lang === 'en' ? `Save ${formatRp(advSave)}/yr` : `Hemat ${formatRp(advSave)} setahun`;
       document.getElementById('calc-openhr-save').textContent =
         lang === 'en' ? `Save ${formatRp(advAnnual)}/yr` : `Hemat ${formatRp(advAnnual)} setahun`;
     }
