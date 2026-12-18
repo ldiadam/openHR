@@ -546,9 +546,37 @@
     }
     .calc-slider {
       width: 100%;
-      accent-color: var(--teal);
+      -webkit-appearance: none;
+      appearance: none;
+      height: 12px;
+      border-radius: 999px;
+      background: linear-gradient(90deg, rgba(13, 148, 136, 0.25), rgba(15, 23, 42, 0.12));
+      outline: none;
       cursor: pointer;
-      height: 8px;
+    }
+    .calc-slider::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 28px;
+      height: 28px;
+      border-radius: 50%;
+      background: var(--teal);
+      border: 3px solid #fff;
+      box-shadow: 0 4px 12px rgba(13, 148, 136, 0.4);
+      cursor: pointer;
+      transition: transform 0.15s ease;
+    }
+    .calc-slider::-webkit-slider-thumb:hover {
+      transform: scale(1.08);
+    }
+    .calc-slider::-moz-range-thumb {
+      width: 28px;
+      height: 28px;
+      border-radius: 50%;
+      background: var(--teal);
+      border: 3px solid #fff;
+      box-shadow: 0 4px 12px rgba(13, 148, 136, 0.4);
+      cursor: pointer;
     }
     .calc-range {
       display: flex;
@@ -852,9 +880,9 @@
       <div class="calc-box">
         <div class="calc-top">
           <div style="font-size: 14px; font-weight: 700; color: var(--navy);" data-i18n="calc_emp_label">Jumlah karyawan</div>
-          <div class="calc-count" id="calc-emp-display">401</div>
+          <div class="calc-count" id="calc-emp-display">20</div>
         </div>
-        <input id="calc-slider" class="calc-slider" type="range" min="20" max="2000" value="401" />
+        <input id="calc-slider" class="calc-slider" type="range" min="20" max="2000" step="10" value="20" />
         <div class="calc-range">
           <span>20</span>
           <span>2.000+</span>
@@ -863,31 +891,35 @@
       </div>
 
       <div class="calc-grid">
-        <!-- Business -->
+        <!-- Business (Other HRIS App) -->
         <div class="calc-card">
           <div>
-            <span class="plan-badge" style="background: rgba(100,116,139,0.12); color: #475569;">Business</span>
+            <div style="font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); margin-bottom: 6px;" data-i18n="calc_other_hris">Aplikasi HRIS Lain</div>
+            <div style="font-size: 15px; font-weight: 700; color: var(--navy);">Business</div>
             <div class="plan-price" style="font-size: 26px; margin-bottom: 2px;">Rp5.000</div>
             <div style="font-size: 12px; color: var(--muted);" data-i18n="calc_per_emp">per karyawan/bulan</div>
-            <div class="calc-annual" id="calc-biz-annual">Rp24.060.000</div>
+            <div class="calc-annual" id="calc-biz-annual">Rp1.200.000</div>
             <div style="font-size: 12px; color: var(--muted); margin-bottom: 12px;" data-i18n="calc_excl_vat">Total setahun, belum termasuk PPN</div>
             <p class="plan-desc" style="margin-bottom: 8px;" data-i18n="calc_biz_desc">Belum termasuk payroll. Implementasi gratis. Kontrak 12 bulan, dibayar tahunan.</p>
           </div>
           <a href="#setup" class="btn btn-outline" style="width:100%" data-i18n="calc_cta_quote">Minta penawaran</a>
         </div>
 
-        <!-- Advanced -->
+        <!-- Advanced (Other HRIS App) -->
         <div class="calc-card">
           <div>
-            <span class="plan-badge" data-i18n="calc_rec">Direkomendasikan</span>
+            <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; margin-bottom: 6px;">
+              <span style="font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted);" data-i18n="calc_other_hris">Aplikasi HRIS Lain</span>
+              <span class="plan-badge" style="margin-bottom:0;" data-i18n="calc_rec">Direkomendasikan</span>
+            </div>
             <div style="font-size: 15px; font-weight: 700; color: var(--navy);">Advanced</div>
             <div class="plan-price" style="font-size: 26px; margin-bottom: 2px;">Rp7.000</div>
             <div style="font-size: 12px; color: var(--muted);" data-i18n="calc_per_emp">per karyawan/bulan</div>
-            <div class="calc-annual" id="calc-adv-annual">Rp33.684.000</div>
+            <div class="calc-annual" id="calc-adv-annual">Rp1.680.000</div>
             <div style="font-size: 12px; color: var(--muted); margin-bottom: 8px;" data-i18n="calc_excl_vat">Total setahun, belum termasuk PPN</div>
             <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap; margin-bottom: 10px;">
-              <span class="calc-strike" id="calc-adv-strike">Rp45.714.000</span>
-              <span class="calc-save" id="calc-adv-save">Hemat Rp12.030.000 setahun</span>
+              <span class="calc-strike" id="calc-adv-strike">Rp2.280.000</span>
+              <span class="calc-save" id="calc-adv-save">Hemat Rp600.000 setahun</span>
             </div>
             <p class="plan-desc" style="margin-bottom: 8px;" data-i18n="calc_adv_desc">Implementasi gratis. Kontrak 12 bulan, dibayar tahunan.</p>
           </div>
@@ -904,7 +936,7 @@
             <div class="calc-annual" style="color: var(--teal-dark);">Rp0</div>
             <div style="font-size: 12px; color: var(--muted); margin-bottom: 8px;" data-i18n="calc_openhr_vat">Total setahun, sudah termasuk PPN 0%</div>
             <div style="margin-bottom: 10px;">
-              <span class="calc-save" id="calc-openhr-save">Hemat Rp33.684.000 setahun</span>
+              <span class="calc-save" id="calc-openhr-save">Hemat Rp1.680.000 setahun</span>
             </div>
             <p class="plan-desc" style="margin-bottom: 8px;" data-i18n="calc_openhr_desc">Sudah termasuk Payroll, PPh 21 TER, BPJS, THR, Absensi GPS &amp; ESS Mobile. Tanpa kontrak 12 bulan.</p>
           </div>
@@ -1128,7 +1160,8 @@
         calc_openhr_badge: 'Bukan Lelucon · Gratis Selamanya',
         calc_openhr_vat: 'Total setahun, sudah termasuk PPN 0%',
         calc_openhr_desc: 'Sudah termasuk Payroll, PPh 21 TER, BPJS, THR, Absensi GPS & ESS Mobile. Tanpa kontrak 12 bulan.',
-        calc_cta_free: 'Pakai Gratis Sekarang →'
+        calc_cta_free: 'Pakai Gratis Sekarang →',
+        calc_other_hris: 'Aplikasi HRIS Lain'
       },
       en: {
         nav_features: 'Features',
@@ -1224,7 +1257,8 @@
         calc_openhr_badge: 'Not a Joke · Free Forever',
         calc_openhr_vat: 'Annual total, 0% VAT included',
         calc_openhr_desc: 'Includes Payroll, PPh 21 TER, BPJS, THR, GPS Attendance & ESS Mobile. No 12-month lock-in.',
-        calc_cta_free: 'Use Free Now →'
+        calc_cta_free: 'Use Free Now →',
+        calc_other_hris: 'Other HRIS App'
       }
     };
 
@@ -1267,7 +1301,7 @@
     function updatePricingCalc() {
       const slider = document.getElementById('calc-slider');
       if (!slider) return;
-      const emp = Math.max(20, Number(slider.value || 401));
+      const emp = Math.max(20, Number(slider.value || 20));
       const bizAnnual = emp * 5000 * 12;
       const advAnnual = emp * 7000 * 12;
       const advNormal = emp * 9500 * 12;
